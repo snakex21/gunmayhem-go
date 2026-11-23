@@ -474,9 +474,10 @@ func TestNetInputReplayReleasesSilentPeer(t *testing.T) {
 	}
 }
 
-// A semi-auto weapon must fire twice when the client taps twice within one
-// snapshot interval (both taps reach the host in one message).
-func TestOnlineSemiAutoDoubleTapFiresTwice(t *testing.T) {
+// A semi-auto weapon held by an online guest keeps firing on the host, one
+// shot per Shoot frame once the cooldown allows (all frames reach the host in
+// one message).
+func TestOnlineSemiAutoHeldTriggerKeepsFiring(t *testing.T) {
 	host, err := newHostNetplay("127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -490,7 +491,7 @@ func TestOnlineSemiAutoDoubleTapFiresTwice(t *testing.T) {
 	waitFor(t, "client player assignment", func() bool { return client.assignedPlayer() == 2 })
 	waitFor(t, "host peer", host.connected)
 
-	for _, in := range []PlayerInputState{{Shoot: true}, {}, {Shoot: true}, {}} {
+	for _, in := range []PlayerInputState{{Shoot: true}, {Shoot: true}, {Shoot: true}, {}} {
 		client.queueInput(in)
 	}
 	waitFor(t, "input frames", func() bool {
@@ -506,11 +507,8 @@ func TestOnlineSemiAutoDoubleTapFiresTwice(t *testing.T) {
 	})
 
 	p := &Player{ID: 2, Active: true, RemoteControlled: true, Facing: 1, MiniMulti: 1, PlayerScale: .8}
-	p.Weapon = NewWeapon(98) // developed semi-auto pistol
-	if spec, ok := developedWeaponSpec(98); !ok || !developedTriggerResetRequired(spec) {
-		t.Skip("weapon 98 is no longer semi-auto")
-	}
-	p.Weapon.Def.ROF = 1 // isolate the trigger latch from the fire-rate cooldown
+	p.Weapon = NewWeapon(98) // developed semi-auto pistol: hold-to-fire like the source
+	p.Weapon.Def.ROF = 1     // isolate the held trigger from the fire-rate cooldown
 	p.Weapon.Frame = 1
 	p.Weapon.WaitTime = p.Weapon.Def.ROF
 	var bullets []Bullet
@@ -525,8 +523,8 @@ func TestOnlineSemiAutoDoubleTapFiresTwice(t *testing.T) {
 			shots++
 		}
 	}
-	if shots != 2 {
-		t.Fatalf("double tap fired %d shots online, want 2", shots)
+	if shots != 3 {
+		t.Fatalf("held trigger fired %d shots online over 3 Shoot frames, want 3", shots)
 	}
 }
 

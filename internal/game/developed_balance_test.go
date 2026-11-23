@@ -178,50 +178,6 @@ func TestBurstPushNearOriginalAssaultRifle(t *testing.T) {
 	}
 }
 
-func TestSemiAutoNeedsNewTriggerPress(t *testing.T) {
-	semi := 0
-	for _, number := range allDevelopedWeaponNumbers() {
-		spec, _ := developedWeaponSpec(number)
-		if !developedTriggerResetRequired(spec) {
-			continue
-		}
-		semi++
-		def := developedWeaponCatalog[number]
-		if def.Bullets < 2 {
-			continue // a one-round pickup is discarded after its only shot
-		}
-		p := newShooter(number)
-		p.AI = false
-		p.RemoteControlled = true
-		p.RemoteInput.Shoot = true
-		var bullets []Bullet
-		var shells []Shell
-		var flashes []MuzzleFlash
-		perTrigger := developedBurstRounds(spec)
-		if def.Shotgun > 0 {
-			perTrigger = def.Shotgun
-		}
-		for i := 0; i < 3*def.ROF+10; i++ {
-			updateWeapon(p, &bullets, &shells, &flashes)
-		}
-		if len(bullets) != perTrigger {
-			t.Fatalf("%s held trigger fired %d projectiles, want one trigger's worth (%d)", def.Name, len(bullets), perTrigger)
-		}
-		p.RemoteInput.Shoot = false
-		updateWeapon(p, &bullets, &shells, &flashes)
-		p.RemoteInput.Shoot = true
-		for i := 0; i < def.ROF+2 && len(bullets) == perTrigger; i++ {
-			updateWeapon(p, &bullets, &shells, &flashes)
-		}
-		if len(bullets) <= perTrigger {
-			t.Fatalf("%s did not fire again after the trigger was pressed again", def.Name)
-		}
-	}
-	if semi < 60 {
-		t.Fatalf("only %d semi-auto weapons found", semi)
-	}
-}
-
 func TestAutomaticAndSourceWeaponsStillFireWhileHeld(t *testing.T) {
 	for _, number := range []int{1, 10, 55, 124, 141} {
 		p := newShooter(number)
@@ -252,8 +208,10 @@ func TestAddedAutomaticsStayWithinClassPushCap(t *testing.T) {
 	checked := 0
 	for _, number := range allDevelopedWeaponNumbers() {
 		spec, _ := developedWeaponSpec(number)
-		if developedTriggerResetRequired(spec) || spec.ExplosionRadius > 0 {
-			continue // semi-auto and explosive weapons are not sustained-fire guns
+		if spec.FireMode == DevelopedFireSemi || spec.ExplosionRadius > 0 {
+			// Semi-auto / manual actions are paced by their practical rate
+			// (developed_fire_rates.go), explosives by their blast.
+			continue
 		}
 		def := developedWeaponCatalog[number]
 		capPush := rifleCap

@@ -75,9 +75,6 @@ type DevelopedWeaponSpec struct {
 	// weapon (derived from the real burst cyclic rate, never below 2). The
 	// weapon's Def.ROF is the pause after the last round of the burst.
 	BurstGap int
-	// SemiBurst makes a burst weapon fire one burst per trigger press, like a
-	// semi-auto (AF2011-A1: both barrels per pull).
-	SemiBurst bool
 }
 
 // developedBurstRounds returns the rounds per trigger of a developed weapon
@@ -101,19 +98,11 @@ func developedBurstGap(spec DevelopedWeaponSpec) int {
 	return spec.BurstGap
 }
 
-// developedTriggerResetRequired reports whether the trigger must be released
-// between shots (semi-auto, bolt, pump, lever, single-shot and launchers, plus
-// per-pull bursts).
-func developedTriggerResetRequired(spec DevelopedWeaponSpec) bool {
-	return spec.FireMode == DevelopedFireSemi || spec.SemiBurst
-}
-
 // setDevelopedBurst configures a burst weapon after it has been added.
-func setDevelopedBurst(number, gap int, spread float64, semi bool) {
+func setDevelopedBurst(number, gap int, spread float64) {
 	spec := developedWeaponSpecs[number]
 	spec.BurstGap = gap
 	spec.Spread = spread
-	spec.SemiBurst = semi
 	developedWeaponSpecs[number] = spec
 }
 
@@ -341,11 +330,11 @@ func init() {
 	// after the burst, per-round knockback sits below a full-auto rifle of the
 	// same cartridge and the spread is tighter. Average push over a burst
 	// cycle is about 5 px/frame, inside the original assault-rifle band.
-	setDevelopedBurst(128, 2, 1.0, false) // AN-94: 2 rounds at 1800 rpm
-	setDevelopedBurst(135, 3, 1.0, false) // FAMAS F1: 3 rounds at ~1000 rpm
-	setDevelopedBurst(213, 2, 1.0, false) // G11: 3-round hyperburst at ~2100 rpm
-	setDevelopedBurst(198, 2, 3.0, false) // Villar Perosa: twin barrels
-	setDevelopedBurst(219, 2, 1.5, true)  // AF2011-A1: both barrels per pull
+	setDevelopedBurst(128, 2, 1.0) // AN-94: 2 rounds at 1800 rpm
+	setDevelopedBurst(135, 3, 1.0) // FAMAS F1: 3 rounds at ~1000 rpm
+	setDevelopedBurst(213, 2, 1.0) // G11: 3-round hyperburst at ~2100 rpm
+	setDevelopedBurst(198, 2, 3.0) // Villar Perosa: twin barrels
+	setDevelopedBurst(219, 2, 1.5) // AF2011-A1: both barrels per pull
 
 	// 145 and 203 were the same rifle. 145 (bipod sprite) is now the WWII
 	// M1918A2 on its slow-rate setting: slower, harder-hitting per shot and

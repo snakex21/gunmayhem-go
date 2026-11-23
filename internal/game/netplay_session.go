@@ -28,7 +28,9 @@ const (
 	// banner, harpoon ropes on zombies).
 	// 26: SLOW-MO (powerup kind 9, Chaos event, netSnapshot.SlowMoTicks /
 	// SlowMoAcc, netSFXEvent.Rate; InputAck is held on skipped sim ticks).
-	netplayProtocolVersion = 26
+	// 27: every weapon is hold-to-fire (WeaponState.TriggerLatched removed;
+	// added semi-autos no longer need a trigger release between shots).
+	netplayProtocolVersion = 27
 	maxOnlinePlayers       = 4
 )
 

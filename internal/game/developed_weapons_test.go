@@ -314,9 +314,8 @@ func TestRapidSpecialToolsUseAutomaticFire(t *testing.T) {
 	}
 }
 
-// AI shooters have no physical trigger and are exempt from the semi-auto
-// trigger reset; human and remote players are covered by
-// TestSemiAutoNeedsNewTriggerPress.
+// A held fire (here the AI's) repeats a developed semi-auto at its ROF;
+// human and remote players are covered by held_fire_test.go.
 func TestDevelopedSemiAutoRepeatsWhileAIFireIsHeld(t *testing.T) {
 	p := &Player{ID: 1, Active: true, AI: true, AIShoot: true, Facing: 1, MiniMulti: 1, PlayerScale: .8}
 	p.Weapon = NewWeapon(98) // FN Five-seveN, developed semi-auto pistol

@@ -113,6 +113,20 @@ synced state. The harpoon itself is an ordinary bullet, so render
 interpolation covers it (a new harpoon snaps, then slides), and the reel is a
 velocity change, so a reeled player keeps being interpolated.
 
+## Hold-to-fire (protocol 27)
+
+Every weapon fires while the fire button is held, like the source weapons
+(the AS only tests `Key.isDown(shoot) && waittime >= rof`). The added
+semi-auto, bolt, pump, lever and break actions, launchers, the harpoon and
+the AF2011-A1 used to need a trigger release between shots (humans only;
+bots were exempt); now a held trigger fires again as soon as `Def.ROF`
+allows, so they keep their practical-rate cadence (`developed_fire_rates.go`)
+and a held burst weapon repeats its burst after the post-burst pause. The
+blower and the bat were already hold-to-fire. The removed
+`WeaponState.TriggerLatched` field is why the protocol went to 27. Tests:
+`held_fire_test.go` (source counts pinned, added weapons vs their rate,
+human = bot cadence, AKIMBO, guest prediction = host).
+
 ## Weapon handedness (BALLISTIC SHIELD rule)
 
 Source 8 (COOL PISTOL INFINITY) is one-handed, 9 (DE-MATERIALIZER) is

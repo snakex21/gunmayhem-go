@@ -16,13 +16,11 @@ type WeaponState struct {
 
 	// Developed burst weapons (87+) fire their burst as separate rounds a few
 	// frames apart. BurstLeft counts the rounds still to come in the current
-	// burst and BurstWait the frames until the next one. TriggerLatched marks
-	// a semi-auto trigger that has fired and must be released before the next
-	// shot. All three live in the player's WeaponState, so they ride along in
-	// the host's whole-Player network snapshot.
-	BurstLeft      int  `cbor:",omitempty"`
-	BurstWait      int  `cbor:",omitempty"`
-	TriggerLatched bool `cbor:",omitempty"`
+	// burst and BurstWait the frames until the next one. Both live in the
+	// player's WeaponState, so they ride along in the host's whole-Player
+	// network snapshot.
+	BurstLeft int `cbor:",omitempty"`
+	BurstWait int `cbor:",omitempty"`
 }
 
 type BulletKind int
@@ -134,9 +132,6 @@ func updateWeapon(p *Player, bullets *[]Bullet, shells *[]Shell, flashes *[]Muzz
 	advanceWeaponTimeline(p, shells)
 	pressed := p.shootPressed()
 	spec, developed := developedWeaponSpec(w.Def.Number)
-	if !pressed {
-		w.TriggerLatched = false
-	}
 
 	// A developed burst finishes on its own once started, one round every
 	// BurstGap frames, whether or not the trigger is still held. The post-burst
@@ -155,15 +150,13 @@ func updateWeapon(p *Player, bullets *[]Bullet, shells *[]Shell, flashes *[]Muzz
 	// frame but their animation is optional until assets are supplied.
 	// AKIMBO (arsenal2) halves the cooldown and lets the second gun fire while
 	// the first one's shot timeline still plays (never during a reload).
+	//
+	// Every weapon is hold-to-fire, like the source (the AS only tests
+	// Key.isDown(shoot) && waittime >= rof): a held trigger fires again as
+	// soon as the cooldown allows. Added semi-auto, bolt, pump and break
+	// actions keep their slower practical-rate ROF, and a held burst weapon
+	// repeats its burst after the post-burst pause.
 	if !pressed || w.WaitTime < effectiveWeaponROF(p) || w.Bullets <= 0 || !weaponReadyToFire(p) {
-		return
-	}
-	// Every source weapon 1-86 is hold-to-fire (the AS only tests
-	// Key.isDown(shoot) && waittime >= rof). Developed weapons marked semi-auto
-	// need the trigger released between shots, using the same held-latch idea
-	// as the source grenade key (GrenadeHeld). AI players have no physical
-	// trigger: their cadence is already limited by ROF, so they are exempt.
-	if developed && w.TriggerLatched && developedTriggerResetRequired(spec) && !p.AI {
 		return
 	}
 	fireWeaponRound(p, w, spec, developed, true, bullets, shells, flashes)
@@ -418,13 +411,10 @@ func fireWeaponRound(p *Player, w *WeaponState, spec DevelopedWeaponSpec, develo
 	// Each round of a developed burst is a separate shot with its own sound
 	// and ammo, so it counts too.
 	p.ShotsFired++
-	if triggerShot {
-		w.TriggerLatched = true
-		if developed {
-			if rounds := developedBurstRounds(spec); rounds > 1 {
-				w.BurstLeft = rounds - 1
-				w.BurstWait = developedBurstGap(spec)
-			}
+	if triggerShot && developed {
+		if rounds := developedBurstRounds(spec); rounds > 1 {
+			w.BurstLeft = rounds - 1
+			w.BurstWait = developedBurstGap(spec)
 		}
 	}
 	if offHand {
