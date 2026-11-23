@@ -70,11 +70,6 @@ func ensureThrowableVisuals() {
 			vector.DrawFilledCircle(molotov, 9, 2, 4, color.NRGBA{R: 0xff, G: 0x70, B: 0x0c, A: 0xff}, true)
 			throwableImages[ThrowableMolotov] = molotov
 		}
-
-		// Developed utility throwables are fully procedural.
-		for _, kind := range [...]int{ThrowableShock, ThrowableFlashbang, ThrowableSmoke, ThrowableTearGas} {
-			throwableImages[kind] = utilityThrowableImage(kind)
-		}
 	})
 }
 
@@ -99,6 +94,10 @@ func loadGeneratedThrowableImage(filename string) *ebiten.Image {
 // generated grenade art) into inner.
 func (g *Game) drawThrowableArt(dst *ebiten.Image, kind int, inner Rect) {
 	if dst == nil || inner.W <= 0 || inner.H <= 0 || kind < 0 || kind >= throwableTypeCount {
+		return
+	}
+	if isUtilityThrowable(kind) {
+		drawToonFit(dst, utilityThrowableID(kind), utilityThrowableArt(kind), inner, 1)
 		return
 	}
 	ensureThrowableVisuals()
@@ -141,7 +140,7 @@ func throwableGameplaySize(kind int) (float64, float64) {
 	case ThrowableMolotov:
 		return 31, 58
 	case ThrowableShock, ThrowableFlashbang, ThrowableSmoke, ThrowableTearGas:
-		return 22, 42
+		return 32, 44
 	default:
 		return 40, 48
 	}
@@ -151,6 +150,17 @@ func (g *Game) drawThrowable(screen *ebiten.Image, gr Grenade) {
 	kind := normalizedThrowableType(gr.Type)
 	if kind == ThrowableDynamite && g.assets.Grenade != nil {
 		drawSourceRasterRot(screen, g.assets.Grenade, g.worldX(gr.X), g.worldY(gr.Y), .8, .8, gr.Rotation, 1)
+		return
+	}
+	if isUtilityThrowable(kind) {
+		art := utilityThrowableArt(kind)
+		maxW, maxH := throwableGameplaySize(kind)
+		k := math.Min(maxW/art.W, maxH/art.H)
+		var place ebiten.GeoM
+		place.Scale(k, k)
+		place.Rotate(gr.Rotation * math.Pi / 180)
+		place.Translate(g.worldX(gr.X), g.worldY(gr.Y))
+		drawToonAt(screen, utilityThrowableID(kind), art, art.W/2, art.H/2, place, 1)
 		return
 	}
 	ensureThrowableVisuals()
@@ -167,4 +177,12 @@ func (g *Game) drawThrowable(screen *ebiten.Image, gr Grenade) {
 	op.GeoM.Rotate(gr.Rotation * math.Pi / 180)
 	op.GeoM.Translate(g.worldX(gr.X), g.worldY(gr.Y))
 	screen.DrawImage(img, op)
+}
+
+func isUtilityThrowable(kind int) bool {
+	switch kind {
+	case ThrowableShock, ThrowableFlashbang, ThrowableSmoke, ThrowableTearGas:
+		return true
+	}
+	return false
 }

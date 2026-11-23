@@ -24,6 +24,7 @@ func TestMain(m *testing.M) {
 		os.Exit(2)
 	}
 	_ = os.Setenv("GUNMAYHEM_DATA_DIR", shared)
+	runArtShotsIfRequested()
 	code := m.Run()
 	_ = os.RemoveAll(shared)
 	os.Exit(code)

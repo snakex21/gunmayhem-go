@@ -283,10 +283,7 @@ func (g *Game) loadoutGearChoicesFor(b loadoutBinding) []loadoutChoice {
 		out = append(out, loadoutChoice{
 			id: fmt.Sprintf("lo.ability.%d", a), label: abilityName(a), selected: cfg.Ability == a,
 			infoTitle: abilityName(a), infoBody: body,
-			art: func(dst *ebiten.Image, inner Rect) {
-				s := math.Min(22, math.Min(inner.W, inner.H)/2.4)
-				drawAbilityIcon(dst, a, inner.X+inner.W/2, inner.Y+inner.H/2, s, 1)
-			},
+			art:  func(dst *ebiten.Image, inner Rect) { drawAbilityArt(dst, a, inner, 1) },
 			code: b.selectHit(customEditAbility, abilityMenuIndex(a)+1), locked: !b.unlocked(customEditAbility, abilityMenuIndex(a)+1),
 		})
 	}

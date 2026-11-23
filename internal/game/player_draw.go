@@ -72,7 +72,7 @@ func (g *Game) drawPlayer(screen *ebiten.Image, p *Player) {
 		g.drawBallisticShieldBack(screen, p)
 	}
 	g.drawPlayerBody(screen, p)
-	g.drawPlayerKevlar(screen, p, g.playerTorsoRaster(p))
+	g.drawWornVest(screen, p)
 	// Head gear (goggles / gas mask) replaces the chosen hat at render time
 	// only; HatNumber and the saved config stay untouched.
 	headgear := playerHeadgear(p)
@@ -92,10 +92,14 @@ func (g *Game) drawPlayer(screen *ebiten.Image, p *Player) {
 			eyes = r
 		}
 	}
-	drawPlayerPart(screen, eyes, p, 0, p.VisualEyesY)
 	if headgear != 0 {
-		g.drawPlayerHeadgear(screen, p, headgear, eyes)
-	} else if p.HatNumber != 8 && p.HatNumber != 22 {
+		// Goggles / mask cover the eyes; they ride on the head itself (the
+		// source eye layer lags behind the head in jumps).
+		g.drawWornHeadgear(screen, p, headgear)
+	} else {
+		drawPlayerPart(screen, eyes, p, 0, p.VisualEyesY)
+	}
+	if headgear == 0 && p.HatNumber != 8 && p.HatNumber != 22 {
 		g.drawPlayerHat(screen, p)
 	}
 

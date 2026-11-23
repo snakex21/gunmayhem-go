@@ -43,123 +43,12 @@ func proceduralWeaponRaster(number int) *SourceRaster {
 	var r *SourceRaster
 	switch number {
 	case weaponBaseballBat:
-		r = &SourceRaster{Image: makeBaseballBatArt(1), Bounds: Rect{X: -batGripX, Y: -batGripY, W: batArtW, H: batArtH}}
+		r = toonCanvasRaster("wpn.bat", batArt, 1, batGripX, batGripY)
 	case weaponLeafBlower:
-		r = &SourceRaster{Image: makeLeafBlowerArt(1), Bounds: Rect{X: -blowerGripX, Y: -blowerGripY, W: blowerArtW, H: blowerArtH}}
+		r = toonCanvasRaster("wpn.blower", blowerArt, 1, blowerGripX, blowerGripY)
 	}
 	arsenal2WeaponArt[number] = r
 	return r
-}
-
-func strokePolygon(dst *ebiten.Image, pts [][2]float64, width float32, clr color.NRGBA) {
-	for i := range pts {
-		j := (i + 1) % len(pts)
-		vector.StrokeLine(dst, float32(pts[i][0]), float32(pts[i][1]), float32(pts[j][0]), float32(pts[j][1]), width, clr, true)
-	}
-}
-
-// artPen draws the procedural weapon art at k times its gameplay size (k=1
-// for gameplay, larger for crisp menu / gun library thumbnails).
-type artPen struct {
-	dst *ebiten.Image
-	k   float64
-}
-
-func (a artPen) pts(pts [][2]float64) [][2]float64 {
-	out := make([][2]float64, len(pts))
-	for i, p := range pts {
-		out[i] = [2]float64{p[0] * a.k, p[1] * a.k}
-	}
-	return out
-}
-func (a artPen) poly(pts [][2]float64, c color.NRGBA) { fillPolygon(a.dst, a.pts(pts), c) }
-func (a artPen) outline(pts [][2]float64, w float64, c color.NRGBA) {
-	strokePolygon(a.dst, a.pts(pts), float32(w*a.k), c)
-}
-func (a artPen) rect(x, y, w, h float64, c color.NRGBA) {
-	vector.DrawFilledRect(a.dst, float32(x*a.k), float32(y*a.k), float32(w*a.k), float32(h*a.k), c, true)
-}
-func (a artPen) circle(x, y, r float64, c color.NRGBA) {
-	vector.DrawFilledCircle(a.dst, float32(x*a.k), float32(y*a.k), float32(r*a.k), c, true)
-}
-func (a artPen) ring(x, y, r, w float64, c color.NRGBA) {
-	vector.StrokeCircle(a.dst, float32(x*a.k), float32(y*a.k), float32(r*a.k), float32(w*a.k), c, true)
-}
-func (a artPen) line(x0, y0, x1, y1, w float64, c color.NRGBA) {
-	vector.StrokeLine(a.dst, float32(x0*a.k), float32(y0*a.k), float32(x1*a.k), float32(y1*a.k), float32(w*a.k), c, true)
-}
-
-// makeBaseballBatArt: a wooden bat, knob left, barrel right, taped handle.
-func makeBaseballBatArt(k float64) *ebiten.Image {
-	img := ebiten.NewImage(int(math.Ceil(batArtW*k)), int(math.Ceil(batArtH*k)))
-	a := artPen{img, k}
-	cy := float64(batArtH) / 2
-	outline := color.NRGBA{R: 0x3b, G: 0x24, B: 0x12, A: 0xff}
-	wood := color.NRGBA{R: 0xd8, G: 0xa1, B: 0x5c, A: 0xff}
-	shine := color.NRGBA{R: 0xf2, G: 0xcd, B: 0x92, A: 0xff}
-	grain := color.NRGBA{R: 0xb0, G: 0x74, B: 0x3a, A: 0xff}
-	tape := color.NRGBA{R: 0x2b, G: 0x2b, B: 0x2e, A: 0xff}
-	body := func(grow float64) [][2]float64 {
-		top := [][2]float64{{7, cy - 2.4 - grow}, {30, cy - 2.6 - grow}, {56, cy - 5.0 - grow}, {71, cy - 5.6 - grow}}
-		pts := append([][2]float64(nil), top...)
-		for i := 1; i < 8; i++ { // round cap
-			ang := -math.Pi/2 + float64(i)/8*math.Pi
-			pts = append(pts, [2]float64{71 + math.Cos(ang)*(5.6+grow), cy + math.Sin(ang)*(5.6+grow)})
-		}
-		for i := len(top) - 1; i >= 0; i-- {
-			pts = append(pts, [2]float64{top[i][0], 2*cy - top[i][1]})
-		}
-		return pts
-	}
-	a.poly(body(1.2), outline)
-	a.circle(5.2, cy, 4.4, outline)
-	a.poly(body(0), wood)
-	a.circle(5.2, cy, 3.2, wood)
-	// Grain along the barrel and a highlight stripe on top.
-	a.line(34, cy+1.2, 68, cy+2.4, 1, grain)
-	a.line(44, cy-0.6, 70, cy-0.4, 0.8, grain)
-	a.line(33, cy-2.0, 70, cy-4.2, 1.2, shine)
-	// Grip tape.
-	a.rect(8, cy-2.4, 18, 4.8, tape)
-	for x := 9.0; x < 26; x += 3.5 {
-		a.line(x, cy+2.2, x+2.2, cy-2.2, 0.8, color.NRGBA{R: 0x5a, G: 0x5a, B: 0x60, A: 0xff})
-	}
-	return img
-}
-
-// makeLeafBlowerArt: a handheld blower held like a gun: orange fan housing
-// over a pistol grip, fuel tank behind, a straight tube with a flared nozzle.
-func makeLeafBlowerArt(k float64) *ebiten.Image {
-	img := ebiten.NewImage(int(math.Ceil(blowerArtW*k)), int(math.Ceil(blowerArtH*k)))
-	a := artPen{img, k}
-	outline := color.NRGBA{R: 0x1d, G: 0x1d, B: 0x20, A: 0xff}
-	orange := color.NRGBA{R: 0xf0, G: 0x84, B: 0x1e, A: 0xff}
-	orangeDark := color.NRGBA{R: 0xa8, G: 0x52, B: 0x0c, A: 0xff}
-	tube := color.NRGBA{R: 0x4b, G: 0x4f, B: 0x55, A: 0xff}
-	tubeShine := color.NRGBA{R: 0x8a, G: 0x90, B: 0x98, A: 0xff}
-	// Fuel tank behind the housing.
-	a.rect(0.5, 7.5, 13, 15, outline)
-	a.rect(1.5, 8.5, 11, 13, color.NRGBA{R: 0x33, G: 0x34, B: 0x38, A: 0xff})
-	a.rect(3, 6, 5, 3, orange)
-	// Pistol grip.
-	a.poly([][2]float64{{13.5, 19}, {22, 19}, {20.5, 33}, {14, 33}}, outline)
-	a.poly([][2]float64{{14.8, 20}, {20.8, 20}, {19.6, 32}, {15.2, 32}}, color.NRGBA{R: 0x2e, G: 0x2e, B: 0x31, A: 0xff})
-	a.line(21, 22, 24, 26, 1.4, outline) // trigger
-	// Tube with a joint ring, then the flared nozzle.
-	a.rect(26, 8.5, 41, 9, outline)
-	a.rect(27, 9.5, 39, 7, tube)
-	a.line(28, 11, 66, 11, 1.2, tubeShine)
-	a.rect(27, 8, 3.5, 10, outline)
-	nozzle := [][2]float64{{64, 8}, {76.5, 5.5}, {76.5, 20.5}, {64, 18}}
-	a.poly(nozzle, orange)
-	a.outline(nozzle, 1.2, outline)
-	// Fan housing.
-	a.circle(19, 13, 12, outline)
-	a.circle(19, 13, 10.8, orange)
-	a.ring(19, 13, 7, 1.4, orangeDark)
-	a.circle(19, 13, 2.6, outline)
-	a.line(13, 6, 25, 6, 1.1, color.NRGBA{R: 0xff, G: 0xc0, B: 0x7a, A: 0xff})
-	return img
 }
 
 // proceduralWeaponThumb is a 3x copy of the art for menus and the gun
@@ -175,9 +64,9 @@ func proceduralWeaponThumb(number int) *SourceRaster {
 	var r *SourceRaster
 	switch number {
 	case weaponBaseballBat:
-		r = &SourceRaster{Image: makeBaseballBatArt(k), Bounds: Rect{X: -batGripX * k, Y: -batGripY * k, W: batArtW * k, H: batArtH * k}}
+		r = toonCanvasRaster("wpn.bat", batArt, k, batGripX, batGripY)
 	case weaponLeafBlower:
-		r = &SourceRaster{Image: makeLeafBlowerArt(k), Bounds: Rect{X: -blowerGripX * k, Y: -blowerGripY * k, W: blowerArtW * k, H: blowerArtH * k}}
+		r = toonCanvasRaster("wpn.blower", blowerArt, k, blowerGripX, blowerGripY)
 	}
 	arsenal2WeaponArt[key] = r
 	return r
@@ -266,48 +155,47 @@ func ballisticShieldColors(alpha float64) (plate, rim, slit, shine color.NRGBA) 
 		color.NRGBA{R: 0xb0, G: 0xc8, B: 0xe0, A: a(0x90)}
 }
 
+// playerLocalPlace maps player-local units (facing right, before the player
+// scale) to the screen, like drawPlayerPart.
+func playerLocalPlace(p *Player, m ebiten.GeoM) ebiten.GeoM {
+	facing := float64(p.Facing)
+	if facing == 0 {
+		facing = 1
+	}
+	m.Scale(facing, 1)
+	s := playerRenderScale(p)
+	m.Scale(s, s)
+	m.Translate(p.X, p.Y)
+	return m
+}
+
 // drawBallisticShieldFront: the plate held in the off hand, in front.
 func (g *Game) drawBallisticShieldFront(screen *ebiten.Image, p *Player) {
-	plate, rim, slit, shine := ballisticShieldColors(p.Alpha)
-	pt := func(lx, ly float64) [2]float64 {
-		x, y := playerPartWorld(p, lx, ly)
-		return [2]float64{float64(x), float64(y)}
-	}
 	bob := (p.VisualHand2Y + 25) * 0.4
-	x0, x1 := bShieldFrontX0, bShieldFrontX1
-	pts := [][2]float64{pt(x0, bShieldTop+bob), pt(x1, bShieldTop+4+bob), pt(x1, bShieldBottom-4+bob), pt(x0, bShieldBottom+bob)}
-	fillPolygon(screen, pts, plate)
-	strokePolygon(screen, pts, 1.6, rim)
-	// Viewport slit near the top and a glint stripe.
-	s0, s1 := pt(x0+2, bShieldTop+16+bob), pt(x1-2, bShieldTop+17+bob)
-	vector.StrokeLine(screen, float32(s0[0]), float32(s0[1]), float32(s1[0]), float32(s1[1]), 3, slit, true)
-	m0, m1 := pt((x0+x1)/2, bShieldTop+26+bob), pt((x0+x1)/2, bShieldBottom-10+bob)
-	vector.StrokeLine(screen, float32(m0[0]), float32(m0[1]), float32(m1[0]), float32(m1[1]), 1.2, shine, true)
+	var m ebiten.GeoM
+	m.Translate(bShieldFrontX0-1, bShieldTop-1+bob)
+	drawToonAt(screen, "worn.shield.front", shieldFrontArt, 0, 0, playerLocalPlace(p, m), math.Min(1, p.Alpha))
 	if p.ShieldGearSpark > 0 {
-		face := pt(x1+2, (bShieldTop+bShieldBottom)/2+bob)
-		g.drawBallisticShieldSpark(screen, p, face[0], face[1], float64(p.Facing))
+		x, y := playerPartWorld(p, bShieldFrontX1+2, (bShieldTop+bShieldBottom)/2+bob)
+		g.drawBallisticShieldSpark(screen, p, float64(x), float64(y), float64(p.Facing))
 	}
 }
 
 // drawBallisticShieldBack: the plate slung on the back (behind the body).
 func (g *Game) drawBallisticShieldBack(screen *ebiten.Image, p *Player) {
-	plate, rim, _, shine := ballisticShieldColors(p.Alpha)
-	pt := func(lx, ly float64) [2]float64 {
-		x, y := playerPartWorld(p, lx, ly)
-		return [2]float64{float64(x), float64(y)}
-	}
 	body := p.VisualBodyY + 60
-	pts := [][2]float64{pt(-30, -76+body), pt(-15, -79+body), pt(-11, -14+body), pt(-26, -11+body)}
-	fillPolygon(screen, pts, plate)
-	strokePolygon(screen, pts, 1.6, rim)
-	m0, m1 := pt(-20, -66+body), pt(-17, -22+body)
-	vector.StrokeLine(screen, float32(m0[0]), float32(m0[1]), float32(m1[0]), float32(m1[1]), 1.2, shine, true)
-	// Sling strap across the torso.
-	s0, s1 := pt(-14, -70+body), pt(8, -30+body)
-	vector.StrokeLine(screen, float32(s0[0]), float32(s0[1]), float32(s1[0]), float32(s1[1]), 2.2, rim, true)
+	_, rim, _, _ := ballisticShieldColors(p.Alpha)
+	// Sling strap across the torso (under the plate's top).
+	s0x, s0y := playerPartWorld(p, -14, -70+body)
+	s1x, s1y := playerPartWorld(p, 8, -30+body)
+	vector.StrokeLine(screen, s0x, s0y, s1x, s1y, 2.6, rim, true)
+	var m ebiten.GeoM
+	m.Rotate(-0.0614)
+	m.Translate(-22.5, -77.5+body)
+	drawToonAt(screen, "worn.shield.back", shieldBackArt, 8, 1, playerLocalPlace(p, m), math.Min(1, p.Alpha))
 	if p.ShieldGearSpark > 0 {
-		face := pt(-31, -44+body)
-		g.drawBallisticShieldSpark(screen, p, face[0], face[1], -float64(p.Facing))
+		x, y := playerPartWorld(p, -31, -44+body)
+		g.drawBallisticShieldSpark(screen, p, float64(x), float64(y), -float64(p.Facing))
 	}
 }
 
@@ -470,26 +358,13 @@ func drawRopeCurve(screen *ebiten.Image, x0, y0, x1, y1, sag float64, rope, dark
 	}
 }
 
-func makeHarpoonBolt() *ebiten.Image {
-	img := ebiten.NewImage(44, 14)
-	shaft := color.NRGBA{R: 0x50, G: 0x54, B: 0x58, A: 0xff}
-	dark := color.NRGBA{R: 0x1a, G: 0x1a, B: 0x1c, A: 0xff}
-	vector.DrawFilledRect(img, 2, 5.5, 32, 3, dark, true)
-	vector.DrawFilledRect(img, 3, 6, 30, 1.6, shaft, true)
-	head := [][2]float64{{31, 2}, {43, 7}, {31, 12}, {34, 7}}
-	fillPolygon(img, head, color.NRGBA{R: 0x9a, G: 0xa0, B: 0xa6, A: 0xff})
-	strokePolygon(img, head, 1, dark)
-	vector.StrokeLine(img, 27, 7, 31, 2.5, 1.4, dark, true) // barbs
-	vector.StrokeLine(img, 27, 7, 31, 11.5, 1.4, dark, true)
-	vector.DrawFilledCircle(img, 3.5, 7, 2.2, color.NRGBA{R: 0x8a, G: 0x6a, B: 0x3c, A: 0xff}, true) // rope eye
-	return img
-}
-
 func harpoonProjectileImage() *ebiten.Image {
 	arsenal2ArtMu.Lock()
 	defer arsenal2ArtMu.Unlock()
 	if harpoonBoltImage == nil {
-		harpoonBoltImage = makeHarpoonBolt()
+		if r := renderToon("proj.harpoon", boltArt, 1); r != nil {
+			harpoonBoltImage = r.Img
+		}
 	}
 	return harpoonBoltImage
 }
@@ -601,35 +476,12 @@ func arsenal2PowerupIcon(kind int) *SourceRaster {
 	if r, ok := arsenal2PowerupArt[kind]; ok {
 		return r
 	}
-	img := ebiten.NewImage(48, 48)
-	yellow := color.NRGBA{R: 0xff, G: 0xcc, A: 0xff}
-	dark := color.NRGBA{R: 0x6a, G: 0x44, A: 0xff}
-	if kind == powerupAkimbo {
-		// Two crossed pistols.
-		for _, side := range []float64{-1, 1} {
-			ang := side * 0.42
-			cx, cy := 24.0, 22.0
-			pt := func(x, y float64) [2]float64 {
-				rx, ry := rotPt(0, 0, x*side, y, ang)
-				return [2]float64{cx + rx, cy + ry}
-			}
-			slide := [][2]float64{pt(-15, -7), pt(13, -7), pt(13, -1), pt(-15, -1)}
-			grip := [][2]float64{pt(-15, -1), pt(-6, -1), pt(-9, 13), pt(-16, 13)}
-			fillPolygon(img, grip, dark)
-			fillPolygon(img, slide, yellow)
-			strokePolygon(img, slide, 1.2, dark)
-			fillPolygon(img, [][2]float64{pt(-14, -1), pt(-7, -1), pt(-9.5, 11), pt(-15, 11)}, yellow)
-		}
-	} else if kind == powerupSlowMo {
-		drawSlowMoHourglass(img, 24, 24, 1, yellow, dark)
-	} else {
-		pts := [][2]float64{{14, 6}, {34, 6}, {37, 12}, {37, 34}, {24, 44}, {11, 34}, {11, 12}}
-		fillPolygon(img, pts, yellow)
-		strokePolygon(img, pts, 2, dark)
-		vector.StrokeLine(img, 16, 15, 32, 15, 3, dark, true)
-		vector.StrokeLine(img, 24, 20, 24, 38, 1.4, dark, true)
+	id, art := powerupToon(kind)
+	if art == nil {
+		return nil
 	}
-	r := &SourceRaster{Image: img, Bounds: Rect{X: -24, Y: -24, W: 48, H: 48}}
+	k := 46 / max(art.W, art.H)
+	r := toonRaster(id, art, k, art.W/2, art.H/2)
 	arsenal2PowerupArt[kind] = r
 	return r
 }
@@ -665,14 +517,7 @@ func arsenal2PowerupNameRaster(kind int) *SourceRaster {
 
 // drawBallisticShieldIcon is the gear icon (s ~ 10 for menu tiles).
 func drawBallisticShieldIcon(dst *ebiten.Image, cx, cy, s, alpha float64) {
-	k := s / 10
-	plate := withAlpha(color.NRGBA{R: 0x6a, G: 0x7a, B: 0x8c, A: 0xff}, alpha)
-	rim := withAlpha(color.NRGBA{R: 0x1a, G: 0x1e, B: 0x24, A: 0xff}, alpha)
-	slit := withAlpha(color.NRGBA{R: 0x9c, G: 0xc8, B: 0xe8, A: 0xff}, alpha)
-	pts := [][2]float64{{cx - 6*k, cy - 10*k}, {cx + 6*k, cy - 10*k}, {cx + 7*k, cy - 7*k}, {cx + 7*k, cy + 8*k}, {cx, cy + 11*k}, {cx - 7*k, cy + 8*k}, {cx - 7*k, cy - 7*k}}
-	fillPolygon(dst, pts, plate)
-	strokePolygon(dst, pts, float32(1.5*k), rim)
-	vector.StrokeLine(dst, float32(cx-4.5*k), float32(cy-5*k), float32(cx+4.5*k), float32(cy-5*k), float32(2.2*k), slit, true)
+	drawGearArt(dst, abilityBallisticShield, Rect{X: cx - 1.2*s, Y: cy - 1.2*s, W: 2.4 * s, H: 2.4 * s}, alpha)
 }
 
 // countBallisticShieldSparks counts fresh shield ricochets (sound cue).

@@ -417,10 +417,7 @@ func (g *Game) buildGunLibraryGear(ctx *uiCtx) {
 		id := fmt.Sprintf("lib.gear.%d", a)
 		if ctx.Tile(id, libraryGridTile(libraryWideGridRect, cols, rows, i), abilityName(a), uiTileOpts{
 			Selected: g.gunLibraryGear == i, InfoTitle: abilityName(a), InfoBody: abilityDescription(a),
-			Art: func(dst *ebiten.Image, inner Rect) {
-				s := math.Min(inner.W, inner.H) / 2.6
-				drawAbilityIcon(dst, a, inner.X+inner.W/2, inner.Y+inner.H/2, s, 1)
-			},
+			Art: func(dst *ebiten.Image, inner Rect) { drawAbilityArt(dst, a, inner, 1) },
 		}) {
 			g.gunLibraryGear = i
 		}
@@ -439,7 +436,7 @@ func (g *Game) buildGunLibraryGear(ctx *uiCtx) {
 		body += " Gear: a vest over your shirt."
 	}
 	g.drawGunLibraryIconInfo(ctx, abilityName(shown), "ABILITY / GEAR", body+" Pick it in a player's LOADOUT.", func(dst *ebiten.Image, r Rect) {
-		drawAbilityIcon(dst, shown, r.X+r.W/2, r.Y+r.H/2, math.Min(32, r.H/2.4), 1)
+		drawAbilityArt(dst, shown, r, 1)
 	})
 }
 
@@ -478,8 +475,8 @@ func (g *Game) drawGunLibraryPowerupIcon(dst *ebiten.Image, kind int, r Rect) {
 	if g.assets != nil {
 		icon = g.assets.PowerupIcons[kind]
 	}
-	if icon == nil {
-		icon = arsenal2PowerupIcon(kind)
+	if icon == nil && drawPowerupToonFit(dst, kind, uiInset(r, 4)) {
+		return
 	}
 	if icon == nil {
 		uiTextIn(dst, "?", true, uiSizeSection, uiTextMutedDk, r, uiAlignCenter, 0)
