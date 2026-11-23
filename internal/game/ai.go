@@ -45,6 +45,10 @@ func prepareAITarget(p *Player, g *Game) {
 		previousTargetID = p.AITargetPlayerID
 	}
 	low := 5000.0
+	prevKind, prevSerial := 0, 0
+	if p.AITargetValid && (p.AITargetKind == aiTargetCrate || p.AITargetKind == aiTargetPowerup) {
+		prevKind, prevSerial = p.AITargetKind, p.AITargetSerial
+	}
 	p.AITargetValid = false
 	p.AITargetKind = aiTargetNone
 	p.AITargetSerial = 0
@@ -96,22 +100,17 @@ func prepareAITarget(p *Player, g *Game) {
 		}
 	}
 
-	// _root.cratearray contains crates and powerups in their attachment order.
-	for _, pickup := range sourceCrateArray(g) {
-		distance := math.Round(math.Sqrt(
-			math.Pow(pickup.X-p.X, 2) + math.Pow(pickup.Y-30-p.Y, 2),
-		))
-		if distance < low {
-			low = distance
-			setAIPickupTarget(p, pickup)
-		}
-
-		// Exact AS2 precedence:
-		// (this._name != "double" && powerupnumber == 0) || powerupnumber == 3
-		if pickup.Kind == aiTargetPowerup && ((!p.IsDouble && pickup.Type == 0) || pickup.Type == 3) {
-			setAIPickupTarget(p, pickup)
-			break
-		}
+	// _root.cratearray holds crates and powerups in their attachment order.
+	// The source took a pickup only when it was nearer than the nearest
+	// enemy; bots now weigh pickups by value, reach and danger against the
+	// urge to fight (ai_pickup.go). The source forced breaks for EXTRA LIFE
+	// and JETPACK are kept there.
+	enemyDist := -1.0
+	if p.AITargetValid && p.AITargetKind == aiTargetPlayer {
+		enemyDist = low
+	}
+	if pickup, ok := aiChoosePickup(p, g, enemyDist, prevKind, prevSerial); ok {
+		setAIPickupTarget(p, pickup)
 	}
 	p.AITargetTimer = 0
 }
@@ -264,6 +263,13 @@ func decideAIController(p *Player, g *Game) {
 				approachMargin = 10
 				leftLimit = groundLeft + 20
 				rightLimit = groundRight - 20
+			} else if p.AITargetKind == aiTargetCrate {
+				// The 200 px fighting edge limit made every crate near the
+				// arena ends unreachable. The ledge guards below still stop
+				// the bot at a drop.
+				approachMargin = 15
+				leftLimit = groundLeft + aiPickupEdgeMargin
+				rightLimit = groundRight - aiPickupEdgeMargin
 			}
 			if p.X > leftLimit && optimalX < p.X-approachMargin {
 				p.AILeft = true
@@ -296,6 +302,12 @@ func decideAIController(p *Player, g *Game) {
 			if (targetPlayer != nil && within && math.Round(targetPlayer.VY) == 1 && targetPlayer.JumpNum == 2) ||
 				(targetPlayer == nil && within) {
 				p.AIDown = true
+				if targetPlayer == nil && p.DownHeld && p.JumpNum == 2 {
+					// Developed: a held DOWN only drops once; release it for a
+					// frame so a bot can drop through a second platform to a
+					// pickup further below.
+					p.AIDown = false
+				}
 			}
 			if targetPlayer != nil && pointHitsPlatforms(g.arena.Platforms, p.X, p.Y+95) && targetPlayer.JumpNum == 2 {
 				p.AIDown = true
@@ -325,7 +337,13 @@ func decideAIController(p *Player, g *Game) {
 		}
 	}
 
-	if p.X < groundLeft+100 || p.X > groundRight-100 {
+	// Near the arena ends the bot drifts back to the middle, except while it
+	// stands on the ground walking to a pickup that lies out there.
+	pickupOut := p.JumpNum == 2 && p.AITargetValid && targetPlayer == nil &&
+		(p.AITargetKind == aiTargetCrate || p.AITargetKind == aiTargetPowerup) &&
+		p.AITargetX > groundLeft+aiPickupEdgeMargin-10 && p.AITargetX < groundRight-aiPickupEdgeMargin+10 &&
+		math.Abs(p.AITargetX-p.X) < 140
+	if !pickupOut && (p.X < groundLeft+100 || p.X > groundRight-100) {
 		if groundMiddle < p.X-40 {
 			p.AILeft = true
 		}
@@ -440,6 +458,8 @@ func decideAIController(p *Player, g *Game) {
 			}
 		}
 	}
+	// Developed: keep shooting at a faced enemy while walking to a pickup.
+	aiPickupSideFire(p, g)
 	// Developed: bat / blower / harpoon / shield behaviour (arsenal2_ai.go).
 	aiArsenal2Decide(p, g, targetPlayer)
 	// Developed: bots charge and throw their throwable (ai_throw.go).

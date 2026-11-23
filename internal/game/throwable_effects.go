@@ -94,36 +94,47 @@ type AreaEffect struct {
 	Dead      bool    `cbor:",omitempty"`
 }
 
+// All durations below are simulation ticks at TicksPerSecond (30).
 const (
 	gasCloudRadius      = 150.0
-	gasCloudFrames      = 150 // 2.5 s
-	gasGrowFrames       = 10
+	gasCloudFrames      = 75 // 2.5 s electrified field
+	gasGrowFrames       = 5
 	gasPushStrength     = 0.85 // per-frame push at the centre, falls to 0 at the edge
 	gasVerticalFactor   = 0.5  // keep the push mostly sideways (no launching)
 	gasBlastShieldScale = 0.5  // BLAST SHIELD / shield powerup
 	gasOwnerScale       = 0.5  // the thrower is pushed less by their own gas
-	gasFadeFrames       = 30
+	gasFadeFrames       = 15
+
+	// SHOCK GRENADE paralysis: everyone in the burst radius (thrower
+	// included, at half length) cannot walk, jump, shoot, throw or use an
+	// ability. Gravity and knockback still apply. GAS MASK is immune.
+	shockStunMaxFrames   = 60  // 2.0 s point blank
+	shockStunMinFrames   = 36  // 1.2 s at the edge of the radius
+	shockStunOwnerScale  = 0.5 // the thrower's own grenade
+	shockStunShieldScale = 0.5 // BLAST SHIELD perk / shield powerup
+	shockBodyLift        = 30.0
+	shockCloudLift       = 22.0
 
 	flashbangRadius         = 300.0
-	flashFullBlindMinFrames = 120 // 2 s at the edge of the radius
-	flashFullBlindMaxFrames = 180 // 3 s point blank
-	flashAwayBlindFrames    = 30  // 0.5 s when facing away
+	flashFullBlindMinFrames = 60 // 2 s at the edge of the radius
+	flashFullBlindMaxFrames = 90 // 3 s point blank
+	flashAwayBlindFrames    = 15 // 0.5 s when facing away
 	flashAwayStrength       = 0.35
 	flashFullStrengthMin    = 0.6
 	// flashLowerLevelThreshold: feet more than this far below the flash mean
 	// the player stands on a lower level and is not affected.
 	flashLowerLevelThreshold = 85.0
 	flashPointLift           = 12.0 // the flash pops slightly above the canister
-	flashBurstFrames         = 24
+	flashBurstFrames         = 12
 	flashAIWarningFrames     = 12
-	blindFadeFrames          = 30
+	blindFadeFrames          = 15
 	blindSpreadMaxDegrees    = 16.0
 
 	smokeCloudRadius   = 170.0
-	smokeCloudFrames   = 450 // 7.5 s
+	smokeCloudFrames   = 225 // 7.5 s
 	smokeStartRadius   = 40.0
-	smokeGrowFrames    = 45
-	smokeFadeFrames    = 70
+	smokeGrowFrames    = 23
+	smokeFadeFrames    = 35
 	smokeCoreFactor    = 0.85 // fraction of the radius that actually hides
 	smokeMinDensity    = 0.4
 	smokeSpreadDegrees = 6.0
@@ -131,11 +142,11 @@ const (
 	aiSmokeCloseRange  = 70.0
 
 	tearGasCloudRadius  = 140.0
-	tearGasCloudFrames  = 270 // 4.5 s
+	tearGasCloudFrames  = 135 // 4.5 s
 	tearGasStartRadius  = 35.0
-	tearGasGrowFrames   = 40
-	tearGasFadeFrames   = 60
-	tearGasLingerFrames = 60   // coughing continues ~1 s after leaving
+	tearGasGrowFrames   = 20
+	tearGasFadeFrames   = 30
+	tearGasLingerFrames = 30   // coughing continues ~1 s after leaving
 	tearGasMoveScale    = 0.65 // -35% movement
 	tearGasJumpScale    = 0.75 // -25% jump
 	tearGasSpreadDeg    = 9.0
@@ -200,11 +211,83 @@ func spawnGasCloud(g *Grenade, areas *[]AreaEffect) {
 		return
 	}
 	*areas = append(*areas, AreaEffect{
-		Kind: areaEffectGas, X: g.X, Y: g.Y - 22,
+		Kind: areaEffectGas, X: g.X, Y: g.Y - shockCloudLift,
 		Radius: gasCloudRadius * 0.3, MaxRadius: gasCloudRadius,
 		OwnerID: g.OwnerID, Life: gasCloudFrames, MaxLife: gasCloudFrames,
 	})
 }
+
+// shockStunnable: campaign flyers (drones) and big bosses (mech, gunship)
+// run their own update and are not paralysed; a shock cloud stalls drone
+// rotors instead (campaign_enemy_drone.go).
+func shockStunnable(p *Player) bool {
+	if p == nil || !p.Active || p.AbilityNumber == abilityGasMask || p.hitW > 0 {
+		return false
+	}
+	if p.ID >= campaignEnemyIDBase && p.ID < zombieIDBase && p.PlayerScale == droneHitboxScale {
+		return false
+	}
+	return true
+}
+
+// shockStunFor is the paralysis a shock burst at (x, y) inflicts on p
+// (0: out of reach or immune). Closer is longer.
+func shockStunFor(x, y float64, ownerID int, p *Player) int {
+	if !shockStunnable(p) {
+		return 0
+	}
+	d := math.Hypot(p.X-x, p.Y-shockBodyLift-y)
+	if d > gasCloudRadius {
+		return 0
+	}
+	closeness := 1 - d/gasCloudRadius
+	frames := float64(shockStunMinFrames) + float64(shockStunMaxFrames-shockStunMinFrames)*closeness
+	if ownerID != 0 && p.scoreOwnerID() == ownerID {
+		frames *= shockStunOwnerScale
+	}
+	if p.PerkNumber == 6 || p.ShieldTime > 0 {
+		frames *= shockStunShieldScale
+	}
+	return int(math.Round(frames))
+}
+
+// applyShockBurst paralyses everyone in the radius of a shock grenade that
+// just went off and credits the thrower (a stunned player who falls off was
+// put there by them). It returns how many players were stunned.
+func applyShockBurst(x, y float64, ownerID int, players []*Player) int {
+	n := 0
+	for _, p := range players {
+		frames := shockStunFor(x, y, ownerID, p)
+		if frames <= 0 {
+			continue
+		}
+		applyStun(p, frames)
+		n++
+		if ownerID > 0 && p.scoreOwnerID() != ownerID {
+			p.LastHitBy = ownerID
+			p.HitByGrenade = true
+		}
+	}
+	return n
+}
+
+func applyStun(p *Player, frames int) {
+	if p == nil || frames <= 0 || frames <= p.StunTime {
+		return
+	}
+	p.StunTime = frames
+	p.StunMax = frames
+	// A wind-up in progress is dropped (the throwable is kept).
+	p.GrenadeHeld = false
+	p.GrenadePower = 0
+}
+
+func clearStun(p *Player) {
+	p.StunTime = 0
+	p.StunMax = 0
+}
+
+func (p *Player) stunned() bool { return p != nil && p.StunTime > 0 }
 
 func spawnSmokeCloud(g *Grenade, areas *[]AreaEffect) {
 	if g == nil || areas == nil {
@@ -359,7 +442,9 @@ func applyGasPush(a *AreaEffect, players []*Player) {
 		fade = math.Max(0, float64(a.Life)/gasFadeFrames)
 	}
 	for _, p := range players {
-		if p == nil || !p.Active {
+		// Paralysed players are not slid around (the stun is the effect; a
+		// helpless ring-out would make it a kill grenade). GAS MASK is immune.
+		if p == nil || !p.Active || p.stunned() || p.AbilityNumber == abilityGasMask {
 			continue
 		}
 		dx := p.X - a.X

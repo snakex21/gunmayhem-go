@@ -297,7 +297,7 @@ func throwableLoadoutDescription(kind int) string {
 	case throwableBehaviorIgnite:
 		return "Shatters on impact and leaves a strip of fire that burns and panics anyone inside."
 	case throwableBehaviorShock:
-		return fmt.Sprintf("Fuse %.1f s. A shock gas cloud that shoves players around. No damage.", fuse)
+		return fmt.Sprintf("Fuse %.1f s. An electric burst that paralyses everyone in its radius for %.1f-%.1f s: no moving, jumping, shooting or throwing. Gas mask is immune. No damage.", fuse, float64(shockStunMinFrames)/TicksPerSecond, float64(shockStunMaxFrames)/TicksPerSecond)
 	case throwableBehaviorFlash:
 		return fmt.Sprintf("Fuse %.1f s. A blinding flash: players who see it are blinded for a while.", fuse)
 	case throwableBehaviorSmoke:

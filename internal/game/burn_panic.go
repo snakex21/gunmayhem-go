@@ -5,7 +5,7 @@ import "math"
 // BURNING PANIC
 //
 // Fire is the "loss of control" status, distinct from the gases (tear gas =
-// slow + spread, shock gas = steady outward push):
+// slow + spread, shock = paralysis burst):
 //
 //   - Lateral jolts: every burnJoltIntervalMin..Max frames the burning player
 //     is jolted left or right. The direction is random but biased away from

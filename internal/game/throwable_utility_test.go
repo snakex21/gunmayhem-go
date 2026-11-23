@@ -69,46 +69,51 @@ func detonate(t *testing.T, arena Map, gr Grenade, players []*Player) []AreaEffe
 	return areas
 }
 
-func TestShockGrenadePushesOutwardWithoutDamage(t *testing.T) {
+func TestShockGrenadeParalysesInRadiusWithoutDamage(t *testing.T) {
 	arena := utilityArena()
 	left := utilityPlayer(2, 360, 1)
 	right := utilityPlayer(3, 440, -1)
 	far := utilityPlayer(4, 800, -1)
-	areas := detonate(t, arena, Grenade{X: 400, Y: 292, Type: ThrowableShock, OwnerID: 1}, []*Player{left, right, far})
-	if len(areas) != 1 || areas[0].Kind != areaEffectGas {
-		t.Fatalf("no gas cloud: %+v", areas)
-	}
-	for i := 0; i < 20; i++ {
-		updateAreaEffects(areas, []*Player{left, right, far})
-	}
-	if left.VX >= 0 || right.VX <= 0 {
-		t.Fatalf("gas did not push outward: left vx=%.2f right vx=%.2f", left.VX, right.VX)
-	}
-	if far.VX != 0 || far.VY != 0 {
-		t.Fatal("gas reached a player outside its radius")
-	}
-	if left.HitNumber != 0 || left.BurnTime != 0 || left.LastHitBy != 1 {
-		t.Fatalf("gas should only push and credit the thrower: %+v", left)
-	}
-	// Edge push is weaker than centre push.
-	near := utilityPlayer(5, 420, 1)
-	edge := utilityPlayer(6, 530, 1)
-	a := []AreaEffect{{Kind: areaEffectGas, X: 400, Y: 270, MaxRadius: gasCloudRadius, Life: 100, MaxLife: 150, Frame: 20}}
-	updateAreaEffects(a, []*Player{near, edge})
-	if near.VX <= edge.VX || edge.VX <= 0 {
-		t.Fatalf("falloff wrong: near %.3f edge %.3f", near.VX, edge.VX)
-	}
-	// BLAST SHIELD halves it; GAS MASK does not protect from the shock push.
-	plain, shield, mask := utilityPlayer(7, 450, 1), utilityPlayer(8, 450, 1), utilityPlayer(9, 450, 1)
-	shield.PerkNumber = 6
+	owner := utilityPlayer(1, 300, 1)
+	mask := utilityPlayer(5, 420, 1)
 	mask.AbilityNumber = abilityGasMask
-	a = []AreaEffect{{Kind: areaEffectGas, X: 400, Y: 270, MaxRadius: gasCloudRadius, Life: 100, MaxLife: 150, Frame: 20}}
-	updateAreaEffects(a, []*Player{plain, shield, mask})
-	if math.Abs(shield.VX-plain.VX*gasBlastShieldScale) > 1e-9 {
-		t.Fatalf("blast shield push %.3f want half of %.3f", shield.VX, plain.VX)
+	shield := utilityPlayer(6, 380, 1)
+	shield.PerkNumber = 6
+	all := []*Player{left, right, far, owner, mask, shield}
+	areas := detonate(t, arena, Grenade{X: 400, Y: 292, Type: ThrowableShock, OwnerID: 1}, all)
+	if len(areas) != 1 || areas[0].Kind != areaEffectGas {
+		t.Fatalf("no shock cloud: %+v", areas)
 	}
-	if mask.VX != plain.VX {
-		t.Fatal("gas mask must not reduce the shock push")
+	if left.StunTime < shockStunMinFrames || left.StunTime > shockStunMaxFrames || right.StunTime < shockStunMinFrames {
+		t.Fatalf("victims not paralysed: left %d right %d", left.StunTime, right.StunTime)
+	}
+	if far.StunTime != 0 || mask.StunTime != 0 {
+		t.Fatalf("out of radius %d / gas mask %d must not be stunned", far.StunTime, mask.StunTime)
+	}
+	if owner.StunTime <= 0 || owner.StunTime >= left.StunTime {
+		t.Fatalf("thrower in radius should get a shorter stun: owner %d left %d", owner.StunTime, left.StunTime)
+	}
+	if shield.StunTime <= 0 || shield.StunTime >= left.StunTime {
+		t.Fatalf("blast shield should halve the stun: %d vs %d", shield.StunTime, left.StunTime)
+	}
+	if left.HitNumber != 0 || left.BurnTime != 0 || left.LastHitBy != 1 || !left.HitByGrenade {
+		t.Fatalf("shock should only stun and credit the thrower: %+v", left)
+	}
+	// Closer = longer.
+	near := utilityPlayer(7, 400, 1)
+	edge := utilityPlayer(8, 530, 1)
+	applyShockBurst(400, 270, 0, []*Player{near, edge})
+	if near.StunTime <= edge.StunTime || edge.StunTime < shockStunMinFrames-1 {
+		t.Fatalf("falloff wrong: near %d edge %d", near.StunTime, edge.StunTime)
+	}
+	// Stunned players are not slid around by the lingering field; free
+	// intruders without a gas mask are pushed out of it.
+	intruder := utilityPlayer(9, 450, 1)
+	for i := 0; i < 5; i++ {
+		updateAreaEffects(areas, []*Player{left, intruder, mask})
+	}
+	if left.VX != 0 || intruder.VX <= 0 || mask.VX != 0 {
+		t.Fatalf("field push: stunned %.2f intruder %.2f mask %.2f", left.VX, intruder.VX, mask.VX)
 	}
 }
 
@@ -121,7 +126,7 @@ func TestFlashbangBlindRules(t *testing.T) {
 	away := utilityPlayer(2, 200, -1)
 	ft, st := flashbangBlindFor(arena, fx, fy, toward)
 	fa, sa := flashbangBlindFor(arena, fx, fy, away)
-	if ft < 120 || ft > 180 || st < flashFullStrengthMin {
+	if ft < flashFullBlindMinFrames || ft > flashFullBlindMaxFrames || st < flashFullStrengthMin {
 		t.Fatalf("facing toward: %d frames %.2f", ft, st)
 	}
 	if fa != flashAwayBlindFrames || sa >= st {
@@ -452,7 +457,7 @@ func TestBotTurnsAwayFromLiveFlashbang(t *testing.T) {
 
 func TestNewPlayerAndAreaFieldsSurviveSnapshotCodec(t *testing.T) {
 	in := netSnapshot{
-		Players:     []Player{{ID: 1, Active: true, BlindTime: 90, BlindMax: 120, BlindStrength: 0.8, TearGasTime: 40, AbilityNumber: abilityGasMask}},
+		Players:     []Player{{ID: 1, Active: true, BlindTime: 90, BlindMax: 120, BlindStrength: 0.8, TearGasTime: 40, StunTime: 33, StunMax: 50, AbilityNumber: abilityGasMask}},
 		AreaEffects: []AreaEffect{{Kind: areaEffectSmoke, X: 10, Y: 20, Radius: 100, MaxRadius: 170, OwnerID: 2, Life: 300, MaxLife: 450, Frame: 5}},
 	}
 	data := netEncodeValue(nil, &in)
@@ -461,7 +466,7 @@ func TestNewPlayerAndAreaFieldsSurviveSnapshotCodec(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := out.Players[0]
-	if p.BlindTime != 90 || p.BlindMax != 120 || math.Abs(p.BlindStrength-0.8) > 1e-6 || p.TearGasTime != 40 || p.AbilityNumber != abilityGasMask {
+	if p.BlindTime != 90 || p.BlindMax != 120 || math.Abs(p.BlindStrength-0.8) > 1e-6 || p.TearGasTime != 40 || p.StunTime != 33 || p.StunMax != 50 || p.AbilityNumber != abilityGasMask {
 		t.Fatalf("player status lost: %+v", p)
 	}
 	if len(out.AreaEffects) != 1 || out.AreaEffects[0].Kind != areaEffectSmoke || out.AreaEffects[0].Life != 300 {

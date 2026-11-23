@@ -85,7 +85,7 @@ func aiThrowAllowed(p *Player, skill float64) bool {
 	if skill < 0.35 {
 		reserve = 1
 	}
-	if p.Grenades <= reserve || p.BlindTime > 0 || p.anchored() {
+	if p.Grenades <= reserve || p.BlindTime > 0 || p.StunTime > 0 || p.anchored() {
 		return false
 	}
 	if p.JumpNum != 2 && skill < 0.75 {
@@ -161,7 +161,7 @@ func aiDecideThrow(p *Player, g *Game) {
 // reached, then releases. A release that would now catch the bot or a
 // teammate keeps charging instead (a longer throw lands further away).
 func aiContinueThrow(p *Player, g *Game, arena Map, skill float64) {
-	if !p.GrenadeHeld || p.BlindTime > 0 || p.Grenades <= 0 ||
+	if !p.GrenadeHeld || p.BlindTime > 0 || p.StunTime > 0 || p.Grenades <= 0 ||
 		p.GameMode == SourceGameModeInstagib || p.GameMode == SourceGameModeGunGame {
 		// The wind-up was dropped (blinded, respawned) or throwing is off.
 		p.AIThrowPower = 0
@@ -353,7 +353,7 @@ func aiThrowHarmRadius(kind int) (radius, centreLift float64, harmful bool) {
 	case throwableBehaviorExplode:
 		return profile.Radius, 0, true
 	case throwableBehaviorShock:
-		return gasCloudRadius, 22, true // spawnGasCloud: centre at g.Y-22
+		return gasCloudRadius, shockCloudLift, true // burst + cloud centre at g.Y-22
 	case throwableBehaviorTearGas:
 		return tearGasCloudRadius, 34, true // spawnTearGasCloud: centre at g.Y-34
 	case throwableBehaviorIgnite:
@@ -486,21 +486,23 @@ func aiThrowEffectValue(arena Map, res throwSimResult, profile throwableProfile,
 		}
 		return 0
 	case throwableBehaviorShock:
-		d := math.Hypot(x-res.X, y-30-(res.Y-22))
-		if d >= gasCloudRadius {
-			return 0
+		// Paralysis: worth more the longer it holds the target.
+		probe := *target
+		probe.X, probe.Y = x, y
+		frames := shockStunFor(res.X, res.Y-shockCloudLift, 0, &probe)
+		if frames <= 0 || target.StunTime > frames/2 {
+			return 0 // immune / out of reach / already paralysed
 		}
-		v := 0.3 + 0.5*(1-d/gasCloudRadius)
-		if target.PerkNumber == 6 || target.ShieldTime > 0 {
-			v *= gasBlastShieldScale
-		}
-		return v
+		return 0.4 + 0.5*float64(frames)/shockStunMaxFrames
 	case throwableBehaviorTearGas:
 		if target.AbilityNumber == abilityGasMask {
 			return 0
 		}
 		if d := math.Hypot(x-res.X, y-30-(res.Y-34)); d <= tearGasCloudRadius*0.9 {
-			return 0.45 + 0.15*(1-d/(tearGasCloudRadius*0.9)) // prefer the cloud core
+			// Prefer the cloud core. (It used to top out at 0.6, below the
+			// default bot's minimum score, so bots never threw tear gas at a
+			// lone opponent.)
+			return 0.55 + 0.25*(1-d/(tearGasCloudRadius*0.9))
 		}
 		return 0
 	case throwableBehaviorFlash:
@@ -544,7 +546,7 @@ func aiScoreThrow(p *Player, g *Game, arena Map, res throwSimResult, profile thr
 			weight = 1
 		}
 		reason := false
-		if profile.Behavior == throwableBehaviorExplode || profile.Behavior == throwableBehaviorShock {
+		if profile.Behavior == throwableBehaviorExplode {
 			if dist, side, ok := aiThrowPlatformEdge(arena, x, y); ok && dist < aiThrowEdgeDistance {
 				pushSide := 1
 				if x < res.X {
@@ -556,12 +558,16 @@ func aiScoreThrow(p *Player, g *Game, arena Map, res throwSimResult, profile thr
 				}
 			}
 		}
-		if profile.Behavior == throwableBehaviorShock || profile.Behavior == throwableBehaviorIgnite {
+		if profile.Behavior == throwableBehaviorShock || profile.Behavior == throwableBehaviorIgnite || profile.Behavior == throwableBehaviorTearGas {
 			// Campers and players who cannot leave their spot fast are what
 			// lingering effects punish.
 			if t.P.ID == p.AIThrowCampID && p.AIThrowCampFrames >= aiThrowCampFrames {
 				v += 0.2
 			}
+		}
+		if profile.Behavior == throwableBehaviorShock && t.Primary && v >= 0.65 {
+			// A well-placed paralysis leaves the target a sitting duck.
+			reason = true
 		}
 		if aiThrowBulletsBlocked(p, g, arena, t) {
 			reason = true

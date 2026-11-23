@@ -108,6 +108,10 @@ type Player struct {
 	BlindStrength float64 `cbor:",omitempty"`
 	// Tear gas coughing: slower, lower jumps, worse aim while > 0.
 	TearGasTime int `cbor:",omitempty"`
+	// Shock grenade paralysis (throwable_effects.go): no walking, jumping,
+	// shooting, throwing or abilities while > 0. Synced for the sparks/HUD.
+	StunTime int `cbor:",omitempty"`
+	StunMax  int `cbor:",omitempty"`
 
 	// ABILITY / GEAR slot (abilities.go), the second loadout choice next to
 	// PerkNumber. The runtime counters are synced for the HUD and visuals.
@@ -331,7 +335,7 @@ func (p *Player) movementInput() (left, right, up, down bool) {
 }
 
 func (p *Player) shootPressed() bool {
-	if p.anchored() {
+	if p.anchored() || p.StunTime > 0 {
 		// ANCHOR: planted players cannot shoot.
 		return false
 	}
@@ -423,6 +427,11 @@ func (p *Player) UpdateWithFire(m Map, beforeMove, afterPhysics, fire func()) {
 	// Burning panic: short windows where the character runs on its own.
 	left, right = p.burnPanicInput(left, right)
 	abilityKey := p.abilityPressed()
+	if p.StunTime > 0 {
+		// Shock grenade: paralysed. Physics (gravity, knockback, friction)
+		// still runs; every control is dead.
+		left, right, up, down, abilityKey = false, false, false, false, false
+	}
 	abilityEdge := abilityKey && !p.AbilityKeyHeld
 	p.AbilityKeyHeld = abilityKey
 	if p.updateAnchor(abilityKey, abilityEdge) {
@@ -850,6 +859,12 @@ func (p *Player) updatePowerupTimers() {
 	if p.TearGasTime > 0 {
 		p.TearGasTime--
 	}
+	if p.StunTime > 0 {
+		p.StunTime--
+		if p.StunTime == 0 {
+			clearStun(p)
+		}
+	}
 	if p.BlindTime > 0 {
 		p.BlindTime--
 		if p.BlindTime == 0 {
@@ -939,6 +954,7 @@ func (p *Player) Kill(m Map) {
 		p.InstagibPlaying = false
 		p.clearBurn()
 		clearBlind(p)
+		clearStun(p)
 		p.TearGasTime = 0
 		p.clearArsenal2State()
 		return
@@ -993,6 +1009,7 @@ func (p *Player) Respawn(m Map) {
 	p.AIFlashAvoid = 0
 	p.CheapTimer = 0
 	clearBlind(p)
+	clearStun(p)
 	p.TearGasTime = 0
 
 	p.Grenades = 3

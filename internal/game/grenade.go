@@ -32,7 +32,7 @@ type throwableBehavior int
 const (
 	throwableBehaviorExplode throwableBehavior = iota // knockback blast
 	throwableBehaviorIgnite                           // Molotov fire strip
-	throwableBehaviorShock                            // pushing gas cloud, no damage
+	throwableBehaviorShock                            // paralysing burst + electrified cloud, no damage
 	throwableBehaviorFlash                            // blinding flash
 	throwableBehaviorSmoke                            // vision-blocking smoke cloud
 	throwableBehaviorTearGas                          // coughing cloud: slow, low jump, bad aim
@@ -144,8 +144,8 @@ func updateGrenadeInput(p *Player, grenades *[]Grenade) {
 		return
 	}
 	pressed := p.grenadePressed()
-	if p.BlindTime > 0 {
-		// A blinded player cannot throw: an active wind-up is dropped without
+	if p.BlindTime > 0 || p.StunTime > 0 {
+		// A blinded or paralysed player cannot throw: an active wind-up is dropped without
 		// spending the throwable, and no new charge starts until sight returns.
 		p.GrenadeHeld = false
 		p.GrenadePower = 0
@@ -225,7 +225,8 @@ func updateGrenadesWithAreas(arena Map, grenades []Grenade, players []*Player, e
 			case throwableBehaviorShock:
 				g.Dead = true
 				spawnGasCloud(g, areas)
-				spawnMolotovSparks(dynamite, g.X, g.Y-6, 5)
+				applyShockBurst(g.X, g.Y-shockCloudLift, g.OwnerID, players)
+				spawnMolotovSparks(dynamite, g.X, g.Y-6, 8)
 				continue
 			case throwableBehaviorFlash:
 				g.Dead = true

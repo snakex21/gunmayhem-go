@@ -73,7 +73,11 @@ func (g *Game) playAreaEffectSpawnSounds(before int) {
 		switch g.areaEffects[i].Kind {
 		case areaEffectFlash:
 			g.playRandomExplosionSound()
-		case areaEffectGas, areaEffectSmoke, areaEffectTear:
+		case areaEffectGas:
+			// Shock burst: a loud EMP crack plus the bolt snap of the arcs.
+			g.playSourceSFX("emp.wav", true)
+			g.playSourceSFX("bolt2.wav", false)
+		case areaEffectSmoke, areaEffectTear:
 			g.playSourceSFX("emp.wav", false)
 		}
 	}
@@ -110,6 +114,13 @@ func (g *Game) drawShockCloud(screen *ebiten.Image, a *AreaEffect) {
 		rr := float32(a.Radius * (0.25 + 0.75*t))
 		alpha := uint8(150 * (1 - t) * fade)
 		vector.StrokeCircle(screen, float32(x), float32(y), rr, 2.5, color.NRGBA{R: 0xc8, G: 0xf4, B: 0xff, A: alpha}, true)
+	}
+	// Electric arcs crackling inside the field.
+	for k := 0; k < 4; k++ {
+		seed := effectHash(int(a.X)+a.Frame/3, k)
+		ang := float64(seed%360) * math.Pi / 180
+		reach := a.Radius * (0.45 + 0.4*float64(seed%100)/100)
+		drawLightningArc(screen, x, y, x+math.Cos(ang)*reach, y+math.Sin(ang)*reach*0.7, seed, uint8(220*fade))
 	}
 	// Swirl particles drifting outwards.
 	for k := 0; k < 10; k++ {
@@ -258,6 +269,9 @@ func (g *Game) drawPlayerStatusEffects(screen *ebiten.Image) {
 		if p.TearGasTime > 0 {
 			g.drawCoughPuffs(screen, p)
 		}
+		if p.StunTime > 0 {
+			g.drawStunSparks(screen, p)
+		}
 		if p.BlindTime <= 0 || p.ID == viewer {
 			continue
 		}
@@ -274,6 +288,51 @@ func (g *Game) drawPlayerStatusEffects(screen *ebiten.Image) {
 			sy := drawP.Y - 92*playerRenderScale(p)/0.8 + math.Sin(ang)*4
 			vector.DrawFilledCircle(screen, float32(sx), float32(sy), 2.2, color.NRGBA{R: 0xff, G: 0xf6, B: 0x9a, A: uint8(230 * level)}, true)
 		}
+	}
+}
+
+// drawLightningArc draws a jagged cyan-white bolt from (x0, y0) to (x1, y1).
+func drawLightningArc(screen *ebiten.Image, x0, y0, x1, y1 float64, seed int, alpha uint8) {
+	const segs = 5
+	px, py := x0, y0
+	nx, ny := -(y1 - y0), x1-x0
+	if l := math.Hypot(nx, ny); l > 0 {
+		nx, ny = nx/l, ny/l
+	}
+	for i := 1; i <= segs; i++ {
+		t := float64(i) / segs
+		jit := 0.0
+		if i < segs {
+			jit = float64(effectHash(seed, i)%17-8) * 1.2
+		}
+		qx, qy := x0+(x1-x0)*t+nx*jit, y0+(y1-y0)*t+ny*jit
+		vector.StrokeLine(screen, float32(px), float32(py), float32(qx), float32(qy), 3.2, color.NRGBA{R: 0x40, G: 0xc8, B: 0xff, A: alpha / 2}, true)
+		vector.StrokeLine(screen, float32(px), float32(py), float32(qx), float32(qy), 1.4, color.NRGBA{R: 0xf0, G: 0xff, B: 0xff, A: alpha}, true)
+		px, py = qx, qy
+	}
+}
+
+// drawStunSparks: a paralysed player crackles with arcs around the body and
+// a ring of sparks over the head (shock grenade).
+func (g *Game) drawStunSparks(screen *ebiten.Image, p *Player) {
+	drawP := g.worldDrawPlayer(p)
+	scale := playerRenderScale(p) / 0.8
+	cx, cy := drawP.X, drawP.Y-35*scale
+	fade := math.Min(1, float64(p.StunTime)/8)
+	drawPuff(screen, cx, cy, 48*scale, 0.55, 0.9, 1, float32(0.35*fade))
+	for k := 0; k < 3; k++ {
+		seed := effectHash(p.ID*7+p.StunTime/2, k)
+		a0 := float64(seed%360) * math.Pi / 180
+		a1 := a0 + 1.2 + float64(seed%90)/60
+		r0, r1 := 30*scale, 36*scale
+		drawLightningArc(screen, cx+math.Cos(a0)*r0, cy+math.Sin(a0)*r0*1.2,
+			cx+math.Cos(a1)*r1, cy+math.Sin(a1)*r1*1.2, seed, uint8(240*fade))
+	}
+	for k := 0; k < 4; k++ {
+		ang := float64(p.StunTime)*0.35 + float64(k)*math.Pi/2
+		sx := drawP.X + math.Cos(ang)*16*scale
+		sy := drawP.Y - 92*scale + math.Sin(ang)*5
+		vector.DrawFilledCircle(screen, float32(sx), float32(sy), 2.4, color.NRGBA{R: 0xb8, G: 0xf4, B: 0xff, A: uint8(240 * fade)}, true)
 	}
 }
 
@@ -335,6 +394,11 @@ func (g *Game) drawHUDStatusEffects(screen *ebiten.Image, p *Player, x, y float6
 		ebitenutil.DrawRect(screen, barX, y+26, barW, 9, color.NRGBA{A: 0xb0})
 		ebitenutil.DrawRect(screen, barX+1, y+27, (barW-2)*frac, 7, color.NRGBA{R: 0xff, G: 0xff, B: 0xe0, A: 0xff})
 		drawSourceHUDText(screen, "BLINDED", 9, color.NRGBA{R: 0x22, G: 0x22, B: 0x22, A: 0xff}, barX+3, y+25)
+	} else if p.StunTime > 0 && p.StunMax > 0 {
+		frac := float64(p.StunTime) / float64(p.StunMax)
+		ebitenutil.DrawRect(screen, barX, y+26, barW, 9, color.NRGBA{A: 0xb0})
+		ebitenutil.DrawRect(screen, barX+1, y+27, (barW-2)*frac, 7, color.NRGBA{R: 0x60, G: 0xd8, B: 0xff, A: 0xff})
+		drawSourceHUDText(screen, "STUNNED", 9, color.NRGBA{R: 0x10, G: 0x20, B: 0x30, A: 0xff}, barX+3, y+25)
 	} else if p.BurnTime > 0 {
 		drawHUDBurning(screen, p, x, y)
 	} else if p.TearGasTime > 0 {
@@ -364,7 +428,7 @@ func throwableBehaviorLabel(kind int) string {
 	case throwableBehaviorIgnite:
 		return "BURNING AREA"
 	case throwableBehaviorShock:
-		return "PUSHING GAS, NO DAMAGE"
+		return "PARALYSES IN RADIUS"
 	case throwableBehaviorFlash:
 		return "BLINDS (FACE AWAY!)"
 	case throwableBehaviorSmoke:
