@@ -379,38 +379,6 @@ func drawWornGasMask(t *toon) {
 	t.Part(cap, toonShadeOf(gearFilter, 0.7), nil)
 }
 
-// Kevlar: torso-local box origin (-19, -22); 38 x 46 units.
-const vestOX, vestOY = 19.0, 22.0
-
-var vestArt = &toonArt{W: 38, H: 46, Outline: 1.7, Draw: drawWornVest}
-
-func drawWornVest(t *toon) {
-	vp := func(x, y float64) (float64, float64) { return x + vestOX, y + vestOY }
-	vest := func(b *tpath) {
-		x0, y0 := vp(-17, -13)
-		b.M(x0, y0+3).Q(x0, y0, x0+4, y0).L(x0+30, y0).Q(x0+34, y0, x0+34, y0+3).L(x0+35, y0+32).Q(x0+17, y0+37, x0-1, y0+32).Z()
-	}
-	t.Part(vest, gearVest, func() {
-		t.Shade(vest, -6, -1, toonShadeOf(gearVest, 0.68))
-		x, y := vp(-14, -10)
-		t.Fill(func(b *tpath) { b.RRect(x, y, 3, 22, 1.5) }, toonA(toonLightOf(gearVest, 0.4), 0xb0))
-		for _, wy := range []float64{-4.5, -0.5} {
-			x0, y0 := vp(-17, wy)
-			t.Fill(func(b *tpath) { b.Rect(x0, y0, 35, 1.8) }, toonA(gearVestDark, 0xe0))
-		}
-	})
-	px, py := vp(3, -10.5)
-	patch := func(b *tpath) { b.RRect(px, py, 9, 4.5, 1) }
-	t.Part(patch, gearVestDark, nil)
-	for i := 0; i < 3; i++ {
-		x, y := vp(-15+float64(i)*10.5, 5)
-		pouch := func(b *tpath) { b.RRect(x, y, 9.5, 12, 1.5) }
-		t.Part(pouch, gearVest, func() { t.Shade(pouch, -2.5, 0, toonShadeOf(gearVest, 0.7)) })
-		flap := func(b *tpath) { b.M(x-0.5, y-0.5).L(x+10, y-0.5).L(x+10, y+4).Q(x+4.75, y+6, x-0.5, y+4).Z() }
-		t.Part(flap, gearVestDark, nil)
-	}
-}
-
 // Ballistic shield plates in player-local units.
 var shieldFrontArt = &toonArt{W: 16, H: 74, Outline: 1.7, Draw: func(t *toon) { drawWornShield(t, true) }}
 var shieldBackArt = &toonArt{W: 16, H: 68, Outline: 1.7, Draw: func(t *toon) { drawWornShield(t, false) }}
@@ -503,13 +471,6 @@ func (g *Game) drawWornHeadgear(screen *ebiten.Image, p *Player, perk int) {
 		}
 	}
 	drawToonAt(screen, headGearID(perk), art, headGearOX, headGearOY, place, math.Min(1, p.Alpha))
-}
-
-func (g *Game) drawWornVest(screen *ebiten.Image, p *Player) {
-	if p == nil || p.AbilityNumber != abilityKevlar || p.Alpha <= 0 {
-		return
-	}
-	drawToonAt(screen, "worn.vest", vestArt, vestOX, vestOY, torsoPlace(p), math.Min(1, p.Alpha))
 }
 
 // drawAbilityArt fills a tile with the ability / gear art.

@@ -25,6 +25,7 @@ func TestMain(m *testing.M) {
 	}
 	_ = os.Setenv("GUNMAYHEM_DATA_DIR", shared)
 	runArtShotsIfRequested()
+	runGPUChecksIfRequested()
 	code := m.Run()
 	_ = os.RemoveAll(shared)
 	os.Exit(code)

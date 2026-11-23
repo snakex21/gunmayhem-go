@@ -83,7 +83,7 @@ func zoomed(src *ebiten.Image, region image.Rectangle, k int) *ebiten.Image {
 }
 
 func (r *artShotRunner) shootAll() error {
-	steps := []func() error{r.shootSheets, r.shootLoadout, r.shootLibrary, r.shootGearPoses, r.shootThrowablesInFlight, r.shootWorldItems}
+	steps := []func() error{r.shootSheets, r.shootLoadout, r.shootLibrary, r.shootGearPoses, r.shootThrowablesInFlight, r.shootWorldItems, r.shootKevlar}
 	for _, s := range steps {
 		if err := s(); err != nil {
 			return err
@@ -297,4 +297,60 @@ func (r *artShotRunner) shootSheets() error {
 		drawAbilityIcon(img, a, float64(i*110+75), 140, 5.5, 1)
 	}
 	return r.save("sheet_abilities.png", img)
+}
+
+// shootKevlar renders the worn vest where it is judged: the loadout preview
+// (aiming pose, scale 1) for several characters and guns, without and with
+// the vest, plus gameplay close-ups across poses, facings and shield combos.
+func (r *artShotRunner) shootKevlar() error {
+	g := New()
+	g.assets.EnsureGameplay()
+	cfgs := []CustomPlayerConfig{
+		{Color: 2, Shirt: 1, Hat: 1, Eyes: 1, Gun: 1},
+		{Color: 5, Shirt: 6, Hat: 12, Eyes: 3, Gun: 3},
+		{Color: gm1SelectableColorCount + 3, Shirt: gm1SelectableShirtCount + 4, Hat: 7, Eyes: 5, Gun: 1},
+		{Color: gm1SelectableColorCount + 9, Shirt: gm1SelectableShirtCount + 9, Hat: 15, Eyes: 2, Gun: 8},
+	}
+	const cw, ch = 480, 384
+	img := ebiten.NewImage(cw*len(cfgs), ch*2)
+	img.Fill(color.NRGBA{R: 0xdc, G: 0xdc, B: 0xd6, A: 0xff})
+	for i, c := range cfgs {
+		for row, gear := range []int{abilityNone, abilityKevlar} {
+			c.Ability = gear
+			g.drawLoadoutCharacterIn(img, c, Rect{X: float64(i * cw), Y: float64(row * ch), W: cw, H: ch})
+		}
+	}
+	if err := r.save("loadout_kevlar.png", img); err != nil {
+		return err
+	}
+	// Gameplay close-ups: every pose, facing, character, with a shield variant.
+	const cellW, cellH = 90, 110
+	rows := []struct {
+		c      artChar
+		gear   int
+		shield bool
+		scale  float64
+	}{
+		{artChars[0], abilityNone, false, 0.8}, {artChars[0], abilityKevlar, false, 0.8},
+		{artChars[1], abilityKevlar, false, 0.8}, {artChars[2], abilityNone, false, 0.8},
+		{artChars[2], abilityKevlar, false, 0.8}, {artChars[3], abilityKevlar, false, 0.8},
+		{artChars[0], abilityKevlar, true, 0.8}, {artChars[2], abilityKevlar, false, 1.3450927734375},
+	}
+	img = ebiten.NewImage(cellW*len(artPoses), cellH*len(rows))
+	img.Fill(color.NRGBA{R: 0x9b, G: 0xb7, B: 0xc9, A: 0xff})
+	for ri, row := range rows {
+		for pi, pose := range artPoses {
+			p := posedPlayer(g, row.c, row.gear, pose)
+			p.PlayerScale = row.scale
+			p.Weapon = NewWeapon(1 + pi%3)
+			p.Weapon.Alpha = 1
+			if row.shield {
+				p.ShieldGearPickup = true
+			}
+			p.X = float64(pi*cellW + cellW/2)
+			p.Y = float64(ri*cellH + cellH - 12)
+			g.drawPlayer(img, p)
+		}
+	}
+	return r.save("ingame_kevlar.png", zoomed(img, img.Bounds(), 3))
 }

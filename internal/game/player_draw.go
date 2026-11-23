@@ -19,19 +19,7 @@ func (g *Game) drawPlayer(screen *ebiten.Image, p *Player) {
 	// eyes/head details, front leg, gun, front hand. The old flattened player
 	// bitmap is no longer used, so changing weapons no longer leaves an M1911
 	// baked into the character.
-	var hand *SourceRaster
-	if useGM2Color {
-		hand = g.assets.GM2HandColors[colorIndex]
-		if hand == nil {
-			g.assets.EnsureGM2PlayerColor(1)
-			hand = g.assets.GM2HandColors[1]
-		}
-	} else {
-		hand = g.assets.HandColors[colorIndex]
-		if hand == nil {
-			hand = g.assets.HandColors[0]
-		}
-	}
+	hand := g.playerHandRaster(p)
 	if akimboActive(p) {
 		// AKIMBO: the off hand holds the second handgun.
 		g.drawAkimboOffHandGun(screen, p)
@@ -72,7 +60,6 @@ func (g *Game) drawPlayer(screen *ebiten.Image, p *Player) {
 		g.drawBallisticShieldBack(screen, p)
 	}
 	g.drawPlayerBody(screen, p)
-	g.drawWornVest(screen, p)
 	// Head gear (goggles / gas mask) replaces the chosen hat at render time
 	// only; HatNumber and the saved config stay untouched.
 	headgear := playerHeadgear(p)
@@ -133,6 +120,24 @@ func (g *Game) drawPlayer(screen *ebiten.Image, p *Player) {
 
 	// Source nametag (Symbol685 + embedded font + GlowFilter) is ported as its
 	// own renderer. Do not substitute ebitenutil.DebugPrint here.
+}
+
+// playerHandRaster is the (player-coloured) hand raster of p.
+func (g *Game) playerHandRaster(p *Player) *SourceRaster {
+	colorIndex, useGM2Color := resolvedPlayerColor(p.PlayerColor, p.UseGM2Cosmetics)
+	if useGM2Color {
+		g.assets.EnsureGM2PlayerColor(colorIndex)
+		if hand := g.assets.GM2HandColors[colorIndex]; hand != nil {
+			return hand
+		}
+		g.assets.EnsureGM2PlayerColor(1)
+		return g.assets.GM2HandColors[1]
+	}
+	g.assets.EnsurePlayerColor(colorIndex)
+	if hand := g.assets.HandColors[colorIndex]; hand != nil {
+		return hand
+	}
+	return g.assets.HandColors[0]
 }
 
 func (g *Game) drawPlayerBurn(screen *ebiten.Image, p *Player) {
@@ -210,11 +215,11 @@ func (g *Game) drawPlayerShield(screen *ebiten.Image, p *Player) {
 	screen.DrawImage(raster.Image, op)
 }
 
-func (g *Game) drawPlayerBody(screen *ebiten.Image, p *Player) {
+// playerBodyRasters resolves the torso, head and shirt rasters of p.
+func (g *Game) playerBodyRasters(p *Player) (torso, head, shirt *SourceRaster) {
 	// Body colour and clothing are resolved independently in the developed
 	// editor. This lets a player combine a GM1 hat with a GM2 shirt/colour while
 	// GM2 campaign enemies can still force their raw source IDs as one set.
-	var torso, head, shirt *SourceRaster
 	colorIndex, useGM2Color := resolvedPlayerColor(p.PlayerColor, p.UseGM2Cosmetics)
 	shirtIndex, useGM2Shirt := resolvedPlayerShirt(p.ShirtNumber, p.UseGM2Cosmetics)
 	if useGM2Color {
@@ -241,9 +246,16 @@ func (g *Game) drawPlayerBody(screen *ebiten.Image, p *Player) {
 	} else {
 		shirt = g.assets.ShirtFrame(shirtFrame)
 	}
+	return torso, head, shirt
+}
 
+func (g *Game) drawPlayerBody(screen *ebiten.Image, p *Player) {
+	torso, head, shirt := g.playerBodyRasters(p)
 	drawPlayerPart(screen, torso, p, 0, p.VisualBodyY+25.3)
 	drawPlayerPart(screen, shirt, p, 0, p.VisualBodyY+26.1)
+	// Kevlar is worn over the shirt and under the head (whose chin overlaps
+	// the collar), the front leg, the gun and the front hand.
+	g.drawWornVest(screen, p, torso, shirt)
 
 	if head == nil {
 		return

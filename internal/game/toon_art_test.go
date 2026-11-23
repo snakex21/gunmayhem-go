@@ -11,7 +11,7 @@ import (
 func allToonArts() map[string]*toonArt {
 	out := map[string]*toonArt{
 		"wpn.bat": batArt, "wpn.blower": blowerArt, "proj.harpoon": boltArt,
-		"pu.akimbo": akimboArt, "pu.slowmo": hourglassArt, "worn.vest": vestArt,
+		"pu.akimbo": akimboArt, "pu.slowmo": hourglassArt,
 		"worn.shield.front": shieldFrontArt, "worn.shield.back": shieldBackArt,
 	}
 	for _, kind := range []int{ThrowableShock, ThrowableFlashbang, ThrowableSmoke, ThrowableTearGas} {
