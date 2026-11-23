@@ -253,6 +253,9 @@ func (g *Game) applyLeafBlower(p *Player, targets []*Player, double bool) {
 		dvx, dvy := push*f, -blowerLift*k
 		t.VX += dvx
 		t.VY += dvy
+		// Visible on the victim too (synced): wind streaks and leaves
+		// buffeting the body, so a blown player clearly reads as "hit".
+		t.WindTime, t.WindDir = blowerWindFXTicks, int(f)
 		// Wind credits a ring-out but is not a "hit" (no hit sound / counter,
 		// and the one-hit SHIELD ignores it: below shieldMinImpulse).
 		t.LastHitBy = owner

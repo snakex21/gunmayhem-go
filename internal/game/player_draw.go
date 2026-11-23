@@ -110,6 +110,7 @@ func (g *Game) drawPlayer(screen *ebiten.Image, p *Player) {
 	)
 
 	g.drawLeafBlowerGust(screen, p)
+	g.drawWindBuffet(screen, p)
 	g.drawPlayerBurn(screen, p)
 	g.drawPlayerShield(screen, p)
 	g.drawPlayerAbilityFX(screen, p)

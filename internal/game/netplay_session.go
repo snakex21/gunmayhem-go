@@ -32,7 +32,8 @@ const (
 	// added semi-autos no longer need a trigger release between shots).
 	// 28: online co-op campaign (netSnapshot.Campaign: lobby mission, host
 	// mission states, enemy slot map, hazard timers, result modal).
-	// 29: shock grenade paralysis (Player.StunTime / StunMax).
+	// 29: shock grenade paralysis (Player.StunTime / StunMax), leaf blower
+	// buffet on its victim (Player.WindTime / WindDir).
 	netplayProtocolVersion = 29
 	maxOnlinePlayers       = 4
 )

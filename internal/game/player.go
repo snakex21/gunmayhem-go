@@ -135,6 +135,8 @@ type Player struct {
 	ShieldGearSpark  int  `cbor:",omitempty"` // ballistic shield ricochet FX frames
 	MeleeSwing       int  `cbor:",omitempty"` // bat swing animation frames left
 	BlowerTime       int  `cbor:",omitempty"` // leaf blower stream visible frames
+	WindTime         int  `cbor:",omitempty"` // being blown by a leaf blower: buffet FX frames
+	WindDir          int  `cbor:",omitempty"` // direction of that wind (+1 right / -1 left)
 	HarpoonTether    int  `cbor:",omitempty"` // harpoon rope visible frames (victim side)
 	HarpoonTetherID  int  `cbor:",omitempty"` // player ID at the rope's other end
 	MeleeHitPending  bool `cbor:",omitempty" net:"-"`
@@ -232,6 +234,10 @@ type Player struct {
 	AIThrowCampX      float64 `cbor:",omitempty"`
 	AIThrowCampY      float64 `cbor:",omitempty"`
 	AIThrowCampFrames int     `cbor:",omitempty"`
+	// Heavy-weapon fire discipline (ai_fire_discipline.go).
+	AIHeavyCooldown int `cbor:",omitempty"`
+	AIHeavyBurst    int `cbor:",omitempty"`
+	AIHeavyShots    int `cbor:",omitempty"`
 
 	DamageMulti    float64 `cbor:",omitempty"`
 	FirepowerMulti float64 `cbor:",omitempty"`

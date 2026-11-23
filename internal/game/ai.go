@@ -429,6 +429,7 @@ func decideAIController(p *Player, g *Game) {
 		p.AIUp = true
 		p.AILockUp--
 	}
+	aiRecoverFromVoid(p, g.arena.Platforms)
 	aiAvoidFire(p, g.arena.Platforms, g.firePatches)
 	aiHandleBurning(p, g)
 	aiAvoidGasClouds(p, g.arena.Platforms, g.areaEffects)
@@ -468,6 +469,8 @@ func decideAIController(p *Player, g *Game) {
 	aiBlindedBehaviour(p, g.arena.Platforms)
 	aiUseAbility(p, g)
 	applyExtraCampaignAIFireCadence(p, g)
+	// Developed: heavy / endless weapons pick their shots.
+	aiHeavyFireDiscipline(p, g)
 	// Original playerAI never sets KEYNADE=true; aiDecideThrow (developed)
 	// does, through the same AIGrenade input.
 }

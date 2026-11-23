@@ -256,3 +256,36 @@ func aiPickupSideFire(p *Player, g *Game) {
 		}
 	}
 }
+
+// aiRecoverFromVoid (developed): a bot that slid off a ledge and is falling
+// with nothing under it steers back to the nearest platform it can still
+// reach and uses its remaining air jump, instead of dropping off the map. The
+// source AI only recovered at the outer ends of the arena.
+func aiRecoverFromVoid(p *Player, platforms []Rect) {
+	if p.JumpNum == 2 || p.VY <= 2 {
+		return
+	}
+	for _, r := range platforms {
+		if r.ContainsX(p.X) && r.Y >= p.Y-4 {
+			return // something below catches the fall
+		}
+	}
+	bestD, bestX := math.Inf(1), 0.0
+	for _, r := range platforms {
+		if r.Y < p.Y-90 {
+			continue // too high to get back onto
+		}
+		x := math.Max(r.X+20, math.Min(p.X, r.X+r.W-20))
+		if d := math.Abs(x - p.X); d < bestD {
+			bestD, bestX = d, x
+		}
+	}
+	if math.IsInf(bestD, 1) || bestD > 260 {
+		return
+	}
+	// Jump only once the fall has started in earnest, so the air jump is
+	// not spent at the top of the arc.
+	p.AIUp = (p.JumpNum == 1 || p.JumpNum == 11) && p.VY > 6
+	p.AILockLeft, p.AILockRight = 0, 0
+	p.AILeft, p.AIRight = bestX < p.X, bestX > p.X
+}

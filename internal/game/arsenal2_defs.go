@@ -26,19 +26,21 @@ const (
 
 // Leaf blower tuning (30 TPS ticks). The push is applied every tick while
 // the trigger is held, so it is quoted per tick: 1.25 at the nozzle falling
-// to 0.45 at the end of the cone. For comparison a starter pistol sustains
+// to 0.25 at the end of the cone. For comparison a starter pistol sustains
 // 1.0-1.6 push per tick, an assault rifle about 5.5 and walking against a
-// push gives 0.64 per tick: the blower beats walking up close and slides a
-// target about 150-250 px over a full second, without ever being a gun.
+// push gives 0.64 per tick: up close the blower beats walking and slides a
+// standing target ~270 px over its fuel; out near the end of the stream a
+// walker slowly makes headway. It never counts as a hit.
 const (
 	blowerFuelTicks     = 150 // 5 s of air per pickup
 	blowerRange         = 200.0
 	blowerHalfAngleTan  = 0.42 // ~23 degrees half cone
 	blowerNearHalfWidth = 26.0 // the nozzle itself is ~50 px tall
 	blowerPushNear      = 1.25
-	blowerPushFar       = 0.45
+	blowerPushFar       = 0.25
 	blowerLift          = 0.10
 	blowerVisualTicks   = 3
+	blowerWindFXTicks   = 6 // buffet streaks on a target after the last gust
 	// Throwables in the cone get a gust per tick (and float a little).
 	blowerGrenadePush = 1.1
 	blowerGrenadeLift = 0.35
@@ -242,6 +244,7 @@ func (p *Player) clearArsenal2State() {
 	p.MeleeHitPending = false
 	p.BlowerTime = 0
 	p.BlowerPulse = false
+	p.WindTime, p.WindDir = 0, 0
 	p.HarpoonTether = 0
 	p.HarpoonTetherID = 0
 }
@@ -262,6 +265,9 @@ func (p *Player) tickArsenal2Timers() {
 	}
 	if p.BlowerTime > 0 {
 		p.BlowerTime--
+	}
+	if p.WindTime > 0 {
+		p.WindTime--
 	}
 	if p.HarpoonTether > 0 {
 		p.HarpoonTether--

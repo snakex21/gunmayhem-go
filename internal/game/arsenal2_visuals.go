@@ -224,7 +224,7 @@ func (g *Game) drawLeafBlowerGust(screen *ebiten.Image, p *Player) {
 		d := blowerRange * (0.45 + 0.27*float64(k))
 		half := blowerNearHalfWidth*0.6 + d*blowerHalfAngleTan*0.85
 		cone := [][2]float64{{ox, oy - 7}, {ox + d*f, oy - half}, {ox + d*f, oy + half}, {ox, oy + 7}}
-		fillPolygon(screen, cone, color.NRGBA{R: 0xe8, G: 0xf4, B: 0xff, A: uint8(26 * fade)})
+		fillPolygon(screen, cone, color.NRGBA{R: 0xe8, G: 0xf4, B: 0xff, A: uint8(44 * fade)})
 	}
 	for i := 0; i < 14; i++ {
 		d := float64((phase*19 + i*37) % int(blowerRange))
@@ -251,6 +251,35 @@ func (g *Game) drawLeafBlowerGust(screen *ebiten.Image, p *Player) {
 			pts = append(pts, [2]float64{cx + px*math.Cos(ang) - py*math.Sin(ang), cy + px*math.Sin(ang) + py*math.Cos(ang)})
 		}
 		fillPolygon(screen, pts, c)
+	}
+}
+
+// drawWindBuffet: a player caught in a leaf blower stream gets air streaks
+// sliding past the body and a couple of leaves, phased by WindTime and the
+// body position so it animates identically online.
+func (g *Game) drawWindBuffet(screen *ebiten.Image, p *Player) {
+	if p.WindTime <= 0 || p.WindDir == 0 {
+		return
+	}
+	s := playerRenderScale(p) / 0.8
+	dir := float64(p.WindDir)
+	fade := math.Min(1, float64(p.WindTime)/3)
+	cx, top := p.X, p.Y-70*s
+	phase := int(p.X*0.5) + p.WindTime*7
+	for i := 0; i < 6; i++ {
+		y := top + (float64(i)+0.5)*70*s/6
+		t := float64((phase+i*13)%30) / 30
+		x0 := cx - dir*30*s + dir*t*60*s
+		ln := 16 * s
+		vector.StrokeLine(screen, float32(x0), float32(y), float32(x0+dir*ln), float32(y), 2.2,
+			color.NRGBA{R: 0xf4, G: 0xfa, B: 0xff, A: uint8(210 * (1 - t) * fade)}, true)
+	}
+	leaf := color.NRGBA{R: 0xd8, G: 0x8a, B: 0x2a, A: uint8(230 * fade)}
+	for i := 0; i < 2; i++ {
+		t := float64((phase+i*17)%24) / 24
+		lx := cx + dir*(t*50-10)*s
+		ly := top + (0.3+0.35*float64(i))*70*s - t*10
+		vector.DrawFilledCircle(screen, float32(lx), float32(ly), float32(3.2*s), leaf, true)
 	}
 }
 
