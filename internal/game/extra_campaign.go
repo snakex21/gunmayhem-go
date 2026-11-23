@@ -319,35 +319,20 @@ func (g *Game) startExtraCampaignMission() {
 		return
 	}
 
+	humans := g.campaignHumans(true)
 	players := make([]*Player, 0, 4)
-	for slot, cfg := range g.campaignPlayers {
-		if slot == 0 && cfg.Type == 0 {
-			cfg.Type = 1
-		}
-		if cfg.Type == 0 {
-			continue
-		}
-		id := slot + 1
-		p := NewPlayer(id, arena)
-		p.Controls = g.controlConfigs[id-1]
-		p.Name = cfg.Name
-		p.PlayerColor = cfg.Color
-		p.ShirtNumber = cfg.Shirt
-		p.HatNumber = cfg.Hat
-		p.EyeNumber = cfg.Eyes
-		p.DefaultWeapon = cfg.Gun
-		cfg = migrateLegacyGearPerk(cfg)
-		p.PerkNumber = cfg.Perk
-		p.AbilityNumber = resolveConfigAbility(cfg.Ability, nil)
-		p.Team = 1
-		p.configureSourceGameMode(SourceGameModeNormal, spec.PlayerLives, arena)
-		p.ThrowableType = normalizedThrowableType(cfg.Throwable)
-		players = append(players, p)
+	for _, h := range humans {
+		players = append(players, g.newCampaignHumanPlayer(h, arena, SourceGameModeNormal, spec.PlayerLives))
 	}
 
+	enemyIDs, ok := g.campaignEnemyIDs(campaignMissionEnemyIDs(campaignSetExtra, level), humans)
+	if !ok {
+		return
+	}
 	for enemyIndex, src := range spec.Enemies {
-		e := NewPlayer(src.ID, arena)
-		e.Controls = g.controlConfigs[src.ID-1]
+		id := enemyIDs[enemyIndex]
+		e := NewPlayer(id, arena)
+		e.Controls = g.controlConfigs[id-1]
 		e.AI = true
 		e.Name = src.Name
 		e.PlayerColor = src.Color
@@ -367,7 +352,7 @@ func (g *Game) startExtraCampaignMission() {
 	g.players = players
 	g.GameMode = SourceGameModeNormal
 	g.TotalLives = spec.PlayerLives
-	g.TeamGame = len(g.campaignPlayers) > 1 && g.campaignPlayers[1].Type == 1
+	g.TeamGame = len(humans) > 1
 	g.CrateON = spec.Crates
 	g.PowerON = spec.Powerups
 	g.crateWeapons = developedCrateWeapons()
@@ -397,6 +382,7 @@ func (g *Game) startExtraCampaignMission() {
 	}
 	g.resetArenaState()
 	g.beginFade(screenGameplay, fadePurposeScreen)
+	g.afterCampaignMissionStart()
 }
 
 func (g *Game) completeExtraCampaignLevel(level int) {

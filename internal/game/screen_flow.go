@@ -67,6 +67,9 @@ func (g *Game) updateFade() {
 		if g.screen == screenCampaign {
 			g.enterCampaignMenu()
 		}
+		if g.screen == screenCustomGame && g.campaignMode && g.onlineCampaignHosting() {
+			g.returnOnlineCampaignToLobby()
+		}
 		if g.audioStarted {
 			g.syncSourceMusic()
 		}
@@ -319,7 +322,7 @@ func (g *Game) updateMatchInteractions() {
 			if g.gototest {
 				target = screenGunLibrary
 			} else if g.campaignMode {
-				target = screenCampaign
+				target = g.campaignExitScreen()
 			}
 			g.beginFade(target, fadePurposeEndGame)
 		}

@@ -21,6 +21,7 @@ func (g *Game) activateCustomHostSetupHit(hit int) {
 			g.multiplayerMessage = "SESSION SETTINGS UNCHANGED"
 		} else {
 			g.onlineZombie = false
+			g.leaveOnlineCampaign()
 			g.multiplayerMessage = "CHOOSE A SESSION OR CREATE ONE"
 		}
 	case menuHitCustomHostScopeLAN:

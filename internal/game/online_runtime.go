@@ -21,8 +21,11 @@ func (g *Game) syncOnlineHostState() {
 	g.updateNetplayPublicProbeInfo()
 	g.customPlayers[0].Type = 1
 	var allowed [5]bool
+	bots := g.campaignBotSlots()
 	for id := 2; id <= maxOnlinePlayers; id++ {
-		allowed[id] = g.customPlayers[id-1].Type == 1
+		// A running campaign mission's bot may hold an open slot's ID: a
+		// guest joining now waits for a free slot (or the next mission).
+		allowed[id] = g.customPlayers[id-1].Type == 1 && !bots[id]
 	}
 	g.netplay.setAllowedRemotePlayers(allowed)
 
@@ -78,6 +81,9 @@ func (g *Game) updateNetplayPublicProbeInfo() {
 
 // onlineRuleSummary is the browser's rules line (zombie sessions say so).
 func (g *Game) onlineRuleSummary() string {
+	if g.onlineCampaign {
+		return g.onlineCampaignRuleSummary()
+	}
 	if g.onlineZombie {
 		cfg := g.zombieSetup
 		return "ZOMBIE CO-OP - " + zombieModeLabels[min(max(cfg.Mode, 0), zombieModeCount-1)] + " - " + zombieArenaByIndex(cfg.Arena).Name
@@ -124,6 +130,10 @@ func (g *Game) sendOnlineLocalConfigIfChanged() {
 
 func (g *Game) syncOnlineGameplayPlayers() {
 	if g == nil || g.netplay == nil || g.netplay.mode != netplayHost || !g.onlineMatchSetup {
+		return
+	}
+	if g.campaignMode {
+		g.syncOnlineCampaignPlayers()
 		return
 	}
 	connected := [5]bool{false, true, false, false, false}

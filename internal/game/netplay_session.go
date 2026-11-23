@@ -30,7 +30,9 @@ const (
 	// SlowMoAcc, netSFXEvent.Rate; InputAck is held on skipped sim ticks).
 	// 27: every weapon is hold-to-fire (WeaponState.TriggerLatched removed;
 	// added semi-autos no longer need a trigger release between shots).
-	netplayProtocolVersion = 27
+	// 28: online co-op campaign (netSnapshot.Campaign: lobby mission, host
+	// mission states, enemy slot map, hazard timers, result modal).
+	netplayProtocolVersion = 28
 	maxOnlinePlayers       = 4
 )
 
@@ -170,8 +172,7 @@ type netSnapshot struct {
 	Powerups       []Powerup             `cbor:",omitempty"`
 	PowerupNameFX  []PowerupNameEffect   `cbor:",omitempty"`
 	LifeBlingFX    []LifeBlingEffect     `cbor:",omitempty"`
-	// Campaign-only state. Campaigns are local today; carrying these keeps a
-	// future online co-op campaign rendering correctly with no extra work.
+	// Campaign-only state (online co-op campaign: campaign_online.go).
 	CampaignEnemies []CampaignEnemy `cbor:",omitempty"`
 	HazardMarkers   []HazardMarker  `cbor:",omitempty"`
 	// Boss phase banner (bots and the gunship; protocol 25).
@@ -185,6 +186,8 @@ type netSnapshot struct {
 	OnlineZombie     bool        `cbor:",omitempty"`
 	ZombieSetupMode  int         `cbor:",omitempty"`
 	ZombieSetupArena int         `cbor:",omitempty"`
+	// Online co-op campaign (protocol 28, campaign_online.go).
+	Campaign CampaignNetState `cbor:",omitempty"`
 	// SLOW-MO clock (protocol 26, slowmo.go): real ticks left and the
 	// sim-step accumulator after this host tick (> 0: the host skipped the
 	// simulation this tick). Guests use it for the overlay, the render

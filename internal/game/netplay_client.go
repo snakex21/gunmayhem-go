@@ -576,8 +576,10 @@ func (g *Game) applyNetSnapshot(state netSnapshot) {
 	g.hudLastLifeFrame = state.HUDLastLifeFrame
 	g.hudLastLifePlaying = state.HUDLastLifePlaying
 	g.hudLastLevel = state.HUDLastLevel
+	g.rememberGuestCampaignSelection(state.Campaign.Online)
 	g.campaignMode = state.CampaignMode
 	g.campaignLevel = state.CampaignLevel
+	g.applyCampaignNetSnapshot(state.Campaign, state.CampaignMode)
 	g.gototest = state.Gototest
 	g.testGunNumber = state.TestGunNumber
 	g.testGunDisabled = state.TestGunDisabled

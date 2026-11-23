@@ -31,6 +31,7 @@ func (g *Game) returnToOnlineServerBrowser() {
 	g.customOnlineMode = true
 	g.onlineMatchSetup = false
 	g.onlineZombie = false
+	g.leaveOnlineCampaign()
 	g.customNetworkOpen = true
 	g.customHostSetupOpen = false
 	g.multiplayerFocus = false
@@ -51,6 +52,7 @@ func (g *Game) leaveCustomNetworkPanel() {
 	}
 	_ = g.CloseNetplay()
 	g.onlineMatchSetup = false
+	g.leaveOnlineCampaign()
 	g.customNetworkOpen = false
 	g.customHostSetupOpen = false
 	g.multiplayerFocus = false

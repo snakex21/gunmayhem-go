@@ -121,9 +121,7 @@ func (g *Game) updateOnlineLobby() {
 		g.customMenuX = 0
 		g.updateCustomNameInput()
 	}
-	if g.onlineLobbyTab() == onlineLobbyTabMaps {
-		g.preloadCustomMapThumbs()
-	}
+	g.preloadOnlineLobbyThumbs()
 	in := g.readUIInput(&g.customUI)
 	if textFocus {
 		in = in.pointerOnly()
@@ -144,14 +142,24 @@ func (g *Game) updateOnlineClientCustomGame() {
 	if g.customPage == customPagePlayers {
 		g.updateCustomNameInput()
 	}
-	if g.onlineLobbyTab() == onlineLobbyTabMaps {
-		g.preloadCustomMapThumbs()
-	}
+	g.preloadOnlineLobbyThumbs()
 	in := g.readUIInput(&g.customUI)
 	if textFocus {
 		in = in.pointerOnly()
 	}
 	g.runOnlineLobbyUpdate(in)
+}
+
+// preloadOnlineLobbyThumbs renders missing map thumbnails of the visible
+// tab, one per frame (MAPS: the playlist; campaign: the host's set).
+func (g *Game) preloadOnlineLobbyThumbs() {
+	tab := g.onlineLobbyTab()
+	switch {
+	case g.onlineCampaign && (tab == onlineLobbyTabMatch || tab == onlineLobbyTabMaps):
+		g.preloadCampaignSetThumbs(g.onlineCampaignSet)
+	case tab == onlineLobbyTabMaps:
+		g.preloadCustomMapThumbs()
+	}
 }
 
 // runOnlineLobbyUpdate is one update pass for a frame of input (tests drive it).
@@ -197,6 +205,10 @@ func (g *Game) onlineLobbyStart() {
 		g.startZombieMatch()
 		return
 	}
+	if g.onlineCampaign {
+		g.startOnlineCampaignMission(g.onlineCampaignSet, g.onlineCampaignLevel)
+		return
+	}
 	if g.onlineActiveParticipantCount() < 2 {
 		g.multiplayerMessage = "WAITING FOR ANOTHER PLAYER OR AI BOT"
 		return
@@ -239,6 +251,13 @@ func (g *Game) onlineLobbyBreadcrumb() string {
 
 func (g *Game) buildOnlineLobby(ctx *uiCtx) {
 	ctx.Page(0.92)
+	if g.onlineCampaign && g.campaignResult.open {
+		// The mission result modal blocks the lobby from its first frame.
+		g.customLoadoutSlot = 0
+		if ctx.topLayer < 1 {
+			ctx.topLayer = 1
+		}
+	}
 	if g.customLoadoutSlot > 0 {
 		if g.loadoutOpen() && !g.customRulesOpen {
 			g.buildCustomLoadout(ctx)
@@ -252,6 +271,9 @@ func (g *Game) buildOnlineLobby(ctx *uiCtx) {
 	ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, "LOBBY") + 14, Y: 31, W: 44, H: 22}, "NET", uiNetBlue)
 	if g.onlineZombie {
 		ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, "LOBBY") + 64, Y: 31, W: 70, H: 22}, "ZOMBIE", zombieTagColor)
+	}
+	if g.onlineCampaign {
+		ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, "LOBBY") + 64, Y: 31, W: 84, H: 22}, "CAMPAIGN", campaignTagColor)
 	}
 
 	tab := g.onlineLobbyTab()
@@ -267,6 +289,8 @@ func (g *Game) buildOnlineLobby(ctx *uiCtx) {
 	case onlineLobbyTabMatch, onlineLobbyTabMaps:
 		ctx.readOnly = readOnly
 		switch {
+		case g.onlineCampaign:
+			g.buildCampaignOnlineSettings(ctx)
 		case g.onlineZombie:
 			g.buildZombieOnlineSettings(ctx)
 		case tab == onlineLobbyTabMatch:
@@ -300,7 +324,14 @@ func (g *Game) buildOnlineLobby(ctx *uiCtx) {
 			g.onlineCopyLink()
 		}
 	}
-	if host {
+	if g.onlineCampaign {
+		if g.buildOnlineCampaignActions(ctx, host) {
+			return
+		}
+		if !host {
+			g.drawOnlineGuestNote(ctx, readOnly && (tab == onlineLobbyTabMatch || tab == onlineLobbyTabMaps))
+		}
+	} else if host {
 		startInfo := "Start the match with everyone in the lobby."
 		waiting := g.onlineActiveParticipantCount() < 2 && !g.onlineZombie
 		if waiting {
@@ -329,6 +360,9 @@ func (g *Game) buildOnlineLobby(ctx *uiCtx) {
 	switch {
 	case g.onlineLeaveConfirm:
 		g.buildOnlineLeaveConfirm(ctx)
+		return
+	case g.onlineCampaign && g.campaignResult.open:
+		g.buildOnlineCampaignResult(ctx)
 		return
 	case host && g.customRulesOpen:
 		if g.customChaosOpen {
@@ -782,6 +816,9 @@ func (g *Game) buildOnlinePlayerCard(ctx *uiCtx, slot int) {
 			if host {
 				body = "Open the slot for a player who joins online, or add an AI bot."
 			}
+			if g.onlineCampaign {
+				body = "The campaign has no AI teammates: open the slot for a friend who joins online."
+			}
 			uiParagraph(ctx.dst, body, false, uiSizeBody, uiTextMutedDk, x, r.Y+192, w, 19, 4)
 		}
 		if host && slot > 0 {
@@ -789,7 +826,7 @@ func (g *Game) buildOnlinePlayerCard(ctx *uiCtx, slot int) {
 				InfoTitle: "OPEN ONLINE SLOT", InfoBody: "A player who joins with the link takes this slot."}) {
 				g.customLocalActivate(playerSlotHit(slot, playerSlotActionHuman))
 			}
-			if ctx.Button(fmt.Sprintf("on.p%d.addai", slot), Rect{X: x, Y: r.Y + 366, W: w, H: 40}, "ADD AI BOT", uiButtonOpts{Size: uiSizeBody,
+			if !g.onlineCampaign && ctx.Button(fmt.Sprintf("on.p%d.addai", slot), Rect{X: x, Y: r.Y + 366, W: w, H: 40}, "ADD AI BOT", uiButtonOpts{Size: uiSizeBody,
 				InfoTitle: "ADD AI BOT", InfoBody: "A bot plays this slot, run by the host."}) {
 				g.customLocalActivate(playerSlotHit(slot, playerSlotActionAI))
 			}

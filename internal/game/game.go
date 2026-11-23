@@ -170,12 +170,22 @@ type Game struct {
 	bossBannerFrame int
 
 	// ZOMBIE mode (zombie_*.go). zombie is nil outside a zombie match.
-	zombie              *zombieMatch
-	zombieSetup         zombieSetupConfig
-	zombieUI            uiState
-	zombieRecords       map[string]ZombieRecord
-	onlineZombie        bool // the online session in the lobby is a zombie co-op session
-	zombieBulletScratch []int
+	zombie        *zombieMatch
+	zombieSetup   zombieSetupConfig
+	zombieUI      uiState
+	zombieRecords map[string]ZombieRecord
+	onlineZombie  bool // the online session in the lobby is a zombie co-op session
+	// Online co-op campaign (campaign_online.go): the session is a campaign
+	// one, the lobby's set / mission / EXTRA page, the host's mission states
+	// on a guest, and the runtime player ID -> mission enemy ID map.
+	onlineCampaign       bool
+	onlineCampaignSet    int
+	onlineCampaignLevel  int
+	onlineCampaignPage   int
+	onlineCampaignStates [extraCampaignMissionCount]int
+	campaignEnemySpecIDs [maxOnlinePlayers + 1]int
+	campaignGuestSaved   campaignSelection
+	zombieBulletScratch  []int
 	// Multi-zone zombie tick (zombie_zones.go): sounds of a zone that this
 	// screen does not show are not played locally; sfxZoneTag (zone+1, 0 =
 	// every zone) tags the net SFX events for the guests of that zone.

@@ -62,8 +62,11 @@ func (g *Game) extraBossSpec(p *Player) *extraCampaignBoss {
 		g.campaignLevel < 1 || g.campaignLevel > len(extraCampaignMissions) {
 		return nil
 	}
+	// Online a bot may run under another player ID than the mission data
+	// gives it (campaignEnemyIDs).
+	specID := g.campaignSpecIDOf(p.ID)
 	for _, src := range extraCampaignMissions[g.campaignLevel-1].Enemies {
-		if src.ID == p.ID {
+		if src.ID == specID {
 			return src.Boss
 		}
 	}

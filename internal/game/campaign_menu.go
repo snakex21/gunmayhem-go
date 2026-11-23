@@ -63,37 +63,19 @@ func (g *Game) startCampaignMission() {
 	// Campaign menu saves P1/P2 as the two human-side PLAYERNUMBER slots.
 	// P1 is mandatory; P2 is optional. Enemy campaign scripts later occupy
 	// P4 (all levels except 6) or P3+P4 (level6), exactly as frame10 does.
+	// Online co-op: the host and every guest are the humans and the enemies
+	// take the player IDs nobody uses (campaignEnemyIDs).
+	humans := g.campaignHumans(true)
 	players := make([]*Player, 0, 4)
-	for slot, cfg := range g.campaignPlayers {
-		if slot == 0 && cfg.Type == 0 {
-			cfg.Type = 1
-		}
-		if cfg.Type == 0 {
-			continue
-		}
-		id := slot + 1
-		p := NewPlayer(id, arena)
-		p.Controls = g.controlConfigs[id-1]
-		p.Name = cfg.Name
-		p.PlayerColor = cfg.Color
-		p.ShirtNumber = cfg.Shirt
-		p.HatNumber = cfg.Hat
-		p.EyeNumber = cfg.Eyes
-		p.DefaultWeapon = cfg.Gun
-		cfg = migrateLegacyGearPerk(cfg)
-		p.PerkNumber = cfg.Perk
-		p.AbilityNumber = resolveConfigAbility(cfg.Ability, nil)
+	for _, h := range humans {
 		// frame10 campaign block always assigns p1team=p2team=1. When P2 is
 		// enabled, normal/instagib campaign matches become a team game.
-		p.Team = 1
-		p.configureSourceGameMode(spec.mode, spec.lives, arena)
-		p.ThrowableType = normalizedThrowableType(cfg.Throwable)
-		players = append(players, p)
+		players = append(players, g.newCampaignHumanPlayer(h, arena, spec.mode, spec.lives))
 	}
 
-	enemySlots := []int{4}
-	if level == 6 {
-		enemySlots = []int{3, 4}
+	enemySlots, ok := g.campaignEnemyIDs(campaignMissionEnemyIDs(campaignSetGM1, level), humans)
+	if !ok {
+		return
 	}
 	for i, id := range enemySlots {
 		e := NewPlayer(id, arena)
@@ -149,9 +131,9 @@ func (g *Game) startCampaignMission() {
 	g.crateWeapons = DefaultCrateWeapons()
 	g.GameMode = spec.mode
 	g.TotalLives = spec.lives
-	p2Human := g.campaignPlayers[1].Type == 1
+	coop := len(humans) > 1
 	g.TeamGame = spec.mode == SourceGameModeTeams ||
-		(p2Human && (spec.mode == SourceGameModeNormal || spec.mode == SourceGameModeInstagib))
+		(coop && (spec.mode == SourceGameModeNormal || spec.mode == SourceGameModeInstagib))
 	g.CrateON = spec.crate
 	g.PowerON = spec.power
 	g.customMatchActive = false
@@ -171,6 +153,7 @@ func (g *Game) startCampaignMission() {
 	}
 	g.resetArenaState()
 	g.beginFade(screenGameplay, fadePurposeScreen)
+	g.afterCampaignMissionStart()
 }
 
 // gm1CampaignSpec is one root frame10 campaign level: arena, lives, mode,

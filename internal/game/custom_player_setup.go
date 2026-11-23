@@ -83,6 +83,9 @@ func (g *Game) activateCustomPlayerSlot(hit int) bool {
 	case playerSlotActionHuman:
 		g.customPlayers[slot].Type = 1
 	case playerSlotActionAI:
+		if g.onlineCampaign && g.netplay != nil {
+			return true // the campaign has no AI teammates
+		}
 		g.customPlayers[slot].Type = 2
 		if g.customPlayers[slot].Ability == abilityNone {
 			// Bots get an ability unless the player picks one (or NONE)

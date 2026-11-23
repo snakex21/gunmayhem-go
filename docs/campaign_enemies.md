@@ -171,10 +171,10 @@ campaign. Mission bots (team 2) never target enemies, and the enemies' bullets
 and stomps skip team 2. Explosions (rockets, mortar) push everyone, including the
 gunship's own drones.
 
-### Online (protocol 25)
+### Online (protocol 25, co-op campaign since protocol 28)
 
-The campaign is still local-only. The snapshot carries everything a client needs
-to draw it:
+The campaign can be played online in co-op (see "Online co-op campaign"
+below). The snapshot carries everything a client needs to draw it:
 
 * New `CampaignEnemy` fields: `Phase`, `Elite`, `Title`, `AimX0/AimX1/AimY`
   (telegraphs), `Hooked` and `Mortar`.
@@ -192,6 +192,60 @@ to draw it:
 
 Performance: the finale runs through `Game.Update`. One tick averages about 0.2 ms
 (`TestStageBFinalePerformance`).
+
+## Online co-op campaign (protocol 28)
+
+Code: `campaign_online.go`, tests: `campaign_online_test.go`.
+
+* **Hosting.** HOST ONLINE in the mission briefing opens the usual session
+  setup with `Game.onlineCampaign` set. The lobby's MATCH / MAPS tabs show
+  `buildCampaignOnlineSettings` (set, mission tiles, the mission card with its
+  player limit); guests get them read-only (`ctx.readOnly`), so a guest has
+  no way to choose or start a mission and there is no guest message for it.
+  Guests press READY (the existing `netMessagePostGameReady`); START MISSION
+  waits for every connected guest. AI bot slots do not exist in a campaign
+  session.
+* **Players.** `campaignHumans` returns P1 / P2 of the local briefing or, when
+  hosting, the host (ID 1) and every connected guest, with the campaign
+  loadout rules applied by the host (`campaignOnlineConfig`). The three
+  `start*Mission` functions build those humans and then place the enemy bots
+  with `campaignEnemyIDs`: a bot keeps its mission ID unless a guest holds
+  it, then it takes a free slot ID. `Game.campaignEnemySpecIDs` maps runtime
+  ID -> mission ID for the boss data (`extraBossSpec`) and goes to guests.
+  The limit per mission is therefore `4 - bots` (`campaignMissionPlayerLimit`);
+  GM2 missions 1 and 16 are solo and cannot be hosted.
+* **Host only.** Enemies, waves, hazards, bosses, `campaignWinConditionMet`,
+  `complete*Level` and `saveProgress` run on the host. A guest's save never
+  changes (decision: host-only progress; the guest's result modal says
+  "completed with the host"). Co-op HP (`campaignCoopHP`) counts the online
+  humans because they are ordinary entries of `Game.players`.
+  `applyHostRemoteInput` and `syncOnlineGameplayPlayers` skip mission bots
+  (`campaignEnemyBot`), which may hold any slot ID.
+* **End of a mission.** `campaignExitScreen` is the lobby (`screenCustomGame`)
+  when hosting; `returnOnlineCampaignToLobby` runs at the fade's switch frame.
+  The result modal (`buildOnlineCampaignResult`) is on every screen: the host
+  has RETRY / NEXT MISSION / BACK TO LOBBY, guests WAITING FOR HOST / LEAVE.
+* **Joining and leaving.** A guest that joins during a mission gets no player
+  (`syncOnlineCampaignPlayers` never adds one) and sees a SPECTATING banner
+  until the next mission; a guest that leaves loses its player and the
+  mission goes on (`returnOnlineHostToLobbyIfAlone` does not apply).
+  During a mission the slot IDs held by bots are closed for joining
+  (`campaignBotSlots` in `syncOnlineHostState`), and a guest never predicts
+  or claims a campaign bot as its own player (`predictionBase`,
+  `onlineCampaignSpectating`). The host's pause RESTART goes through the
+  same online checks as START (`startOnlineCampaignMission`). A guest's own
+  campaign tab and mission are restored when it leaves the session.
+* **Snapshot.** `netSnapshot.Campaign` (`CampaignNetState`): the lobby set and
+  mission, the host's mission states of that set (tiles), the running set,
+  the enemy slot map, the hazard / wind timers and the result modal (fixed
+  arrays, no new list, so `netSnapshotListCaps` is unchanged).
+  `validateCampaignNetState` bounds it. Enemies, markers and the boss banner
+  were on the wire already (protocol 25). The camera is the host's shared
+  camera, like a local co-op campaign. Render interpolation already covers
+  `CampaignEnemy` bodies by ID (a new enemy snaps); the guest's own-player
+  prediction is the ordinary one (tested under latency on a campaign host).
+* **Browser.** The rules line is `CAMPAIGN CO-OP - <set> - MISSION n: TITLE`;
+  the browser shows an orange CAMPAIGN badge for it (`onlineServerIsCampaign`).
 
 ## Hazards
 

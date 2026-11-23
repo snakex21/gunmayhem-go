@@ -338,6 +338,7 @@ func (g *Game) beginMultiplayerServerBrowser() {
 	// A previous zombie session's flag must not turn the next hosted session
 	// into a zombie one (HOST ONLINE sets it again after this call).
 	g.onlineZombie = false
+	g.leaveOnlineCampaign()
 	if g.zombie != nil && !g.zombie.host {
 		g.zombie = nil
 	}

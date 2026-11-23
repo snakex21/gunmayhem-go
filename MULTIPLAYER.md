@@ -69,6 +69,19 @@ Zombie sessions carry a green **ZOMBIE** badge in the server browser.
 
 On a multi-zone map (OUTBREAK) every player has their own view and walks through the open doors alone: press DOWN at a door to buy it (the host checks the points and that you stand at it) or to pass it. Each guest receives only the zone it is in, so the network traffic does not grow with the size of the map. Teammates in other zones show an "IN <ZONE>" tag on their HUD card. Playing on one shared screen instead, the whole team moves together: every living player has to stand at the door first.
 
+## Campaign co-op
+
+Open **CAMPAIGN**, pick a set (GM1, GM2 or EXTRA) and a mission, then press **HOST ONLINE** in the mission briefing. This opens the normal session setup (LAN or Internet, OPEN or INVITE CODE). In the lobby the MATCH tab shows the campaign set and the mission tiles: the host can pick another mission there, guests see the host's choice read-only. On the PLAYERS tab every player edits only their own loadout (campaign rules: a starting handgun; the EXTRA campaign allows every perk) and guests press **READY**. The host starts the mission when everybody is ready; the host may also start alone.
+
+* **How many players**: up to 4 humans, but a mission needs a player slot for each of its enemy bots, so the limit is 4 minus the enemy bots (for example GM1 mission 6 takes 2 players, most missions 3, EXTRA missions with only drones, mechs or the gunship 4). The lobby says when there are too many players. GM2 missions 1 (tutorial) and 16 (final test) are solo and cannot be hosted online.
+* **The host runs the mission**: enemies, bots, waves, hazards, bosses, the win and the loss. Big enemies get the co-op HP bonus for every human (+60 % each).
+* **Progress**: completing a mission and its unlocks (GM1 reward weapons) are saved on the **host's** game only. A guest's save never changes; the guest's result says "completed with the host".
+* **After a mission** everybody returns to the lobby with the result window (MISSION COMPLETE / MISSION FAILED). The host chooses **RETRY**, **NEXT MISSION** (after a win) or **BACK TO LOBBY**; guests follow (or LEAVE).
+* **Joining and leaving**: a player who joins during a mission watches (SPECTATING) and plays from the next mission on. A player who leaves loses their character; the mission goes on.
+* The camera is shared, like a local co-op campaign: the arenas are single screens.
+
+Campaign sessions carry an orange **CAMPAIGN** badge in the server browser.
+
 ## Smoothness and the network overlay
 
 The host runs the match. A guest draws the other players from a small buffer of host snapshots (smooth even when snapshots arrive unevenly) and predicts its own character from its own keys, so movement answers immediately; the host's result (knockback, deaths, portals) always wins and small differences are blended out over a few frames.

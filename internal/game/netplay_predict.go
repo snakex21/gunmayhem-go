@@ -353,6 +353,10 @@ func (s *netplaySession) predictionBase(playerID int) (base Player, tick, ack ui
 	clock = simClock{left: st.SlowMoTicks, acc: st.SlowMoAcc}
 	for i := range st.Players {
 		if st.Players[i].ID == playerID && !st.Players[i].IsDouble {
+			if st.CampaignMode && (st.Players[i].AI || st.Players[i].Team == campaignEnemyTeam) {
+				// A campaign bot under this guest's slot ID: never predict it.
+				break
+			}
 			arena = st.Arena
 			if st.RuntimeGravity != 0 {
 				arena.Gravity = st.RuntimeGravity

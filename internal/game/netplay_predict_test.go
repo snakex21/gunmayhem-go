@@ -264,9 +264,10 @@ type predSimConfig struct {
 	script                func(k int) PlayerInputState // guest input per client tick
 	hostScript            func(k int) PlayerInputState // host player input per host tick
 	ticks                 int
-	shootAt               int   // host tick at which the host player fires (0: never)
-	slowMoAt              []int // host ticks at which SLOW-MO starts
-	statsFrom             int   // client tick at which the correction stats restart (0: start)
+	shootAt               int          // host tick at which the host player fires (0: never)
+	slowMoAt              []int        // host ticks at which SLOW-MO starts
+	statsFrom             int          // client tick at which the correction stats restart (0: start)
+	newHost               func() *Game // host Game (default newPredSimHost); players[1] is the guest
 }
 
 type predSimResult struct {
@@ -309,6 +310,9 @@ func runPredictionSim(t *testing.T, cfg predSimConfig) predSimResult {
 	down := &simPipe[simSnapshot]{rng: rng, oneWay: cfg.rttMS / 2, jitter: cfg.jitterMS, loss: cfg.loss, rto: math.Max(200, cfg.rttMS*1.5)}
 
 	host := newPredSimHost()
+	if cfg.newHost != nil {
+		host = cfg.newHost()
+	}
 	var replay netInputReplay
 	var history netInputHistory
 	var pred netPredictor

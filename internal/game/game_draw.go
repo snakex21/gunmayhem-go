@@ -115,6 +115,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		g.drawExtraCampaignHazardHUD(screen)
 		g.drawExtraCampaignBossHUD(screen)
 		g.drawChaosHUD(screen)
+		g.drawOnlineCampaignSpectator(screen)
 	}
 	if !g.GameWin {
 		g.drawSlowMoBar(screen)

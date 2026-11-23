@@ -358,6 +358,9 @@ func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
 		if onlineServerIsZombie(server) {
 			info += " Zombie co-op session."
 		}
+		if onlineServerIsCampaign(server) {
+			info += " Campaign co-op session."
+		}
 		if server.Full() {
 			info += " The session is full."
 		}
@@ -374,6 +377,11 @@ func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
 					// Zombie co-op sessions carry a badge with a zombie head.
 					nameW = r.W - 252
 					drawZombieSessionBadge(dst, Rect{X: r.X + r.W - 228, Y: r.Y + 6, W: 82, H: r.H - 12}, alpha)
+				}
+				if onlineServerIsCampaign(server) {
+					// Campaign co-op sessions carry an orange CAMPAIGN badge.
+					nameW = r.W - 252
+					drawCampaignSessionBadge(dst, Rect{X: r.X + r.W - 228, Y: r.Y + 6, W: 82, H: r.H - 12}, alpha)
 				}
 				uiTextIn(dst, name, true, uiSizeBody, uiWithAlpha(nameClr, alpha), Rect{X: r.X, Y: r.Y, W: nameW, H: r.H}, uiAlignLeft, 12)
 				badge := Rect{X: r.X + r.W - 140, Y: r.Y + 6, W: 70, H: r.H - 12}
@@ -445,6 +453,11 @@ func (g *Game) buildOnlineBrowserPreview(ctx *uiCtx) {
 				stats = "WAVES OF ZOMBIES   /   POINTS, SHOP AND MYSTERY BOX   /   JOIN ANY TIME"
 				drawZombieSessionBadge(ctx.dst, Rect{X: x + w - 82, Y: p.Y + 98, W: 82, H: 24}, 1)
 			}
+			if onlineServerIsCampaign(server) {
+				title = "CAMPAIGN CO-OP"
+				stats = "THE HOST'S MISSION   /   UP TO 4 PLAYERS   /   JOIN BETWEEN MISSIONS"
+				drawCampaignSessionBadge(ctx.dst, Rect{X: x + w - 82, Y: p.Y + 98, W: 82, H: 24}, 1)
+			}
 			uiText(ctx.dst, title, true, uiSizeButton, uiTextLight, x, p.Y+110, uiAlignLeft)
 			uiText(ctx.dst, uiFit(stats, false, uiSizeHint, w), false, uiSizeHint, uiTextMuted, x, p.Y+132, uiAlignLeft)
 			rules := strings.TrimSpace(server.RuleSummary)
@@ -456,13 +469,16 @@ func (g *Game) buildOnlineBrowserPreview(ctx *uiCtx) {
 			if shown > 3 {
 				shown = 3
 			}
+			if onlineServerIsCampaign(server) {
+				shown = 0 // the rules line names the mission; no playlist
+			}
 			for i := 0; i < shown; i++ {
 				thumb := Rect{X: x + float64(i)*118, Y: p.Y + 166, W: 110, H: 52}
 				uiFillRound(ctx.dst, thumb, 4, uiInk900)
 				g.drawOnlineMapThumb(ctx.dst, server.Maps[i], uiInset(thumb, 2))
 				ctx.Badge(Rect{X: thumb.X + 4, Y: thumb.Y + thumb.H - 20, W: 26, H: 16}, fmt.Sprintf("R%d", i+1), uiInk900)
 			}
-			if server.Rounds > 3 {
+			if server.Rounds > 3 && shown > 0 {
 				uiText(ctx.dst, fmt.Sprintf("+%d", server.Rounds-3), true, uiSizeBody, uiTextMuted, x+w, p.Y+192, uiAlignRight)
 			}
 		}

@@ -61,6 +61,8 @@ func (g *Game) pauseQuitLabel() (string, string) {
 		return "BACK TO LIBRARY", "Leave the test range."
 	case g.campaignMode && g.campaignQuitCompletes():
 		return "FINISH MISSION", "Every enemy in this mission is down, so leaving now counts as completed."
+	case g.campaignMode && g.onlineCampaignHosting():
+		return "QUIT MISSION", "Everybody returns to the lobby. The mission is not completed."
 	case g.campaignMode:
 		return "QUIT MISSION", "Back to the mission list. The mission is not completed."
 	case g.onlineMatchSetup:
@@ -96,7 +98,7 @@ func (g *Game) quitFromPause() {
 	if g.gototest {
 		target = screenGunLibrary
 	} else if g.campaignMode {
-		target = screenCampaign
+		target = g.campaignExitScreen()
 	}
 	g.beginFade(target, fadePurposeEndGame)
 }
@@ -124,6 +126,9 @@ func (g *Game) restartFromPause() {
 	switch {
 	case test:
 		g.startGunLibraryTest()
+	case campaign && g.onlineCampaignHosting():
+		// The online rules (player limit after a late join) apply here too.
+		g.startOnlineCampaignMission(g.campaignSet(), g.campaignLevel)
 	case campaign:
 		g.startSelectedCampaignMission()
 	case g.customSeriesRound > 0:

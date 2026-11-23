@@ -27,6 +27,7 @@ var zombieSlotLabels = []string{"OFF", "HUMAN", "BOT"}
 func (g *Game) openZombieSetup() {
 	g.zombieUI.reset()
 	g.onlineZombie = false
+	g.leaveOnlineCampaign()
 	if g.zombieSetup.Slots == [4]int{} {
 		g.zombieSetup = defaultZombieSetup()
 	}

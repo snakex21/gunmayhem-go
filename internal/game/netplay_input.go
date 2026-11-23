@@ -62,6 +62,11 @@ func (g *Game) applyHostRemoteInput() {
 		if p == nil || p.ID < 2 || p.ID > maxOnlinePlayers || p.IsDouble {
 			continue
 		}
+		if g.campaignEnemyBot(p) {
+			// A campaign mission's bot may hold any free slot ID online
+			// (campaignEnemyIDs); it is never a network player.
+			continue
+		}
 		cfg := g.customPlayers[p.ID-1]
 		if cfg.Type == 2 {
 			// AI bots are authoritative on the host. Never turn them into a

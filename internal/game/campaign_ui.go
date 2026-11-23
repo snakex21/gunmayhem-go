@@ -41,6 +41,7 @@ var (
 	campaignBriefCard    = Rect{X: 444, Y: uiContentTop, W: 436, H: uiContentBottom - uiContentTop}
 	campaignResultRect   = Rect{X: 190, Y: 110, W: 520, H: 380}
 	campaignStartBtnRect = uiActionPrimaryRect(240)
+	campaignHostBtnRect  = Rect{X: 232, Y: uiActionTop, W: 200, H: uiButtonH}
 )
 
 func campaignPlayerCardRect(slot int) Rect {
@@ -677,6 +678,17 @@ func (g *Game) buildCampaignBriefing(ctx *uiCtx) {
 		g.closeCampaignBriefing()
 		return
 	}
+	hostBody := "Play this mission online with friends (LAN or Internet). You host; progress is saved on your game."
+	hostDisabled := g.campaignMissionState(set, level) == 0 || g.fadeActive
+	if campaignMissionSolo(set, level) {
+		hostDisabled, hostBody = true, "This mission is played solo, so it cannot be hosted online."
+	}
+	if ctx.Button("camp.host", campaignHostBtnRect, "HOST ONLINE", uiButtonOpts{Disabled: hostDisabled,
+		InfoTitle: "HOST ONLINE", InfoBody: hostBody}) {
+		g.playSourceSFX("menu.wav", false)
+		g.openCampaignOnlineHost()
+		return
+	}
 	if ctx.Button("camp.start", campaignStartBtnRect, "START MISSION", uiButtonOpts{Kind: uiButtonPrimary,
 		Disabled: g.campaignMissionState(set, level) == 0 || g.fadeActive, InfoTitle: "START MISSION"}) {
 		g.startSelectedCampaignMission()
@@ -930,36 +942,7 @@ func (g *Game) buildCampaignResult(ctx *uiCtx) {
 		title = "MISSION FAILED"
 	}
 	ctx.BeginModal(r, title)
-	info := g.campaignMission(res.set, res.level)
-	if ctx.drawing() {
-		accent := uiOK
-		if !res.won {
-			accent = uiDanger
-		}
-		uiFillRect(ctx.dst, Rect{X: r.X, Y: r.Y + 44, W: r.W, H: 4}, accent)
-		uiText(ctx.dst, fmt.Sprintf("%s  /  MISSION %d: %s", campaignSetNames[res.set], res.level, info.title), true, uiSizeBody, uiTextMutedDk, r.X+16, r.Y+68, uiAlignLeft)
-		y := r.Y + 100
-		for _, line := range res.lines {
-			uiText(ctx.dst, uiFit(line, true, uiSizeBody, r.W-32), true, uiSizeBody, uiTextDark, r.X+16, y, uiAlignLeft)
-			y += 22
-		}
-		if res.unlock[0] != 0 {
-			y += 8
-			uiText(ctx.dst, "NEW WEAPONS UNLOCKED", true, uiSizeButton, uiOrangePress, r.X+16, y, uiAlignLeft)
-			y += 18
-			for i, gun := range res.unlock {
-				g.assets.EnsureGunLibrary()
-				cell := Rect{X: r.X + 16 + float64(i)*246, Y: y, W: 238, H: 92}
-				uiFillRound(ctx.dst, cell, 5, uiPaperShade)
-				drawSetupThumbFit(ctx.dst, g.gunLibraryRaster(gun), Rect{X: cell.X + 6, Y: cell.Y + 4, W: cell.W - 12, H: 60}, 1)
-				uiTextIn(ctx.dst, strings.ToUpper(weaponDisplayName(gun)), true, uiSizeHint, uiTextDark, Rect{X: cell.X, Y: cell.Y + 66, W: cell.W, H: 22}, uiAlignCenter, 4)
-			}
-		} else if !res.won {
-			uiParagraph(ctx.dst, "The enemy won this time. Retry with another loadout or a co-op partner.", false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, r.W-32, 19, 3)
-		} else if next := g.campaignNextMission(res.set); next > 0 {
-			uiText(ctx.dst, fmt.Sprintf("Mission %d is available.", next), false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, uiAlignLeft)
-		}
-	}
+	g.drawCampaignResultBody(ctx, r, res, false)
 	bw := (r.W - 16*3) / 2
 	if ctx.Button("camp.res.retry", Rect{X: r.X + 16, Y: r.Y + r.H - 60, W: bw, H: 44}, "RETRY", uiButtonOpts{
 		InfoTitle: "RETRY", InfoBody: "Play this mission again with the same players."}) {
@@ -980,13 +963,59 @@ func (g *Game) buildCampaignResult(ctx *uiCtx) {
 	}
 }
 
+// drawCampaignResultBody draws the result modal's content (local and online;
+// an online guest gets the note that progress is the host's).
+func (g *Game) drawCampaignResultBody(ctx *uiCtx, r Rect, res campaignResultInfo, guest bool) {
+	info := g.campaignMission(res.set, res.level)
+	if ctx.drawing() {
+		accent := uiOK
+		if !res.won {
+			accent = uiDanger
+		}
+		uiFillRect(ctx.dst, Rect{X: r.X, Y: r.Y + 44, W: r.W, H: 4}, accent)
+		uiText(ctx.dst, fmt.Sprintf("%s  /  MISSION %d: %s", campaignSetNames[res.set], res.level, info.title), true, uiSizeBody, uiTextMutedDk, r.X+16, r.Y+68, uiAlignLeft)
+		y := r.Y + 100
+		for _, line := range res.lines {
+			uiText(ctx.dst, uiFit(line, true, uiSizeBody, r.W-32), true, uiSizeBody, uiTextDark, r.X+16, y, uiAlignLeft)
+			y += 22
+		}
+		if res.unlock[0] != 0 {
+			y += 8
+			label := "NEW WEAPONS UNLOCKED"
+			if guest {
+				label = "UNLOCKED ON THE HOST'S GAME"
+			}
+			uiText(ctx.dst, label, true, uiSizeButton, uiOrangePress, r.X+16, y, uiAlignLeft)
+			y += 18
+			for i, gun := range res.unlock {
+				g.assets.EnsureGunLibrary()
+				cell := Rect{X: r.X + 16 + float64(i)*246, Y: y, W: 238, H: 92}
+				uiFillRound(ctx.dst, cell, 5, uiPaperShade)
+				drawSetupThumbFit(ctx.dst, g.gunLibraryRaster(gun), Rect{X: cell.X + 6, Y: cell.Y + 4, W: cell.W - 12, H: 60}, 1)
+				uiTextIn(ctx.dst, strings.ToUpper(weaponDisplayName(gun)), true, uiSizeHint, uiTextDark, Rect{X: cell.X, Y: cell.Y + 66, W: cell.W, H: 22}, uiAlignCenter, 4)
+			}
+		} else if guest && res.won {
+			uiParagraph(ctx.dst, "Completed with the host. Progress is saved on the host's game.", false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, r.W-32, 19, 2)
+		} else if !res.won {
+			uiParagraph(ctx.dst, "The enemy won this time. Retry with another loadout or a co-op partner.", false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, r.W-32, 19, 3)
+		} else if next := g.campaignNextMission(res.set); next > 0 {
+			uiText(ctx.dst, fmt.Sprintf("Mission %d is available.", next), false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, uiAlignLeft)
+		}
+	}
+}
+
 // preloadCampaignMapThumbs renders at most one missing arena thumbnail per
 // frame (GM2 arenas without a preview bitmap), like the Custom Game MAPS tab.
 func (g *Game) preloadCampaignMapThumbs() {
-	if g.assets == nil || g.campaignSet() == campaignSetGM1 {
+	g.preloadCampaignSetThumbs(g.campaignSet())
+}
+
+// preloadCampaignSetThumbs is preloadCampaignMapThumbs for one set (the
+// online campaign lobby shows the host's set).
+func (g *Game) preloadCampaignSetThumbs(set int) {
+	if g.assets == nil || set == campaignSetGM1 || set < campaignSetGM1 || set > campaignSetExtra {
 		return
 	}
-	set := g.campaignSet()
 	for level := 1; level <= campaignMissionCount(set); level++ {
 		id := g.campaignMission(set, level).mapID
 		if id <= 0 || g.assets.MapPreviewImages[id] != nil {

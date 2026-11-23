@@ -89,39 +89,22 @@ func (g *Game) startGM2CampaignMission() {
 		return
 	}
 
-	players := make([]*Player, 0, 4)
 	allowCoop := level != 1 && level != 16
-	for slot, cfg := range g.campaignPlayers {
-		if slot == 0 && cfg.Type == 0 {
-			cfg.Type = 1
-		}
-		if slot == 1 && !allowCoop {
-			continue
-		}
-		if cfg.Type == 0 {
-			continue
-		}
-		id := slot + 1
-		p := NewPlayer(id, arena)
-		p.Controls = g.controlConfigs[id-1]
-		p.Name = cfg.Name
-		p.PlayerColor = cfg.Color
-		p.ShirtNumber = cfg.Shirt
-		p.HatNumber = cfg.Hat
-		p.EyeNumber = cfg.Eyes
-		p.DefaultWeapon = cfg.Gun
-		cfg = migrateLegacyGearPerk(cfg)
-		p.PerkNumber = cfg.Perk
-		p.AbilityNumber = resolveConfigAbility(cfg.Ability, nil)
-		p.Team = 1
-		p.configureSourceGameMode(SourceGameModeNormal, spec.Lives, arena)
-		p.ThrowableType = normalizedThrowableType(cfg.Throwable)
-		players = append(players, p)
+	humans := g.campaignHumans(allowCoop)
+	players := make([]*Player, 0, 4)
+	for _, h := range humans {
+		players = append(players, g.newCampaignHumanPlayer(h, arena, SourceGameModeNormal, spec.Lives))
 	}
 
+	specIDs := campaignMissionEnemyIDs(campaignSetGM2, level)
+	enemyIDs, ok := g.campaignEnemyIDs(specIDs, humans)
+	if !ok {
+		return
+	}
 	for enemyIndex, src := range spec.Enemies {
-		e := NewPlayer(src.ID, arena)
-		e.Controls = g.controlConfigs[src.ID-1]
+		id := enemyIDs[enemyIndex]
+		e := NewPlayer(id, arena)
+		e.Controls = g.controlConfigs[id-1]
 		e.AI = true
 		e.Name = src.Name
 		e.PlayerColor = src.Color
@@ -147,7 +130,7 @@ func (g *Game) startGM2CampaignMission() {
 	g.players = players
 	g.GameMode = SourceGameModeNormal
 	g.TotalLives = spec.Lives
-	g.TeamGame = allowCoop && len(players) > 0 && len(g.campaignPlayers) > 1 && g.campaignPlayers[1].Type == 1
+	g.TeamGame = allowCoop && len(humans) > 1
 	g.CrateON = spec.Crates
 	g.PowerON = spec.Powerups
 	g.customMatchActive = false
@@ -168,6 +151,7 @@ func (g *Game) startGM2CampaignMission() {
 	}
 	g.resetArenaState()
 	g.beginFade(screenGameplay, fadePurposeScreen)
+	g.afterCampaignMissionStart()
 }
 
 func (g *Game) completeGM2CampaignLevel(level int) {

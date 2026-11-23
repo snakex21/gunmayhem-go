@@ -608,6 +608,7 @@ func (g *Game) makeNetSnapshot() netSnapshot {
 		OnlineZombie:                   g.onlineZombie,
 		ZombieSetupMode:                g.zombieSetup.Mode,
 		ZombieSetupArena:               g.zombieSetup.Arena,
+		Campaign:                       g.campaignNetSnapshot(),
 		SlowMoTicks:                    g.slowMo.left,
 		SlowMoAcc:                      g.slowMo.acc,
 		SFXEvents:                      append([]netSFXEvent(nil), g.netSFXPending...),
