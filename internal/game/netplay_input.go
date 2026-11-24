@@ -4,13 +4,13 @@ import "time"
 
 // takeInput returns the input for one host simulation tick (see
 // netInputReplay): every client frame is applied once and in order.
-func (p *netplayPeer) takeInput(now time.Time, atRest bool) PlayerInputState {
+func (p *netplayPeer) takeInput(now time.Time, pl *Player) PlayerInputState {
 	if p == nil {
 		return PlayerInputState{}
 	}
 	p.inputMu.Lock()
 	defer p.inputMu.Unlock()
-	return unpackNetInput(p.input.takeAt(now, atRest))
+	return unpackNetInput(p.input.takeFor(now, pl))
 }
 
 // takeInputFor consumes one host tick of a remote player's input.
@@ -27,7 +27,15 @@ func (s *netplaySession) takeInputForPlayer(playerID int, p *Player) PlayerInput
 	s.peersMu.RLock()
 	peer := s.peers[playerID]
 	s.peersMu.RUnlock()
-	return peer.takeInput(time.Now(), netInputAtRest(p))
+	return peer.takeInput(time.Now(), p)
+}
+
+// netInputGrounded: standing on a platform (walking or still).
+func netInputGrounded(p *Player) bool {
+	if p == nil || !p.Active {
+		return true
+	}
+	return p.JumpNum == 2 && p.VY >= 0 && p.VY <= 2
 }
 
 // netInputAtRest: a step with no keys leaves the player where it is

@@ -360,6 +360,7 @@ func reflectProjectile(b *Bullet, by *Player) {
 	b.OwnerID = by.scoreOwnerID()
 	b.Team = by.Team
 	b.ShooterID = by.ID
+	b.ShotNo = 0 // a batted round is nobody's predicted shot any more
 	b.GuidanceLost = true
 }
 

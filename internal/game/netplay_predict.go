@@ -102,6 +102,10 @@ type netPredictor struct {
 	ackSeen, ackSeenTick uint32
 	ackBits              uint8
 	ackBitsSeq           uint32
+	// fx (optional) collects the shots of frames predicted for the first
+	// time; fxSeq is the newest frame whose shots were handed out.
+	fx    *netPredictFX
+	fxSeq uint32
 }
 
 // netPredictStats feeds the F6 network overlay.
@@ -119,6 +123,9 @@ func (p *netPredictor) record(seq uint32, in PlayerInputState) {
 	}
 	if n := len(p.log); n > 0 && seq <= p.log[n-1].seq {
 		p.log = p.log[:0] // a new session restarted the numbering
+	}
+	if seq <= p.fxSeq {
+		p.fxSeq = seq - 1
 	}
 	p.log = append(p.log, netPredictInput{seq: seq, bits: packNetInput(in)})
 	if len(p.log) > netPredictLogMax {
@@ -146,6 +153,14 @@ func (p *netPredictor) reset() {
 // false, leaving p untouched, when the step would kill or respawn the player:
 // deaths are decided by the host only.
 func predictStep(p *Player, in PlayerInputState, env *netPredictEnv) bool {
+	return predictStepFX(p, in, env, nil)
+}
+
+// predictStepFX is predictStep that also hands the step's shots (bullets,
+// casings, muzzle flashes, the gun sound) to fx (nil: discarded). They are
+// what the host's weapon step creates for the same input
+// (netplay_shot_predict.go shows them until the host's copies arrive).
+func predictStepFX(p *Player, in PlayerInputState, env *netPredictEnv, fx *netPredictFX) bool {
 	before := *p
 	p.RemoteControlled = true
 	p.AI = false
@@ -162,16 +177,24 @@ func predictStep(p *Player, in PlayerInputState, env *netPredictEnv) bool {
 	var shells []Shell
 	var flashes []MuzzleFlash
 	fired := false
+	var shot netPredictShotStep
+	weapon := func() {
+		shot = netPredictShotStep{weapon: p.Weapon.Def.Number, ammo: p.Weapon.Bullets, shots: p.ShotsFired}
+		updateWeapon(p, &bullets, &shells, &flashes)
+	}
 	p.UpdateWithFire(env.arena, nil, nil, func() {
 		fired = true
-		updateWeapon(p, &bullets, &shells, &flashes)
+		weapon()
 	})
 	if !p.Active || p.DeathSerial != before.DeathSerial {
 		*p = before
 		return false
 	}
 	if !fired {
-		updateWeapon(p, &bullets, &shells, &flashes)
+		weapon()
+	}
+	if fx != nil {
+		fx.add(p, shot, bullets, shells, flashes)
 	}
 	p.PendingSounds = p.PendingSounds[:0]
 	// Grenade wind-up (the charge indicator); a thrown grenade itself is
@@ -188,6 +211,12 @@ func predictStep(p *Player, in PlayerInputState, env *netPredictEnv) bool {
 // complete group of frames (one frame per group at normal speed). It returns
 // false when an input frame is missing from the log.
 func (p *netPredictor) replay(pl *Player, ph *netPredictPhase, from, to uint32, env *netPredictEnv) bool {
+	return p.replayFX(pl, ph, from, to, env, nil)
+}
+
+// replayFX is replay that hands fx the shots of the steps that end on a
+// frame after fx.after (frames predicted for the first time).
+func (p *netPredictor) replayFX(pl *Player, ph *netPredictPhase, from, to uint32, env *netPredictEnv, fx *netPredictFX) bool {
 	if to <= from {
 		return true
 	}
@@ -211,7 +240,12 @@ func (p *netPredictor) replay(pl *Player, ph *netPredictPhase, from, to uint32, 
 			continue
 		}
 		ph.pending, ph.held = 0, false
-		if !predictStep(pl, unpackNetInput(bits), env) {
+		var stepFX *netPredictFX
+		if fx != nil && in.seq > fx.after {
+			stepFX = fx
+			fx.seq = in.seq
+		}
+		if !predictStepFX(pl, unpackNetInput(bits), env, stepFX) {
 			return true // the host decides the death; keep the last alive state
 		}
 	}
@@ -323,9 +357,15 @@ func (p *netPredictor) predict(base Player, baseTick, ack, latest uint32, env ne
 	pred.PendingSounds = nil // never share the snapshot's backing array
 	phase := netPredictPhase{clock: env.clock.lastStepClock()}
 	from := p.skipRepeated(&base, baseTick, ack, latest, env)
-	if !p.replay(&pred, &phase, from, latest, &env) {
+	if p.fx != nil {
+		p.fx.begin(p.fxSeq)
+	}
+	if !p.replayFX(&pred, &phase, from, latest, &env, p.fx) {
 		p.reset()
 		return base, false
+	}
+	if latest > p.fxSeq {
+		p.fxSeq = latest
 	}
 	shown := predictDisplay(pred, phase, &env)
 
@@ -450,6 +490,8 @@ func (g *Game) applyNetPrediction(latest uint32) {
 		return
 	}
 	env := netPredictEnv{arena: arena, noDrop: g.zombieNoDropAreas(), clock: clock}
+	g.netShots.noteBase(&base, ack, arena)
+	g.netPredict.fx = &g.netShots.fx
 	if g.assets != nil {
 		env.leg1, env.leg2 = len(g.assets.Leg1Timeline), len(g.assets.Leg2Timeline)
 		env.head = g.assets.HeadTimeline

@@ -70,6 +70,7 @@ func (g *Game) netDebugLines(now time.Time) []string {
 		simRate := g.netPredict.steps.rate(now)
 		lines = append(lines, fmt.Sprintf("PREDICT %s  own sim %.0f tps  unacked %d  last corr %.1f px  max %.1f  blend %.1f  snaps %d",
 			pred, simRate, st.unacked, st.lastError, st.maxError, st.offset, st.snaps))
+		lines = append(lines, g.netShotLine())
 		if g.slowMo.active() || g.slowMo.acc > 0 {
 			lines = append(lines, fmt.Sprintf("SLOW-MO %d ticks left", g.slowMo.left))
 		}
@@ -114,4 +115,16 @@ func (g *Game) drawNetDebugOverlay(screen *ebiten.Image) {
 	for i, l := range lines {
 		uiText(screen, l, false, uiSizeHint, uiTextLight, r.X+8, r.Y+11+float64(i)*17, uiAlignLeft)
 	}
+}
+
+// netShotLine is the guest's own-shot line: shots shown at once, and the
+// shot latency (trigger press -> the host's snapshot contains the shot).
+func (g *Game) netShotLine() string {
+	st := g.netShots.stats
+	latency := "..."
+	if st.confirmed > 0 {
+		latency = fmt.Sprintf("%.0f ms (avg %.0f)", st.lastConfirmMS, st.avgConfirmMS)
+	}
+	return fmt.Sprintf("SHOTS shown at once %d  shot latency %s  rejected %d  host echoes skipped %d",
+		st.local, latency, st.rejected, st.echoes)
 }

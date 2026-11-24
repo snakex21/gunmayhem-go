@@ -34,7 +34,10 @@ const (
 	// mission states, enemy slot map, hazard timers, result modal).
 	// 29: shock grenade paralysis (Player.StunTime / StunMax), leaf blower
 	// buffet on its victim (Player.WindTime / WindDir).
-	netplayProtocolVersion = 29
+	// 30: guest shot prediction: Bullet/Shell/MuzzleFlash.ShooterID+ShotNo
+	// and netSFXEvent.Shooter/ShotNo tag a player's shots, so a guest
+	// replaces the shots it already showed itself with the host's.
+	netplayProtocolVersion = 30
 	maxOnlinePlayers       = 4
 )
 
@@ -87,6 +90,10 @@ type netSFXEvent struct {
 	// Rate (protocol 26) is the playback rate; 0 means 1. SLOW-MO plays
 	// gameplay sounds slower (sanitizeSFXRate bounds it on the guest).
 	Rate float64 `cbor:",omitempty"`
+	// Shooter / ShotNo (protocol 30): a gun sound of player Shooter's shot
+	// ShotNo (Bullet.ShotNo). The shooting guest has already played it.
+	Shooter int `cbor:",omitempty"`
+	ShotNo  int `cbor:",omitempty"`
 	// Zone (host only, never sent): 0 for every peer, z+1 only for peers
 	// that view zone z of a multi-zone zombie match.
 	Zone int `net:"-"`

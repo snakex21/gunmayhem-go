@@ -752,7 +752,7 @@ func TestFlamethrowerGuestPredictionMatchesHost(t *testing.T) {
 	if pred.Weapon.Bullets != a.Weapon.Bullets || math.Abs(pred.X-a.X) > 1 || math.Abs(pred.VX-a.VX) > 0.05 {
 		t.Fatalf("prediction drift: fuel %d vs %d, x %.2f vs %.2f, vx %.2f vs %.2f", pred.Weapon.Bullets, a.Weapon.Bullets, pred.X, a.X, pred.VX, a.VX)
 	}
-	if netplayProtocolVersion != 29 {
+	if netplayProtocolVersion != 30 {
 		t.Fatalf("fire / blower tuning must not change the wire (protocol %d)", netplayProtocolVersion)
 	}
 }

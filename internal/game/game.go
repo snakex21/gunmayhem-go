@@ -191,6 +191,9 @@ type Game struct {
 	// every zone) tags the net SFX events for the guests of that zone.
 	sfxLocalMute bool
 	sfxZoneTag   int
+	// sfxShot (shooter ID, shot number) tags the gun sound of a player's
+	// shot for online guests (netSFXEvent.Shooter/ShotNo).
+	sfxShot [2]int
 
 	// arenagamedata2 defaults used by the source Options screen.
 	musicOn                 bool
@@ -272,6 +275,9 @@ type Game struct {
 	frameLimiter        frameLimiter
 	// Online guest: own-player prediction and the F6 network overlay.
 	netPredict      netPredictor
+	// netShots: an online guest's own shots shown before the host
+	// confirms them (netplay_shot_predict.go).
+	netShots netShotPredictor
 	netDebugOverlay bool
 	powerSaveDrawn  bool
 	powerSaveTick   int64
@@ -1135,7 +1141,13 @@ func (g *Game) updatePlayerWeapon(p *Player) {
 			playSound = p.ShotsFired%6 == 1
 		}
 		if playSound {
+			if !p.IsDouble {
+				// The shooting guest has played this shot itself already
+				// (netplay_shot_predict.go); the tag lets it skip the echo.
+				g.sfxShot = [2]int{p.ID, p.ShotsFired}
+			}
 			g.playSourceGunSound(weaponBefore)
+			g.sfxShot = [2]int{}
 		}
 	}
 }

@@ -55,6 +55,11 @@ type Bullet struct {
 	// ShooterID is the player (or double) that fired: the harpoon rope is
 	// drawn from that player's gun and reels toward it (protocol 24).
 	ShooterID int `cbor:",omitempty"`
+	// ShotNo (protocol 30) is the shooter's ShotsFired count after the shot
+	// that fired this round (0: not a player's shot, or fired by a double).
+	// An online guest matches the host's rounds of its own shots against
+	// the ones it already showed itself (netplay_shot_predict.go).
+	ShotNo int `cbor:",omitempty"`
 
 	Time        int
 	Alpha       float64
@@ -96,6 +101,10 @@ type Shell struct {
 	Facing        int
 	HitsSomething bool
 	Dead          bool
+	// ShooterID / ShotNo (protocol 30): the player and shot (ShotsFired) of
+	// a casing or magazine thrown out by a weapon step; see Bullet.ShotNo.
+	ShooterID int `cbor:",omitempty"`
+	ShotNo    int `cbor:",omitempty"`
 }
 
 type MuzzleFlash struct {
@@ -107,6 +116,9 @@ type MuzzleFlash struct {
 	Smoke  bool
 	Life   int
 	Scale  float64
+	// ShooterID / ShotNo (protocol 30): see Bullet.ShotNo.
+	ShooterID int `cbor:",omitempty"`
+	ShotNo    int `cbor:",omitempty"`
 }
 
 var (
@@ -123,7 +135,34 @@ func sourceBulletTrailNaturalWidth() float64 {
 	return bulletTrailWidth
 }
 
+// updateWeapon runs one player's weapon step (timeline, trigger, shots).
+// Everything it creates is tagged with the shooter and shot number
+// (stampShot), so an online guest can tell its own shots apart.
 func updateWeapon(p *Player, bullets *[]Bullet, shells *[]Shell, flashes *[]MuzzleFlash) {
+	nb, ns, nf := len(*bullets), len(*shells), len(*flashes)
+	updateWeaponStep(p, bullets, shells, flashes)
+	stampShot(p, (*bullets)[nb:], (*shells)[ns:], (*flashes)[nf:])
+}
+
+// stampShot tags effects created by p's weapon step with p's ID and its
+// newest shot number. Doubles share their owner's ID but count their own
+// shots, so their effects stay untagged (ShotNo 0).
+func stampShot(p *Player, bullets []Bullet, shells []Shell, flashes []MuzzleFlash) {
+	if p.IsDouble || p.ShotsFired <= 0 {
+		return
+	}
+	for i := range bullets {
+		bullets[i].ShooterID, bullets[i].ShotNo = p.ID, p.ShotsFired
+	}
+	for i := range shells {
+		shells[i].ShooterID, shells[i].ShotNo = p.ID, p.ShotsFired
+	}
+	for i := range flashes {
+		flashes[i].ShooterID, flashes[i].ShotNo = p.ID, p.ShotsFired
+	}
+}
+
+func updateWeaponStep(p *Player, bullets *[]Bullet, shells *[]Shell, flashes *[]MuzzleFlash) {
 	if !p.Active {
 		return
 	}

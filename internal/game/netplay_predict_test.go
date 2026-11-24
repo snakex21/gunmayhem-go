@@ -378,7 +378,7 @@ func runPredictionSim(t *testing.T, cfg predSimConfig) predSimResult {
 			for _, m := range up.recv(now) {
 				replay.receive(m.seq, m.frames, simTime(now))
 			}
-			host.players[1].RemoteInput = unpackNetInput(replay.takeAt(simTime(now), netInputAtRest(host.players[1])))
+			host.players[1].RemoteInput = unpackNetInput(replay.takeFor(simTime(now), host.players[1]))
 			in := PlayerInputState{}
 			if cfg.hostScript != nil {
 				in = cfg.hostScript(hostTick)

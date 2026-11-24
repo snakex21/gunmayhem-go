@@ -611,9 +611,26 @@ const (
 	// keys released. Long enough for a TCP retransmit stall on the
 	// Cloudflare path (a held key must not drop during an ordinary stall).
 	netInputSilentAfter = 500 * time.Millisecond
+	// netInputBacklogKeep: frames of no-key backlog kept queued while the
+	// player stands still: a cushion against arrival jitter for the next
+	// move (fewer late frames, so fewer prediction corrections).
 	netInputBacklogKeep = 4
 	// netInputBacklogHard: backlog trimmed even while the player moves.
 	netInputBacklogHard = 12
+	// netInputCushionMax / netInputCushionTicks: while the player moves, a
+	// queue that has held more than netInputCushionMax frames for
+	// netInputCushionTicks ticks in a row is excess buffering, left over
+	// from a TCP stall or from forgiven repeats. Every queued frame delays
+	// the guest's actions on the host (shots, hits) by a tick, and before
+	// this the excess stayed until the player stood still (measured: 6
+	// frames, +200 ms, for a guest that keeps moving). One frame that
+	// repeats the held keys is dropped (no press or release is lost, never
+	// a frame holding the trigger or UP), only while the player is on a
+	// platform and at most once per netInputCushionTicks; the guest sees
+	// one small smoothed correction (one walking step). 3 frames stay: enough for ordinary Internet jitter, so
+	// the drain never adds late frames.
+	netInputCushionMax   = 3
+	netInputCushionTicks = 30
 	// netInputRepeatMax bounds the repeated ticks remembered for one late
 	// stretch (the silent limit ends a longer one).
 	netInputRepeatMax = 15
@@ -703,6 +720,9 @@ type netInputReplay struct {
 	dryTicks int64
 	forgiven int64
 	dropped  int64
+	// excess: consecutive ticks the queue held more than netInputCushionMax
+	// frames after the tick's frame was taken.
+	excess int
 }
 
 func (r *netInputReplay) receive(seq uint32, frames []uint8, now time.Time) {
@@ -742,6 +762,19 @@ func (r *netInputReplay) take(now time.Time) uint8 {
 // guest's prediction does run (a player in flight or sliding would be
 // corrected backwards).
 func (r *netInputReplay) takeAt(now time.Time, atRest bool) uint8 {
+	return r.takeAtGrounded(now, atRest, atRest)
+}
+
+// takeFor is takeAt for player p (nil: not in play).
+func (r *netInputReplay) takeFor(now time.Time, p *Player) uint8 {
+	return r.takeAtGrounded(now, netInputAtRest(p), netInputGrounded(p))
+}
+
+// takeAtGrounded is takeAt that also knows whether the player stands on a
+// platform (grounded): excess buffering is drained only then, because a
+// step dropped in the air shifts a whole jump arc (a large correction on
+// the guest), while on the ground it is at most one step of walking.
+func (r *netInputReplay) takeAtGrounded(now time.Time, atRest, grounded bool) uint8 {
 	if r.repeats+r.idleRepeats > 0 && len(r.queue) > 0 {
 		r.settleRepeats()
 	}
@@ -775,9 +808,23 @@ func (r *netInputReplay) takeAt(now time.Time, atRest bool) uint8 {
 	if !atRest || r.applied != 0 {
 		keep = netInputBacklogHard
 	}
-	for len(r.queue) > keep && r.queue[0] == r.applied {
+	// A frame holding the trigger is never dropped: on a fast weapon every
+	// held tick can be a shot the guest has shown already.
+	for len(r.queue) > keep && r.queue[0] == r.applied && r.applied&netInputBitShoot == 0 {
 		r.queue = r.queue[1:]
 		r.dropped++
+	}
+	if len(r.queue) > netInputCushionMax+1 {
+		r.excess++
+	} else {
+		r.excess = 0
+	}
+	if r.excess >= netInputCushionTicks && grounded && r.queue[0] == r.applied && r.applied&(netInputBitShoot|netInputBitUp) == 0 && r.queue[1]&netInputBitUp == 0 {
+		// Excess buffering while moving: drop one frame that repeats the
+		// held keys (no press or release is lost).
+		r.queue = r.queue[1:]
+		r.dropped++
+		r.excess = 0
 	}
 	r.applied = r.queue[0]
 	r.queue = r.queue[1:]

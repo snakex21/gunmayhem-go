@@ -433,9 +433,22 @@ func validateNetSnapshot(s netSnapshot) error {
 		if k := s.Bullets[i].DevelopedProjectile; k < DevelopedProjectileBullet || k > DevelopedProjectileGust {
 			return errors.New("invalid projectile kind in host snapshot")
 		}
+		if s.Bullets[i].ShotNo < 0 {
+			return errors.New("invalid shot number in host snapshot")
+		}
+	}
+	for i := range s.Shells {
+		if s.Shells[i].ShotNo < 0 {
+			return errors.New("invalid shot number in host snapshot")
+		}
+	}
+	for i := range s.Flashes {
+		if s.Flashes[i].ShotNo < 0 {
+			return errors.New("invalid shot number in host snapshot")
+		}
 	}
 	for _, ev := range s.SFXEvents {
-		if len(ev.Name) > 96 || !utf8.ValidString(ev.Name) || !validSFXRate(ev.Rate) {
+		if len(ev.Name) > 96 || !utf8.ValidString(ev.Name) || !validSFXRate(ev.Rate) || ev.ShotNo < 0 {
 			return errors.New("invalid sound event in host snapshot")
 		}
 	}

@@ -43,6 +43,7 @@ const (
 
 // Input bits of packNetInput used by the latch checks.
 const (
+	netInputBitUp      = 4
 	netInputBitShoot   = 16
 	netInputBitGrenade = 32
 	netInputBitAbility = 64

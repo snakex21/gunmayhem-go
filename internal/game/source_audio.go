@@ -577,7 +577,7 @@ func (g *Game) playSourceSFXRate(name string, loud bool, gain, rate float64) {
 	}
 	if g.netplay != nil && g.netplay.mode == netplayHost {
 		g.netSFXSeq++
-		ev := netSFXEvent{Seq: g.netSFXSeq, Name: name, Loud: loud, Gain: gain, Zone: g.sfxZoneTag}
+		ev := netSFXEvent{Seq: g.netSFXSeq, Name: name, Loud: loud, Gain: gain, Zone: g.sfxZoneTag, Shooter: g.sfxShot[0], ShotNo: g.sfxShot[1]}
 		if rate != 1 {
 			ev.Rate = rate
 		}

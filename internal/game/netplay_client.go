@@ -244,6 +244,9 @@ func (s *netplaySession) queueClientSFX(events []netSFXEvent) {
 		if !validSFXRate(ev.Rate) {
 			ev.Rate = 0 // a rate this build does not use plays at normal speed
 		}
+		if ev.ShotNo < 0 || ev.Shooter < 0 || ev.Shooter > maxOnlinePlayers {
+			ev.Shooter, ev.ShotNo = 0, 0 // not a guest's shot: always played
+		}
 		s.sfxPending = append(s.sfxPending, ev)
 	}
 	if len(s.sfxPending) > netRecentSFXLimit {
@@ -728,8 +731,10 @@ func (g *Game) updateNetClient() error {
 			g.netPredict.record(seq, input)
 			g.applyNetPrediction(seq)
 		}
+		g.updateNetShots(g.netplay.assignedPlayer())
 	} else {
 		g.netPredict.reset()
+		g.netShots.clear()
 	}
 	return nil
 }
