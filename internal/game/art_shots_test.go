@@ -54,6 +54,10 @@ func (r *artShotRunner) Update() error {
 		return ebiten.Termination
 	}
 	r.done = true
+	if langs := i18nShotLanguages(); len(langs) > 0 {
+		r.err = r.shootI18n(langs)
+		return nil
+	}
 	r.err = r.shootAll()
 	return nil
 }
