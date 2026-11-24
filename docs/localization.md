@@ -10,7 +10,7 @@ the checks.
 
 | Path | What |
 | --- | --- |
-| `internal/game/i18n/en.json` | English source text, the list of all string IDs |
+| `internal/game/i18n/en.json`, `en.<domain>.json` | English source text (split by screen domain: core, custom, arsenal, online, lobby, zombie, campaign; merged by the loader) = the list of all string IDs |
 | `internal/game/i18n/<code>.json` | One file per language (same IDs) |
 | `internal/game/i18n/glossary/<code>.md` | Per-language glossary of game terms (lives, round, perk, ability, gear, throwable, host, guest, invite code, wave, shop, mystery box, ...) |
 | `internal/game/i18n.go` | Lookup (`tr`, `trf`, `trn`), plural rules |
@@ -47,7 +47,7 @@ screen prefix (`main.`, `opt.`, `cust.`, `lo.`, `ob.`, `on.`, `zs.`, `camp.`,
 
 ## Adding or fixing a language
 
-1. Edit `internal/game/i18n/<code>.json` (new language: copy `en.json`, add an
+1. Edit `internal/game/i18n/<code>.json` (new language: merge `en.json` and all `en.*.json` into one file, add an
    entry to `i18nLanguages` in `i18n_langs.go` with its own name and script).
 2. Regenerate the font subsets when you used characters that are not yet in
    them (the glyph test tells you):
