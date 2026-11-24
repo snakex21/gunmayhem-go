@@ -83,12 +83,21 @@ func TestGuestFirePressesNotLostOverLatency(t *testing.T) {
 					// With TCP stalls (loss) the host repeats the held keys
 					// for the late frames (netInputReplay): a trigger let go
 					// during a stall can fire a fast weapon a few extra
-					// times. A press is never lost.
-					extra := 0
+					// times, and a hold on a minigun can gain or lose one
+					// tick around a stall. A tap is never lost. (A 2 s hold
+					// on the minigun fires 109 or 110 rounds even locally,
+					// depending on the run's random state.)
+					extra, lower := 0, want
+					if sc.name == "held" {
+						extra, lower = 1, want-1
+					}
 					if l.loss > 0 {
 						extra = max(1, want/20)
+						if sc.name == "held" {
+							lower = want - extra
+						}
 					}
-					if r.hostShots < want || r.hostShots > want+extra {
+					if r.hostShots < lower || r.hostShots > want+extra {
 						t.Errorf("host fired %d shots, the same keys fire %d locally", r.hostShots, want)
 					}
 					if r.stats.local < r.hostShots-extra || r.stats.rejected > extra || r.stats.confirmed < r.hostShots-extra {
