@@ -42,6 +42,8 @@ var creditsPort = []creditsLine{
 	{"GAMES", "Gun Mayhem and Gun Mayhem 2", "Kevin Gu, Armor Games"},
 	{"ENGINE", "Go + Ebitengine", "Port of the Flash / ActionScript original"},
 	{"UI FONT", "Barlow Condensed", "SIL Open Font License"},
+	{"LANGUAGE FONTS", "Roboto Condensed, Noto Sans JP/KR/SC/TC/Thai/Arabic", "SIL Open Font License"},
+	{"TRANSLATIONS", "AI-assisted", "Corrections welcome: docs/localization.md"},
 	{"ONLINE", "Cloudflare Quick Tunnel", "cloudflared, bundled"},
 }
 

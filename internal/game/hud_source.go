@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -347,6 +348,12 @@ func drawSourceHUDText(dst *ebiten.Image, value string, size float64, clr color.
 	if err != nil || face == nil {
 		return
 	}
+	if !sourceFaceCoversText(face, value) {
+		// Scripts the Tw Cen HUD font lacks (Cyrillic, CJK, ...) use the
+		// localized UI font chain.
+		i18nDrawText(dst, value, true, size, clr, x, topY+math.Round(size*sourceI18nBaselineFactor))
+		return
+	}
 	baseline := int(topY) + face.Metrics().Ascent.Ceil()
 	ebitentext.Draw(dst, value, face, int(x), baseline, clr)
 }
@@ -354,6 +361,11 @@ func drawSourceHUDText(dst *ebiten.Image, value string, size float64, clr color.
 func drawSourceHUDTextCentered(dst *ebiten.Image, value string, size float64, clr color.Color, x, topY, width float64) {
 	face, err := sourceHUDFaceForText(size, value)
 	if err != nil || face == nil || value == "" {
+		return
+	}
+	if !sourceFaceCoversText(face, value) {
+		w := i18nTextAdvance(true, size, value)
+		i18nDrawText(dst, value, true, size, clr, math.Round(x+(width-w)/2), topY+math.Round(size*sourceI18nBaselineFactor))
 		return
 	}
 	textWidth := font.MeasureString(face, value).Ceil()

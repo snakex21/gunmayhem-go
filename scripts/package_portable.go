@@ -44,6 +44,11 @@ var gm2RuntimePreviewFiles = []string{
 
 var requiredLicenceFiles = []string{
 	filepath.Join("assets", "fonts", "BarlowCondensed-OFL.txt"),
+	// Localized UI fonts (subsets embedded in the exe, internal/game/uifonts/i18n).
+	filepath.Join("assets", "fonts", "RobotoCondensed-OFL.txt"),
+	filepath.Join("assets", "fonts", "NotoSansCJK-OFL.txt"),
+	filepath.Join("assets", "fonts", "NotoSansThai-OFL.txt"),
+	filepath.Join("assets", "fonts", "NotoSansArabic-OFL.txt"),
 }
 
 // packageVersion is the build version build.bat passes in (GUNMAYHEM_VERSION,
@@ -378,6 +383,9 @@ PLIKI:
 - MULTIPLAYER.md - dokladniejszy opis multiplayera.
 
 - assets/fonts/BarlowCondensed-OFL.txt - licencja SIL OFL czcionki interfejsu.
+- assets/fonts/RobotoCondensed-OFL.txt, NotoSansCJK-OFL.txt, NotoSansThai-OFL.txt,
+  NotoSansArabic-OFL.txt - licencje SIL OFL czcionek tlumaczen (cyrylica, greka,
+  CJK, tajski, arabski).
 
 Wersja paczki: `+packageVersion()+` / Windows x64, LAN + eksperymentalny Internet Quick Tunnel.
 `) + "\r\n"

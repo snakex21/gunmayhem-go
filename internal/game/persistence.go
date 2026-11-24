@@ -10,7 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-const persistenceVersion = 9
+const persistenceVersion = 10
 
 // AppConfig contains machine/user preferences. It is deliberately separate
 // from campaign progress so settings can evolve without touching save data.
@@ -44,6 +44,9 @@ type AppConfig struct {
 	// PublicListHTTPS (version 9): OPEN Internet sessions are announced to,
 	// and the browser reads, the public HTTPS list on ntfy.sh.
 	PublicListHTTPS bool `json:"public_list_https"`
+	// Language (version 10): UI language code (i18n_langs.go). Empty until
+	// the first load, which picks the Windows UI language.
+	Language string `json:"language,omitempty"`
 }
 
 // GM2ChallengeProgress mirrors arena2gamedata.challenge[i]: medal is 0..3 and
@@ -93,6 +96,8 @@ func DefaultAppConfig() AppConfig {
 		ScreenShake:  true,
 		// The HTTPS public list is on by default (Options > GAME).
 		PublicListHTTPS: true,
+		// LoadAppConfig replaces it with the system language on first run.
+		Language: "en",
 	}
 	for i := range cfg.Controls {
 		cfg.Controls[i] = OriginalControls(i + 1)
@@ -249,6 +254,14 @@ func normalizeConfig(cfg AppConfig) AppConfig {
 		// Version 9 added the HTTPS public session list (on by default).
 		cfg.PublicListHTTPS = defaults.PublicListHTTPS
 	}
+	if oldVersion < 10 {
+		// Version 10 added Options > GAME > LANGUAGE; LoadAppConfig fills an
+		// empty language with the system language.
+		cfg.Language = ""
+	}
+	if cfg.Language != "" {
+		cfg.Language = normalizeLanguageCode(cfg.Language)
+	}
 	cfg.Version = persistenceVersion
 	if cfg.FrameRate < 0 || cfg.FrameRate >= displayFrameRateCount {
 		cfg.FrameRate = defaults.FrameRate
@@ -361,9 +374,15 @@ func LoadAppConfig() (AppConfig, error) {
 		return cfg, err
 	}
 	if err := loadJSON(path, &cfg); err != nil {
-		return DefaultAppConfig(), err
+		cfg = DefaultAppConfig()
+		cfg.Language = detectSystemLanguage()
+		return cfg, err
 	}
-	return normalizeConfig(cfg), nil
+	cfg = normalizeConfig(cfg)
+	if cfg.Language == "" {
+		cfg.Language = detectSystemLanguage()
+	}
+	return cfg, nil
 }
 
 func LoadSaveData() (SaveData, error) {
@@ -435,6 +454,7 @@ func NewPersistent(cfg AppConfig, save SaveData) *Game {
 	g.displayFrameRate = cfg.FrameRate
 	g.displaySmoothMotion = cfg.SmoothMotion
 	g.publicListHTTPS = cfg.PublicListHTTPS
+	setLanguage(cfg.Language)
 	g.displayScreenShake = cfg.ScreenShake
 	g.displayPowerSave = cfg.PowerSave
 	g.displayMonitor = cfg.Monitor
@@ -517,6 +537,7 @@ func (g *Game) currentAppConfig() AppConfig {
 	cfg.VSync = displayFrameRateVSyncOn(g.displayFrameRate)
 	cfg.SmoothMotion = g.displaySmoothMotion
 	cfg.PublicListHTTPS = g.publicListHTTPS
+	cfg.Language = currentLanguage()
 	cfg.ScreenShake = g.displayScreenShake
 	cfg.PowerSave = g.displayPowerSave
 	cfg.Monitor = g.displayMonitor

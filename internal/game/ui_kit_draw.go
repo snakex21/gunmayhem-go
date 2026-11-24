@@ -8,9 +8,8 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
-	ebitentext "github.com/hajimehoshi/ebiten/v2/text"
 	"github.com/hajimehoshi/ebiten/v2/vector"
-	"golang.org/x/image/font"
+	"github.com/rivo/uniseg"
 )
 
 // Mayhem UI kit: drawing primitives, text and static layout pieces
@@ -146,24 +145,13 @@ const (
 	uiAlignRight
 )
 
-func uiFace(bold bool, size float64) font.Face {
-	kind := menuFontUI
-	if bold {
-		kind = menuFontUIBold
-	}
-	face, err := sourceMenuFace(kind, size)
-	if err != nil {
-		return nil
-	}
-	return face
-}
-
+// UI text goes through the localized font chain (i18n_font.go): Barlow
+// Condensed for Latin, script fonts for other languages, RTL for Arabic.
 func uiMeasure(bold bool, size float64, s string) float64 {
-	face := uiFace(bold, size)
-	if face == nil || s == "" {
+	if s == "" {
 		return 0
 	}
-	return float64(font.MeasureString(face, s).Ceil())
+	return math.Ceil(i18nTextAdvance(bold, size, s))
 }
 
 func uiCapHeight(size float64) float64 { return size * 0.7 }
@@ -173,10 +161,6 @@ func uiText(dst *ebiten.Image, s string, bold bool, size float64, clr color.NRGB
 	if dst == nil || s == "" || clr.A == 0 {
 		return
 	}
-	face := uiFace(bold, size)
-	if face == nil {
-		return
-	}
 	switch align {
 	case uiAlignCenter:
 		x -= uiMeasure(bold, size, s) / 2
@@ -184,13 +168,17 @@ func uiText(dst *ebiten.Image, s string, bold bool, size float64, clr color.NRGB
 		x -= uiMeasure(bold, size, s)
 	}
 	baseline := midY + uiCapHeight(size)/2
-	ebitentext.Draw(dst, s, face, int(math.Round(x)), int(math.Round(baseline)), clr)
+	i18nDrawText(dst, s, bold, size, clr, math.Round(x), math.Round(baseline))
 }
 
 // uiTextIn draws s centred vertically in r with the given horizontal alignment
 // and padding, shortening it with "..." when it does not fit.
 func uiTextIn(dst *ebiten.Image, s string, bold bool, size float64, clr color.NRGBA, r Rect, align uiTextAlign, pad float64) {
+	size = uiShrinkToFit(s, bold, size, r.W-2*pad)
 	s = uiFit(s, bold, size, r.W-2*pad)
+	if align == uiAlignLeft && currentLanguageInfo().RTL {
+		align = uiAlignRight
+	}
 	x := r.X + pad
 	switch align {
 	case uiAlignCenter:
@@ -201,15 +189,39 @@ func uiTextIn(dst *ebiten.Image, s string, bold bool, size float64, clr color.NR
 	uiText(dst, s, bold, size, clr, x, r.Y+r.H/2, align)
 }
 
+// uiMinShrink is how far uiShrinkToFit may scale a label down before it is
+// shortened with "..." instead (longer translations).
+const uiMinShrink = 0.78
+
+// uiShrinkToFit returns the font size at which s fits width, down to
+// uiMinShrink of size.
+func uiShrinkToFit(s string, bold bool, size, width float64) float64 {
+	if width <= 0 || s == "" {
+		return size
+	}
+	w := uiMeasure(bold, size, s)
+	if w <= width {
+		return size
+	}
+	return math.Max(size*uiMinShrink, math.Floor(size*width/w*4)/4)
+}
+
+// uiOverflowHook, when set (tests), is told about every label the kit had to
+// shorten because it did not fit its widget.
+var uiOverflowHook func(s string, size, width float64)
+
 func uiFit(s string, bold bool, size, width float64) string {
 	if width <= 0 || uiMeasure(bold, size, s) <= width {
 		return s
 	}
-	runes := []rune(s)
-	for len(runes) > 0 && uiMeasure(bold, size, string(runes)+"...") > width {
-		runes = runes[:len(runes)-1]
+	if uiOverflowHook != nil {
+		uiOverflowHook(s, size, width)
 	}
-	return strings.TrimSpace(string(runes)) + "..."
+	clusters := uiGraphemes(s)
+	for len(clusters) > 0 && uiMeasure(bold, size, strings.Join(clusters, "")+"...") > width {
+		clusters = clusters[:len(clusters)-1]
+	}
+	return strings.TrimSpace(strings.Join(clusters, "")) + "..."
 }
 
 // uiParagraph draws wrapped text starting with the first line's caps centred
@@ -217,11 +229,18 @@ func uiFit(s string, bold bool, size, width float64) string {
 func uiParagraph(dst *ebiten.Image, s string, bold bool, size float64, clr color.NRGBA, x, firstMidY, width, lineH float64, maxLines int) int {
 	lines := wrapTextToWidth(s, width, func(v string) float64 { return uiMeasure(bold, size, v) })
 	if maxLines > 0 && len(lines) > maxLines {
+		if uiOverflowHook != nil {
+			uiOverflowHook(s, size, width)
+		}
 		lines = lines[:maxLines]
 		lines[maxLines-1] = uiFit(lines[maxLines-1]+" ...", bold, size, width)
 	}
+	align := uiAlignLeft
+	if currentLanguageInfo().RTL {
+		align, x = uiAlignRight, x+width
+	}
 	for i, line := range lines {
-		uiText(dst, line, bold, size, clr, x, firstMidY+float64(i)*lineH, uiAlignLeft)
+		uiText(dst, line, bold, size, clr, x, firstMidY+float64(i)*lineH, align)
 	}
 	return len(lines)
 }
@@ -288,7 +307,7 @@ func (ctx *uiCtx) InfoPanel(r Rect, title, body string) {
 	uiFillRound(ctx.dst, r, 6, uiInk700)
 	uiFillRect(ctx.dst, Rect{X: r.X, Y: r.Y + 10, W: 4, H: r.H - 20}, uiOrange)
 	if title == "" {
-		title = "INFO"
+		title = tr("common.info")
 	}
 	uiText(ctx.dst, uiFit(title, true, uiSizeButton, r.W-32), true, uiSizeButton, uiTextLight, r.X+18, r.Y+24, uiAlignLeft)
 	if body != "" {
@@ -311,6 +330,19 @@ func (ctx *uiCtx) KeyHintBar(hints []uiKeyHint) {
 	}
 	x := uiMargin
 	mid := (uiHintTop + uiHintBottom) / 2
+	// Longer translations: the labels shrink (down to uiMinShrink) so the
+	// strip stays on screen.
+	labelSize := uiSizeHint
+	total := 0.0
+	for _, h := range hints {
+		total += uiMeasure(true, uiSizeHint, h.Key) + 12 + 6 + uiMeasure(false, uiSizeHint, h.Label) + 18
+	}
+	if avail := ScreenWidth - 2*uiMargin; total > avail && uiOverflowHook != nil {
+		uiOverflowHook("key hints", uiSizeHint, avail)
+	}
+	if avail := ScreenWidth - 2*uiMargin; total > avail {
+		labelSize = math.Max(uiSizeHint*uiMinShrink, uiSizeHint*avail/total)
+	}
 	for _, h := range hints {
 		var chipW float64
 		switch h.Key {
@@ -332,8 +364,8 @@ func (ctx *uiCtx) KeyHintBar(hints []uiKeyHint) {
 			uiText(ctx.dst, h.Key, true, uiSizeHint, uiTextLight, chip.X+chipW/2, mid, uiAlignCenter)
 		}
 		x += chipW + 6
-		uiText(ctx.dst, h.Label, false, uiSizeHint, uiTextMuted, x, mid, uiAlignLeft)
-		x += uiMeasure(false, uiSizeHint, h.Label) + 18
+		uiText(ctx.dst, h.Label, false, labelSize, uiTextMuted, x, mid, uiAlignLeft)
+		x += uiMeasure(false, labelSize, h.Label) + 18
 	}
 }
 
@@ -398,7 +430,9 @@ func (ctx *uiCtx) EndModal() {
 }
 
 // wrapTextToWidth splits text into lines no wider than maxWidth according to
-// measure. Words longer than a line (URLs, codes) are broken by character.
+// measure. Lines break at Unicode line-break opportunities (spaces, and
+// between CJK characters); a segment longer than a line (URLs, codes, Thai
+// phrases) is broken between grapheme clusters.
 func wrapTextToWidth(text string, maxWidth float64, measure func(string) float64) []string {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -410,34 +444,69 @@ func wrapTextToWidth(text string, maxWidth float64, measure func(string) float64
 	var lines []string
 	current := ""
 	flush := func() {
-		if current != "" {
-			lines = append(lines, current)
-			current = ""
+		if t := strings.TrimSpace(current); t != "" {
+			lines = append(lines, t)
 		}
+		current = ""
 	}
-	for _, word := range strings.Fields(text) {
-		candidate := word
-		if current != "" {
-			candidate = current + " " + word
-		}
-		if measure(candidate) <= maxWidth {
+	for _, seg := range uiLineSegments(text) {
+		hard := strings.HasSuffix(seg, "\n")
+		seg = strings.TrimRight(seg, "\r\n")
+		candidate := current + seg
+		if measure(strings.TrimSpace(candidate)) <= maxWidth {
 			current = candidate
-			continue
-		}
-		flush()
-		for measure(word) > maxWidth {
-			runes := []rune(word)
-			cut := 1
-			for cut < len(runes) && measure(string(runes[:cut+1])) <= maxWidth {
-				cut++
+		} else {
+			flush()
+			word := strings.TrimLeft(seg, " ")
+			for measure(strings.TrimSpace(word)) > maxWidth {
+				clusters := uiGraphemes(word)
+				cut := 1
+				for cut < len(clusters) && measure(strings.Join(clusters[:cut+1], "")) <= maxWidth {
+					cut++
+				}
+				lines = append(lines, strings.Join(clusters[:cut], ""))
+				word = strings.Join(clusters[cut:], "")
 			}
-			lines = append(lines, string(runes[:cut]))
-			word = string(runes[cut:])
+			current = word
 		}
-		current = word
+		if hard {
+			flush()
+		}
 	}
 	flush()
 	return lines
+}
+
+// uiLineSegments splits text at line-break opportunities; each segment keeps
+// its trailing spaces. Thai has no spaces between words and Unicode gives no
+// opportunities inside it, so the translations mark phrase breaks with
+// U+200B ZERO WIDTH SPACE, which is removed here.
+func uiLineSegments(text string) []string {
+	var segs []string
+	state := -1
+	rest := text
+	for len(rest) > 0 {
+		var seg string
+		seg, rest, _, state = uniseg.FirstLineSegmentInString(rest, state)
+		seg = strings.ReplaceAll(seg, "\u200b", "")
+		if seg != "" {
+			segs = append(segs, seg)
+		}
+	}
+	return segs
+}
+
+// uiGraphemes splits s into user-perceived characters (a Thai consonant with
+// its marks, an emoji sequence) so cuts never strand a combining mark.
+func uiGraphemes(s string) []string {
+	var out []string
+	state := -1
+	for len(s) > 0 {
+		var c string
+		c, s, _, state = uniseg.FirstGraphemeClusterInString(s, state)
+		out = append(out, c)
+	}
+	return out
 }
 
 // PlayerCard is the paper card of one player slot (Custom Game, online lobby,

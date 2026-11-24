@@ -109,6 +109,12 @@ func (ctx *uiCtx) drawButton(id string, r Rect, label string, o uiButtonOpts) {
 // TabBar draws paper tabs on ink; it returns the (possibly changed) selected
 // index. Q/E switch tabs from anywhere on the screen.
 func (ctx *uiCtx) TabBar(id string, r Rect, labels []string, selected int) int {
+	return ctx.TabBarIDs(id, r, labels, labels, selected)
+}
+
+// TabBarIDs is TabBar with language-independent tab ids: tab i registers as
+// id + "/" + keys[i] and shows labels[i] (a translation).
+func (ctx *uiCtx) TabBarIDs(id string, r Rect, keys, labels []string, selected int) int {
 	n := len(labels)
 	if n == 0 {
 		return selected
@@ -116,9 +122,13 @@ func (ctx *uiCtx) TabBar(id string, r Rect, labels []string, selected int) int {
 	w := r.W / float64(n)
 	out := selected
 	for i, label := range labels {
-		tid := id + "/" + label
-		tr := Rect{X: r.X + float64(i)*w, Y: r.Y, W: w - 4, H: r.H}
-		ctx.register(uiItem{id: tid, rect: tr, focusable: true, infoTitle: label + " TAB", infoBody: "Q / E switch tabs."})
+		key := label
+		if i < len(keys) {
+			key = keys[i]
+		}
+		tid := id + "/" + key
+		tabR := Rect{X: r.X + float64(i)*w, Y: r.Y, W: w - 4, H: r.H}
+		ctx.register(uiItem{id: tid, rect: tabR, focusable: true, infoTitle: trf("kit.tab", "name", label), infoBody: tr("kit.tab.info")})
 		if ctx.triggered(tid) {
 			out = i
 		}
@@ -132,13 +142,13 @@ func (ctx *uiCtx) TabBar(id string, r Rect, labels []string, selected int) int {
 			if sel {
 				fill, text = uiPaper, uiTextDark
 			}
-			uiFillRound(ctx.dst, tr, 4, fill)
+			uiFillRound(ctx.dst, tabR, 4, fill)
 			if sel {
-				uiFillRect(ctx.dst, Rect{X: tr.X, Y: tr.Y + tr.H - 4, W: tr.W, H: 4}, uiOrange)
+				uiFillRect(ctx.dst, Rect{X: tabR.X, Y: tabR.Y + tabR.H - 4, W: tabR.W, H: 4}, uiOrange)
 			}
-			uiTextIn(ctx.dst, label, true, uiSizeButton, text, tr, uiAlignCenter, 6)
+			uiTextIn(ctx.dst, label, true, uiSizeButton, text, tabR, uiAlignCenter, 6)
 			if ctx.showFocus(tid) {
-				uiFocusRing(ctx.dst, tr)
+				uiFocusRing(ctx.dst, tabR)
 			}
 		}
 	}
@@ -356,10 +366,10 @@ func (ctx *uiCtx) Toggle(id string, r Rect, on, disabled bool, infoTitle, infoBo
 			knobX = pill.X + pill.W - 23
 		}
 		uiFillRound(ctx.dst, Rect{X: knobX, Y: pill.Y + 3, W: 20, H: 20}, 10, uiWithAlpha(uiPaper, alpha))
-		state := "OFF"
+		state := tr("common.off")
 		clr := uiTextMuted
 		if on {
-			state, clr = "ON", uiTextLight
+			state, clr = tr("common.on"), uiTextLight
 		}
 		uiText(ctx.dst, state, true, uiSizeBody, uiWithAlpha(clr, alpha), pill.X+pill.W+12, r.Y+r.H/2, uiAlignLeft)
 		if ctx.showFocus(id) {

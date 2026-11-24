@@ -176,6 +176,26 @@ func drawSourceMenuText(dst *ebiten.Image, value string, kind sourceMenuFontKind
 	if err != nil || face == nil {
 		return
 	}
+	if !sourceFaceCoversText(face, value) {
+		i18nDrawText(dst, value, kind != menuFontCondensed && kind != menuFontArial, size, clr, x, topY+math.Round(size*sourceI18nBaselineFactor))
+		return
+	}
 	baseline := int(topY) + sourceMenuBaseline(kind, size, face)
 	ebitentext.Draw(dst, value, face, int(x), baseline, clr)
+}
+
+// sourceI18nBaselineFactor places the localized UI font's baseline when it
+// stands in for a source face (the Barlow substitute's Tw Cen-like baseline).
+const sourceI18nBaselineFactor = substituteBaselineFactor
+
+// measureSourceMenuText is the width drawSourceMenuText gives value.
+func measureSourceMenuText(kind sourceMenuFontKind, size float64, value string) float64 {
+	face, err := sourceMenuFace(kind, size)
+	if err != nil || face == nil || value == "" {
+		return 0
+	}
+	if !sourceFaceCoversText(face, value) {
+		return math.Ceil(i18nTextAdvance(kind != menuFontCondensed && kind != menuFontArial, size, value))
+	}
+	return float64(font.MeasureString(face, value).Ceil())
 }

@@ -7,7 +7,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
-	"golang.org/x/image/font"
 )
 
 // Presentation of the ABILITY / GEAR slot. Everything is procedural vector
@@ -60,11 +59,7 @@ func withAlpha(c color.NRGBA, alpha float64) color.NRGBA {
 }
 
 func measureMenuText(kind sourceMenuFontKind, size float64, value string) float64 {
-	face, err := sourceMenuFace(kind, size)
-	if err != nil || face == nil || value == "" {
-		return 0
-	}
-	return float64(font.MeasureString(face, value).Ceil())
+	return measureSourceMenuText(kind, size, value)
 }
 
 // drawAbilityIcon draws the ability symbol centred on (cx, cy); s is the

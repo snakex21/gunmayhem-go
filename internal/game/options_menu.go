@@ -210,7 +210,8 @@ func (g *Game) optionsInfo(ctx *uiCtx, fallbackTitle, fallbackBody string) {
 }
 
 func (g *Game) buildOptionsGame(ctx *uiCtx) {
-	r := g.optionsRow(ctx, 0, "ALLOW CHEATS", "opt.cheats")
+	g.buildOptionsLanguage(ctx, 0)
+	r := g.optionsRow(ctx, 1, "ALLOW CHEATS", "opt.cheats")
 	if on := ctx.Toggle("opt.cheats", r, g.allowCheats, false, "ALLOW CHEATS",
 		"Enables the developer keys: F1 collisions, F2/F3 change map, R resets the arena, F4 toggles AI for P2. Off by default."); on != g.allowCheats {
 		g.allowCheats = on
@@ -221,7 +222,7 @@ func (g *Game) buildOptionsGame(ctx *uiCtx) {
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 1, "PUBLIC LIST (INTERNET)", "opt.publist")
+	r = g.optionsRow(ctx, 2, "PUBLIC LIST (INTERNET)", "opt.publist")
 	if on := ctx.Toggle("opt.publist", r, g.publicListHTTPS, false, "PUBLIC LIST VIA INTERNET SERVICES (MQTT, ntfy.sh)",
 		"Your OPEN Internet sessions are also announced on public MQTT brokers (broker.emqx.io, test.mosquitto.org; secure WebSockets) and on the public ntfy.sh service, and the server browser reads those lists, so sessions show up on networks that block the P2P (DHT) list. Sent: session name, mode, player count, the temporary tunnel address and the game version - no player names or IP addresses. INVITE and LAN sessions are never announced. Off: the game never contacts those services."); on != g.publicListHTTPS {
 		g.publicListHTTPS = on
@@ -232,10 +233,10 @@ func (g *Game) buildOptionsGame(ctx *uiCtx) {
 		uiText(ctx.dst, "MQTT + NTFY.SH", true, uiSizeHint, uiTextMuted, r.X+120, r.Y+r.H/2, uiAlignLeft)
 	}
 
-	r = g.optionsRow(ctx, 2, "GAME VERSION", "")
+	r = g.optionsRow(ctx, 3, "GAME VERSION", "")
 	ctx.Label(currentUpdateVersionLabel(), true, uiSizeButton, uiOrange, r.X+4, r.Y+r.H/2, uiAlignLeft)
 
-	r = g.optionsRow(ctx, 3, "UPDATES", "opt.check")
+	r = g.optionsRow(ctx, 4, "UPDATES", "opt.check")
 	checkLabel := "CHECK FOR UPDATES"
 	switch g.updateRuntime.phase {
 	case updatePhaseChecking:
@@ -258,7 +259,7 @@ func (g *Game) buildOptionsGame(ctx *uiCtx) {
 		g.beginUpdateDownload()
 	}
 
-	row := optionsRowRect(4)
+	row := optionsRowRect(5)
 	statusRow := Rect{X: row.X, Y: row.Y, W: row.W, H: 86}
 	if ctx.drawing() {
 		uiFillRound(ctx.dst, statusRow, 5, uiWithAlpha(uiInk700, 0.75))
@@ -267,6 +268,23 @@ func (g *Game) buildOptionsGame(ctx *uiCtx) {
 	}
 
 	g.optionsInfo(ctx, "GAME", "General settings and updates. Use the tabs for display, audio and key bindings.")
+}
+
+// buildOptionsLanguage is the LANGUAGE row: a stepper through every shipped
+// language, each shown by its own name (keyboard LEFT/RIGHT or the arrows).
+func (g *Game) buildOptionsLanguage(ctx *uiCtx, row int) {
+	r := g.optionsRow(ctx, row, tr("opt.language"), "opt.lang")
+	cur := i18nLanguageIndex(currentLanguage())
+	lang := i18nLanguages[cur]
+	value := lang.Native
+	if lang.Code != "en" {
+		value += "  ·  " + lang.English
+	}
+	if d := ctx.Stepper("opt.lang", r, value, true, true, false, tr("opt.language"), tr("opt.language.info")); d != 0 {
+		next := (cur + d + len(i18nLanguages)) % len(i18nLanguages)
+		setLanguage(i18nLanguages[next].Code)
+		_ = g.saveConfig()
+	}
 }
 
 func (g *Game) buildOptionsDisplay(ctx *uiCtx) {
