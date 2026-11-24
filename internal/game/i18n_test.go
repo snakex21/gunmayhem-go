@@ -536,3 +536,13 @@ func TestI18nKeepsTagsAndKeyNames(t *testing.T) {
 		}
 	}
 }
+
+// Every language in the selector ships a translation file.
+func TestI18nEveryLanguageHasAFile(t *testing.T) {
+	all := i18nRawFiles(t)
+	for _, l := range i18nLanguages {
+		if len(all[l.Code]) == 0 {
+			t.Errorf("%s (%s): no i18n/%s.json", l.English, l.Native, l.Code)
+		}
+	}
+}
