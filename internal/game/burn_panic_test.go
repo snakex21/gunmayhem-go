@@ -214,8 +214,8 @@ func TestFlamethrowerIgnitionIsShorterThanOtherFire(t *testing.T) {
 	if !hitPlayerWithFlame(b, []*Player{p}) {
 		t.Fatal("flame missed")
 	}
-	if p.BurnTime != 50 {
-		t.Fatalf("flamethrower burn=%d want50", p.BurnTime)
+	if p.BurnTime != flamethrowerIgniteFrames(100) || p.BurnTime >= 100 {
+		t.Fatalf("flamethrower burn=%d want %d (shorter than the weapon's 100)", p.BurnTime, flamethrowerIgniteFrames(100))
 	}
 	// Flare keeps its full (Flare Gun spec) burn: 135 ticks = 4.5 s.
 	flareSpec, _ := developedWeaponSpec(181)
@@ -332,7 +332,7 @@ func TestBurnFieldsSurviveSnapshot(t *testing.T) {
 	}
 }
 
-func TestFlamethrowerStreamPushesEveryThreeTicks(t *testing.T) {
+func TestFlamethrowerStreamPushesEveryCooldown(t *testing.T) {
 	p := burnTestPlayer(2)
 	p.Team = 2
 	pulses := 0

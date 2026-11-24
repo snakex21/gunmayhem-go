@@ -28,10 +28,10 @@ const (
 	// Jolts.
 	burnJoltIntervalMin = 10   // frames between jolts (inclusive range)
 	burnJoltIntervalMax = 15   //
-	burnAwayBias        = 0.65 // chance a jolt / panic run goes away from the fire
+	burnAwayBias        = 0.72 // chance a jolt / panic run goes away from the fire
 	burnJoltPowerScale  = 0.18 // jolt = BurnPower * scale, clamped below
-	burnJoltMin         = 3.0  // horizontal jolt impulse (px/frame)
-	burnJoltMax         = 4.2  //
+	burnJoltMin         = 3.4  // horizontal jolt impulse (px/frame)
+	burnJoltMax         = 4.8  //
 	burnJoltLiftScale   = 0.30 // vertical hop per jolt as a fraction of the push
 
 	// Panic runs (horizontal input override).
@@ -39,8 +39,8 @@ const (
 	burnPanicFirstMax  = 14 //
 	burnPanicWindowMin = 6  // panic run length
 	burnPanicWindowMax = 10 //
-	burnPanicGapMin    = 20 // controllable frames between panic runs
-	burnPanicGapMax    = 36 //
+	burnPanicGapMin    = 16 // controllable frames between panic runs
+	burnPanicGapMax    = 30 //
 
 	// Weapon shake while burning (degrees, uniform +-).
 	burnAimShakeDegrees = 8.0
@@ -52,16 +52,19 @@ const (
 	burnPatDownFloor    = 12   // a pat-down never cuts the burn below this
 
 	// Sources.
-	burnBlastShieldScale  = 0.5 // BLAST SHIELD (perk 6): burn time and jolts
-	burnFlamethrowerScale = 0.5 // flamethrower IgniteFrames multiplier
+	burnBlastShieldScale  = 0.5  // BLAST SHIELD (perk 6): burn time and jolts
+	burnFlamethrowerScale = 0.65 // flamethrower IgniteFrames multiplier
 
-	// Flamethrower stream contact push (combat.go hitPlayerWithFlame). A pulse
-	// every 3 ticks (was 7) gives ~2.3-2.6 push/tick so a flamethrower can
-	// ring a target out (~1.0 s from 60 px, ~1.8 s from 150 px) while its
-	// burn panic stays shorter than a Molotov's.
-	flamethrowerContactPush     = 6.0
-	flamethrowerContactLift     = 2.2
-	flamethrowerContactCooldown = 3
+	// Flamethrower stream contact push (combat.go hitPlayerWithFlame): a
+	// pulse of flamethrowerContactPushPerFirepower x the weapon's firepower
+	// every flamethrowerContactCooldown ticks. M2 (1.45): 8.4 every 2 ticks =
+	// 4.2 push/tick, Flammenwerfer 35 (1.8): 10.4 = 5.2 push/tick, both under
+	// the rifle class cap (AK-47 5.5). A chasing flamethrower rings an idle
+	// target out in ~2 s from 150 px; its burn panic stays shorter than a
+	// Molotov's.
+	flamethrowerContactPushPerFirepower = 5.8
+	flamethrowerContactLift             = 1.6
+	flamethrowerContactCooldown         = 2
 
 	// Campaign enemies.
 	droneBurnMaxFrames = 30 // drones have no panic; they just smoke briefly
@@ -284,7 +287,7 @@ func (p *Player) updateBurning() {
 // ignition it blocked.
 type burnPanicSnapshot struct {
 	max, panicTime, panicDir, joltTimer, panicTimer, patDowns, patCooldown, ignitions int
-	rng                                                                              uint32
+	rng                                                                               uint32
 }
 
 func (p *Player) burnPanicSnapshot() burnPanicSnapshot {

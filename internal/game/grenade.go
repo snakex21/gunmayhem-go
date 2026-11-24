@@ -67,7 +67,7 @@ var throwableProfiles = [...]throwableProfile{
 	{Name: "SOVIET F-1", Fuse: 70, Radius: 220, HorizontalPush: 56, VerticalPush: 34, EdgeHorizontalPush: 24, EdgeVerticalPush: 15},
 	{Name: "GERMAN M24", Fuse: 44, Radius: 170, HorizontalPush: 82, VerticalPush: 45, EdgeHorizontalPush: 31, EdgeVerticalPush: 19},
 	{Name: "SOVIET RGD-5", Fuse: 54, Radius: 180, HorizontalPush: 58, VerticalPush: 38, EdgeHorizontalPush: 22, EdgeVerticalPush: 16},
-	{Name: "MOLOTOV", Fuse: 90, Behavior: throwableBehaviorIgnite, ImpactDetonate: true, Radius: 100, HorizontalPush: 7, VerticalPush: 4, EdgeHorizontalPush: 2, EdgeVerticalPush: 1},
+	{Name: "MOLOTOV", Fuse: 90, Behavior: throwableBehaviorIgnite, ImpactDetonate: true, Radius: molotovIgniteRadius, HorizontalPush: 7, VerticalPush: 4, EdgeHorizontalPush: 2, EdgeVerticalPush: 1},
 	// Utility throwables (no blast). Radius is the cloud / flash reach.
 	{Name: "SHOCK GRENADE", Fuse: 46, Behavior: throwableBehaviorShock, Radius: gasCloudRadius, EffectFrames: gasCloudFrames},
 	{Name: "FLASHBANG", Fuse: 30, Behavior: throwableBehaviorFlash, Radius: flashbangRadius, EffectFrames: flashFullBlindMaxFrames},
@@ -536,6 +536,21 @@ const (
 	// (upper) platform and must not catch fire.
 	molotovSurfaceAbove  = 12.0
 	molotovFireHalfWidth = 34.0
+
+	// Molotov fire (fire_balance_test.go). The bottle ignites everybody
+	// within molotovIgniteRadius of the break (was 100) and spreads
+	// 2*molotovPatchSpan+1 patches molotovPatchStep apart along the struck
+	// surface: 9 x 28 px = a strip about 290 px wide (was 7, ~240 px),
+	// burning molotovPatchLife ticks in the middle (12 s, was 10 s) and
+	// molotovPatchLifeFalloff less per patch toward the ends.
+	molotovIgniteRadius     = 125.0
+	molotovPatchSpan        = 4
+	molotovPatchStep        = 28.0
+	molotovPatchLife        = 360
+	molotovPatchLifeFalloff = 20
+	molotovImpactBurn       = 165 // ticks of burn from the bottle itself
+	molotovContactBurn      = 135 // ticks of burn from standing in the fire (was 125)
+	molotovContactPush      = 6.5 // pop out of the fire every 8 ticks (was 5.5)
 	// molotovBlastShield is the BLAST SHIELD (perk 6) multiplier for Molotov
 	// impact/fire: half burn time and half contact push.
 	molotovBlastShield = 0.5
@@ -600,15 +615,15 @@ func spawnMolotovFire(arena Map, g *Grenade, players []*Player, patches *[]FireP
 		}
 		// Spread only along the struck surface itself. A neighbouring x that
 		// runs past the platform edge does not drip fire onto a lower floor.
-		for i := -3; i <= 3; i++ {
-			x := g.X + float64(i)*28
+		for i := -molotovPatchSpan; i <= molotovPatchSpan; i++ {
+			x := g.X + float64(i)*molotovPatchStep
 			y, ok := molotovSurfaceBelow(arena, x, centerY, 0)
 			if !ok || math.Abs(y-centerY) > 0.5 {
 				continue
 			}
 			*patches = append(*patches, FirePatch{
 				X: x, Y: y, OwnerID: g.OwnerID,
-				Life: 300 - int(math.Abs(float64(i)))*20,
+				Life: molotovPatchLife - int(math.Abs(float64(i)))*molotovPatchLifeFalloff,
 			})
 		}
 	}
@@ -621,7 +636,7 @@ func spawnMolotovFire(arena Map, g *Grenade, players []*Player, patches *[]FireP
 			dir = -1
 		}
 		// BLAST SHIELD halves the burn inside igniteWithPower and the shove here.
-		frames, shove, lift := 165, 5.5, 2.8
+		frames, shove, lift := molotovImpactBurn, 5.5, 2.8
 		if p.PerkNumber == 6 {
 			shove *= molotovBlastShield
 			lift *= molotovBlastShield
@@ -681,7 +696,7 @@ func updateFirePatches(patches []FirePatch, players []*Player) {
 			continue
 		}
 		dir := fireEjectDirection(p, patches, source)
-		frames, power, push, lift := 125, 18.0, 5.5, 4.2
+		frames, power, push, lift := molotovContactBurn, 18.0, molotovContactPush, 4.2
 		if p.PerkNumber == 6 {
 			// BLAST SHIELD halves Molotov fire: the burn (and its panic jolts)
 			// inside igniteWithPower, the contact pop here. Shield powerup

@@ -77,6 +77,9 @@ type Zombie struct {
 	unstickDir     int
 	unstickTimer   int
 	lastX          float64
+	// windStagger: ticks left of the blower stagger (cannot advance or
+	// claw; arsenal2_combat.go applyLeafBlower). Host only.
+	windStagger int
 }
 
 // Zombie states.

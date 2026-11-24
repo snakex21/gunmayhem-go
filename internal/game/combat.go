@@ -284,6 +284,10 @@ func fireWeaponRound(p *Player, w *WeaponState, spec DevelopedWeaponSpec, develo
 					b.Y += spread
 					b.VY = (rand.Float64()*2 - 1) * 2.1
 					b.VisualScale = .78 + rand.Float64()*.42
+					// The fuel leaves the nozzle at the operator's speed plus
+					// its own, so walking with the stream keeps its ~320 px
+					// reach instead of shrinking it to ~220 px.
+					b.VX += math.Max(-flameInheritMaxVX, math.Min(flameInheritMaxVX, p.VX))
 				}
 				if spec.Projectile == DevelopedProjectilePortal {
 					if p.PortalNextColor != PortalOrange {
@@ -566,6 +570,9 @@ func updateDevelopedProjectile(arena Map, b *Bullet, players []*Player, explosio
 			// Bolts, nails, flares and energy pulses stop on level geometry instead
 			// of silently passing through thin platforms between two frames.
 			b.Dead = true
+			if b.DevelopedProjectile == DevelopedProjectileFlare {
+				flareSplash(b, players)
+			}
 		}
 		return
 	}
@@ -665,7 +672,7 @@ func hitDevelopedPlayerAlongSegment(arena Map, b *Bullet, x0, y0, x1, y1 float64
 			continue
 		}
 		for _, p := range players {
-			if !bulletCanHitPlayer(b, p) || !p.Hitbox().Contains(b.X, b.Y) {
+			if !bulletCanHitPlayer(b, p) || !bulletHitbox(b, p).Contains(b.X, b.Y) {
 				continue
 			}
 			if b.DevelopedProjectile == DevelopedProjectileHarpoon {
@@ -916,7 +923,7 @@ func hitPlayerWithFlame(b *Bullet, players []*Player) bool {
 		// per second. Contact refreshes the burn and periodically gives a real
 		// knockback pulse; the per-player fire cooldown prevents per-tick
 		// stacking (flamethrowerContact* in burn_panic.go).
-		p.applyFireContactKnockback(b.OwnerID, b.Facing, flamethrowerContactPush, flamethrowerContactLift, flamethrowerContactCooldown)
+		p.applyFireContactKnockback(b.OwnerID, b.Facing, flamethrowerContactPushPerFirepower*b.Firepower, flamethrowerContactLift, flamethrowerContactCooldown)
 		p.LastHitBy = b.OwnerID
 		p.HitByGrenade = false
 		if p.AISpecial == sourceAISpecialGM2Invisible {
@@ -931,9 +938,56 @@ func hitPlayerWithFlame(b *Bullet, players []*Player) bool {
 	return false
 }
 
+// Flare Gun ignition (fire_balance_test.go): a flare is a burning ball, so it
+// catches a target it passes within flareProximity px of, and one that
+// strikes level geometry sputters and lights anybody whose body is within
+// flareSplashRadius px of the impact (a shorter burn, no direct push).
+const (
+	flareProximity          = 9.0
+	flareSplashRadius       = 40.0
+	flareSplashIgniteFrames = 90
+)
+
+// flameInheritMaxVX caps the operator speed a flame particle inherits.
+const flameInheritMaxVX = 8.0
+
+// bulletHitbox is the box a projectile must enter to hit p.
+func bulletHitbox(b *Bullet, p *Player) Rect {
+	h := p.Hitbox()
+	if b.DevelopedProjectile == DevelopedProjectileFlare {
+		h.X -= flareProximity
+		h.Y -= flareProximity
+		h.W += 2 * flareProximity
+		h.H += 2 * flareProximity
+	}
+	return h
+}
+
+// flareSplash: a flare that hit a platform ignites bodies near the impact.
+func flareSplash(b *Bullet, players []*Player) {
+	for _, p := range players {
+		if !bulletCanHitPlayer(b, p) || p.ShieldTime > 0 {
+			continue
+		}
+		h := p.Hitbox()
+		dx := math.Max(0, math.Max(h.X-b.X, b.X-(h.X+h.W)))
+		dy := math.Max(0, math.Max(h.Y-b.Y, b.Y-(h.Y+h.H)))
+		if math.Hypot(dx, dy) > flareSplashRadius {
+			continue
+		}
+		dir := b.Facing
+		if p.X < b.X-4 {
+			dir = -1
+		} else if p.X > b.X+4 {
+			dir = 1
+		}
+		p.igniteWithPower(b.OwnerID, dir, flareSplashIgniteFrames, b.Firepower)
+	}
+}
+
 func hitPlayerWithBullet(arena Map, b *Bullet, players []*Player, minigun bool) bool {
 	for _, p := range players {
-		if !bulletCanHitPlayer(b, p) || !p.Hitbox().Contains(b.X, b.Y) {
+		if !bulletCanHitPlayer(b, p) || !bulletHitbox(b, p).Contains(b.X, b.Y) {
 			continue
 		}
 		push := b.Firepower * float64(b.Facing)

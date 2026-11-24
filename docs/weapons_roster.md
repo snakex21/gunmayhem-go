@@ -15,7 +15,7 @@ an assault rifle about 5.5; walking against a push gives 0.64).
 | Item | Kind | Numbers | Notes |
 |---|---|---|---|
 | HARPOON GUN (179) | crate weapon, two-handed | 3 hooks, fire delay 40, direct push 3, recoil 2.5, bolt speed 22 (flat) | A hit **pulls** the victim toward the shooter: impulse `(distance - 70) * 0.07`, clamped 7..23 (it stops about 70 px from the shooter; 23 is about 330 px), plus a 4.5 hop (more when the shooter stands higher, up to +6). The rope is drawn in code and is cut when the shooter dies. The reel scales with the hook's firepower (DOUBLE KNOCKBACK, campaign firepower). The bolt stops on platforms, so it never hooks through level geometry. ANCHOR blocks the pull, HEAVY / LIGHT scale it, the one-hit SHIELD absorbs it, the shield powerup bubble leaves 1/3. It hooks a BALLISTIC SHIELD (and the campaign shield-bearer's plate) and reels the bearer in: the harpoon is the shield counter. Replaces the old plain-bolt harpoon (1 round, push 78). |
-| LEAF BLOWER (232) | crate weapon, two-handed | 150 ticks of fuel (5 s), cone 200 px long, about 23 degrees half-angle | Hold: per-tick push 1.25 at the nozzle, falling to 0.25 at the end of the cone, plus 0.10 lift (from 80 px a standing target slides ~270 px over the fuel; a walker only gains ground near the end of the stream). A blown player shows wind streaks and leaves (`WindTime`/`WindDir`, synced). Wind is not a "hit" (no hit counter, below the one-hit SHIELD threshold) but it credits a ring-out. Throwables in the cone get +1.1 (x 0.4..1) horizontal per tick and float; launcher grenades too; incoming rockets (RPG, PIAT, Javelin, ...) are **turned around** and become the blower's. Zombie mode: it pushes zombies but deals no damage (crowd control); campaign enemies are pushed without a hit flash or HP loss. The campaign shield-bearer's plate halves it. Never through a platform (line of sight from the nozzle). |
+| LEAF BLOWER (232) | crate weapon, two-handed | 180 ticks of fuel (6 s), cone 280 px long, about 23 degrees half-angle | Hold: per-tick push 2.2 at the nozzle, falling to 0.15 at the end of the cone, plus 0.10 lift (from 80 px a standing target slides ~400 px; a walker is pushed back within ~230 px and only gains ground at the end of the stream; see "Fire weapons and the leaf blower" below). A blown player shows wind streaks and leaves (`WindTime`/`WindDir`, synced). Wind is not a "hit" (no hit counter, and the one-hit SHIELD never spends itself on wind: `Player.windDVX/DVY`) but it credits a ring-out. Throwables in the cone get +1.1 (x 0.4..1) horizontal per tick and float; launcher grenades too; incoming rockets (RPG, PIAT, Javelin, ...) are **turned around** and become the blower's. Zombie mode: it pushes zombies (with its own wind share, not their bullet knockback resistance) and staggers them, but deals no damage (crowd control); campaign enemies are pushed without a hit flash or HP loss. The campaign shield-bearer's plate halves it. Never through a platform (line of sight from the nozzle). |
 | BASEBALL BAT (233) | starter option and crate pickup, one-handed melee | push 26 plus a 4.5 pop-up, one swing every 15 ticks (2/s), reach 66 px in front, 80 px tall | DOUBLE KNOCKBACK doubles it (also the blower and the harpoon reel). Hits everyone in reach once per swing (1.7 push per tick sustained: the top of the starter band, but only up close). A starter bat never breaks; a crate bat lasts 20 swings. Bats grenades back (speed 15, lift 7, the grenade becomes the batter's) and reflects rockets in reach. Into a raised BALLISTIC SHIELD: 50%; into the campaign shield-bearer's plate: 50% and no hit. Never through a platform. Zombie mode: +16 bonus damage per hit (a wave-1 walker, 40 HP, drops in one swing). No muzzle flash. |
 | BALLISTIC SHIELD | gear (ability 13) and crate powerup (kind 8) | front bullets 22%, run x0.90, jump x0.93 | Always raised, no key. In front with one-handed weapons (pistols, the bat), **on the back** with every two-handed weapon and during AKIMBO; it comes back to the front when the player is on a pistol or the bat again. A covered hit is mostly horizontal (steeper than about 50 degrees from above is not covered) and comes at the shield's side. Bullets, pellets, bolts and flares (no ignition) are covered; the de-materializer's instagib kill, explosions, fire, gas, the blower and the harpoon are not. Zombie claws into the shield: half damage, 40% push. Drawn in code like the campaign shield-bearer's plate; it does not replace the hat. The crate pickup lasts until death. |
 | AKIMBO | crate powerup (kind 7) | 360 ticks (12 s) | Dual handguns: the fire delay is halved (rounded up), shots alternate between the two guns, and the off-hand gun has its own magazine (so the reload count stays the same). A source handgun can fire its second gun while the first one's shot timeline plays (never during a reload); that shot ejects its own casing. A new gun always starts on the main hand. With any non-pistol (a two-handed pickup or the bat) the effect is **suspended while the timer keeps running**; back on a pistol it resumes if time is left. Both hands are busy, so a BALLISTIC SHIELD goes on the back. |
@@ -77,8 +77,14 @@ corrections are LAN 0.65 px, RTT 80/150 ms with 30 ms jitter 5.4/6.7 px
 * Bat: approach to about 30 px (edge limit 90 px instead of 200), swing only
   when the target is inside the bat's reach, turn around on a target right
   behind.
-* Blower: blow when a target is in the cone, and also at incoming enemy
-  grenades and rockets even without a target.
+* Blower: keep about 95 px, blow when a target is in the cone, and also at
+  incoming enemy grenades and rockets even without a target.
+* Flamethrowers: keep about 130 px and only open fire at a target within
+  290 px and 70 px of their own height (`ai_fire_discipline.go`), in bursts
+  when the tank is endless.
+* Burning: from skill 0.3 bots pat the fire down by jumping, from 0.5 they
+  also steer away from an edge (`aiHandleBurning`), and every bot walks out
+  of (and around) Molotov fire.
 * Harpoon: keep about 230 px, never hook under 120 px; the last hook only
   across a gap (a likely ring-out).
 * A bot with a raised shield closes in to about 100 px and turns to face a
@@ -93,7 +99,7 @@ corrections are LAN 0.65 px, RTT 80/150 ms with 30 ms jitter 5.4/6.7 px
 | Item | Price | Tab |
 |---|---|---|
 | Baseball Bat | 450 | GUNS |
-| Leaf Blower | 700 | GUNS (bots never buy it: no damage) |
+| Leaf Blower | 700 | GUNS (bots never buy it: no damage; holds walkers off and staggers them) |
 | BALLISTIC SHIELD | 1100 | GEAR |
 
 The harpoon is box-only (reeling zombies in is rarely wanted). AKIMBO is not
@@ -112,6 +118,108 @@ and the projectile kinds. The rope, the swing and the gust are drawn from
 synced state. The harpoon itself is an ordinary bullet, so render
 interpolation covers it (a new harpoon snaps, then slides), and the reel is a
 velocity change, so a reeled player keeps being interpolated.
+
+## Fire weapons and the leaf blower (v0.17 buff)
+
+Play-tests found the fire weapons and the leaf blower too weak. All of them
+are added weapons/throwables (no source weapon ignites), so only added
+numbers changed; the burn panic applies to every fire source (Molotov, flare,
+flamethrowers, Chaos fire rain). Tunables only: no wire change, protocol stays
+29. Code: `burn_panic.go`, `developed_weapons.go` (flare, flamethrowers),
+`combat.go` (flame stream, flare proximity / splash), `grenade.go` (Molotov),
+`arsenal2_defs.go` / `arsenal2_combat.go` (blower), `zombie_ai.go` (stagger),
+`ai_fire_discipline.go` / `arsenal2_ai.go` (bots). Harness and assertions:
+`fire_balance_test.go` (`GUNMAYHEM_FIRE_REPORT=1 go test ./internal/game -run
+TestFireBalanceReport -v` prints the full table).
+
+### What changed
+
+| Item | Before | After |
+|---|---|---|
+| Flamethrower stream (M2 187, Flammenwerfer 35 188) | contact push 6.0 every 3 ticks (2.0/tick), lift 2.2; particles 13 / 12 px/tick for 20 ticks (~250 px), not inheriting the operator's speed (walking with it shrank the reach to ~220 px); weight 0.72; recoil 0.18 / 0.22; burn 50 % of IgniteFrames | contact push 5.8 x firepower every 2 ticks (M2 8.4 = 4.2/tick, F35 10.4 = 5.2/tick, both under the rifle cap 5.5), lift 1.6; 15 / 14 px/tick for 22 ticks (~320 px) plus the operator's speed (max 8); weight 0.84; recoil 0.12 / 0.15; burn 65 % |
+| Flare Gun (181) | 14 px/tick, drop 0.20; ignites only on a body hit | push 35 and 4 rounds unchanged; 17 px/tick, drop 0.14; catches a target it passes within 9 px of; a flare striking a platform lights anybody within 40 px of the impact (90-tick burn, no direct push) |
+| Molotov | ignition radius 100; 7 patches 28 px apart (~240 px strip), 300 ticks in the middle; contact burn 125, pop 5.5 | radius 125; 9 patches (~290 px strip), 360 ticks; contact burn 135, pop 6.5 (impact burn 165 unchanged) |
+| Burn panic | jolts 3.0-4.2 every 10-15 ticks, 65 % away from the fire; panic runs every 20-36 ticks | jolts 3.4-4.8, 72 % away; panic runs every 16-30 ticks (pat-down by jumping, BLAST SHIELD x0.5 unchanged) |
+| Leaf Blower (232) | 150 ticks fuel, cone 200 px, push 1.25 -> 0.25 | 180 ticks (6 s), cone 280 px, push 2.2 -> 0.15. Zombies take the wind at 3x their knockback scale (walker 0.48, runner 0.7, brute 0.18, boss 0.075, instead of 0.16 / 0.26 / 0.06 / 0.025) and stagger while blown (no advance, a claw wind-up is cancelled; not the boss). Still no damage. Wind never spends the one-hit SHIELD |
+| Bots | flame fire at a target within 280 px horizontally (any height) | within 290 px and 70 px of their height; flame bots keep 130 px |
+
+### Measurements (real `Game.Update`, map 1, 30 TPS)
+
+Shooter and target on the top platform (a ledge extends it to the left so a
+shooter can stand 500 px away). "push/s": shooter and target pinned, the
+target's velocity read and zeroed each tick. "idle": shooter pinned, target
+idle in the middle (455 px from the edge). "chase": short-range weapons walk
+after the target (flamethrowers keep 130 px, blower 90 px) and only fire in
+reach. "resist": the target walks back toward its spot. "duel": vs a real bot
+with a starter pistol from 150 px, decided while the pickup lasts (a crude
+scripted pilot, so only the comparison counts). "edge": idle target 120 px
+from the edge, shooter 150 px behind. Zombie: a pinned wave-1 walker, HP lost
+per pickup. Times in seconds, "no" = not within the pickup.
+
+| Weapon | push/s @60 / 150 / 250 | per pickup @150 | idle ring-out 150 / 300 / 500 | chase 150 / 300 / 500 | resist 150 / 300 | duel win / lost | edge | zombie HP @80 |
+|---|---|---|---|---|---|---|---|---|
+| reference: 177 Crossbow | 80 / 80 / 60 | 320 | 1.52 / 1.76 / 2.09 | = idle | 2.04 / 2.28 | 0 % / 0 % | 0.90 | 320 |
+| reference: 22 Thompson (SMG, zombie shop 1000) | 145 / 134 / 125 | 660 | 1.60 / 1.80 / 2.07 | = idle | 1.72 / 1.88 | 10 % / 0 % | 1.0 | 950 |
+| reference: 13 Sawed-off (shotgun) | 84 / 84 / 84 | 560 | 1.7 / no / no | 1.67 / 3.5-3.9 / no | 1.9-2.7 / 3.4-3.7 | 50 % / 30-50 % | 0.86 | 600 |
+| reference: 11 PSG-1 (sniper) | 58 / 59 / 59 | 414 | 1.11 / 1.30 / 1.58 | = idle | 1.14 / 1.35 | 100 % / 0 % | 0.83 | 620 |
+| 181 Flare Gun before | 49 / 41 / 44 | 234 | 1.71 / 2.08 / 2.54 | = idle | 2.76 / 3.44 | 30 % / 40 % | 0.97 | 258 |
+| 181 Flare Gun after | 50 / 41 / 50 | 268 | 1.64 / 1.94 / 2.34 | = idle | 2.58 / 2.77 | 80 % / 0 % | 0.90 | 258 |
+| 187 M2 Flamethrower before | 72 / 55 / 61 | 567 | no / no / no | 3.79 / 5.01 / 5.90 | 3.93 / 5.15 | 0 % / 100 % | 1.21 | 648 |
+| 187 M2 Flamethrower after | 139 / 126 / 113 | 1303 | 2.93 / no / no | 2.58 / 3.07 / 4.05 | 2.56 / 3.18 | 50 % / 40 % | 1.00 | 1384 |
+| 188 Flammenwerfer 35 before | 73 / 65 / 62 | 545 | no / no / no | 4.01 / 5.48 / 6.22 | 4.62 / 5.84 | 0 % / 90 % | 1.13 | 565 |
+| 188 Flammenwerfer 35 after | 170 / 156 / 143 | 1390 | 3.43 / no / no | 2.63 / 3.56 / 4.09 | 2.69 / 3.44 | 60 % / 40 % | 0.93 | 1454 |
+| 232 Leaf Blower before | 36 / 23 / 8 | 152 | no / no / no | 2.91 / 3.57 / 4.43 | 4.46 / 5.31 | 0 % / 100 % | 1.38 | 0 |
+| 232 Leaf Blower after | 64 / 45 / 23 | 356 | no / no / no | 2.49 / 3.24 / 4.07 | 3.01 / 3.67 | 0 % / 100 % | 1.13 | 0 |
+
+Push beyond the stream: the flamethrowers push 92-124/s at 300 px and 0 at
+380 px (before: 0 past ~270 px). Per pickup they now match a box weapon (the
+zombie HP per pickup is 1.4-1.5x the Thompson's; the flamethrowers are
+mystery-box only).
+
+| Leaf blower | Before | After |
+|---|---|---|
+| standing target slide from 80 / 150 px | 270 / 178 px | 399 / 297 px |
+| walker's gain over 2 s from 70 / 150 / 190 / 230 / 300 px | -115 / -36 / +21 / +66 / +146 px | -204 / -119 / -77 / -37 / +38 px |
+| zombie walker starting 80 px away | reaches the player in 7.1 s (never pushed back) | held off for the whole 10 s test, pushed out to ~375 px; stagger cancels a claw |
+
+A standing target slides about 400 px from 80 px: the cone length (not the
+fuel) caps a stationary blower, so the example target of 450-550 px is reached
+by a blower that keeps following its target (it then rings any idle target
+out, about 2.5 s from 150 px).
+
+| Flare Gun ignitions per flare | Before (standing / hopping-strafing target) | After |
+|---|---|---|
+| 150 px | 100 % / 52 % | 100 % / 52 % |
+| 300 px | 100 % / 19 % | 100 % / 42 % |
+| 500 px | 83 % / 15 % | 100 % / 21 % |
+
+| Molotov | Before | After |
+|---|---|---|
+| bottle breaks 0 / 40 / 80 / 120 / 150 px from a target (thrower's side, target 140 px from the edge): ignited | 6 / 6 / 6 / 0 / 0 of 6 | 6 / 6 / 6 / 6 / 0 of 6 |
+| ... and rung out | 6 / 6 / 6 / 0 / 0 of 6 | 6 / 6 / 6 / 6 / 0 of 6 |
+| fire strip | ~240 px, 10 s | ~290 px, 12 s |
+
+| Burn panic alone (flare burn 4.5 s, aimed at the edge), rung out of 12 | Before: idle / fighting it | After: idle / fighting it |
+|---|---|---|
+| 60 px from the edge | 92 % / 58 % | 100 % / 83 % |
+| 120 px from the edge | 92 % / 8 % | 83 % / 25 % |
+| 200 px from the edge | 83 % / 0 % | 100 % / 0 % |
+
+"Fighting it" = walking back toward the spot whenever pushed. A burning
+player is in real trouble near an edge but survives from mid-platform by
+fighting the panic, and can still shoot (aim shake 8 degrees) and pat the fire
+down by jumping.
+
+Tests: `TestFlamethrowerPushBand` (push/s within 0.75x of the Thompson to
+~300 px, none at 380 px, chase ring-out under 3 s, stream under the rifle
+cap), `TestLeafBlowerPushBand`, `TestLeafBlowerZombieCrowdControl`,
+`TestFireWeaponsZombieDamagePerPickup`, `TestFlareProximityAndFloorSplashIgnite`,
+`TestMolotovWiderFireAndReliableIgnition`,
+`TestBurnPanicPushesTowardEdgesButIsFightable`, `TestFlameBotsFireOnlyInReach`,
+`TestFlamethrowerGuestPredictionMatchesHost` and
+`TestLeafBlowerGuestPredictionMatchesHost` (guest prediction = host, protocol
+29), plus the updated blower / flame / flare tests in `arsenal2_*_test.go`,
+`burn_panic_test.go`, `developed_*_test.go` and `specials_balance_test.go`.
 
 ## Hold-to-fire (protocol 27)
 

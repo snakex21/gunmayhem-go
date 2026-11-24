@@ -72,6 +72,9 @@ func arsenal2CanAffect(owner *Player, t *Player) bool {
 // applyArsenal2Hits runs in the bullet hit phase, before updateBullets.
 func (g *Game) applyArsenal2Hits(targets []*Player) {
 	double := g.customModifierActive(customModifierDoubleKnockback)
+	for _, t := range targets {
+		t.windDVX, t.windDVY = 0, 0
+	}
 	for _, p := range g.players {
 		if p == nil {
 			continue
@@ -250,17 +253,33 @@ func (g *Game) applyLeafBlower(p *Player, targets []*Player, double bool) {
 		if t.ShieldTime > 0 {
 			push *= 0.33
 		}
-		dvx, dvy := push*f, -blowerLift*k
+		z := g.zombieForBody(t)
+		lift := blowerLift * k
+		if z != nil {
+			// The knockback window scales this by the zombie's resistance;
+			// wind uses its own (larger) share instead.
+			if scale := abilityKnockbackScale(t); scale > 0 {
+				w := blowerZombieWindScale(t.KnockbackScale) / scale
+				push *= w
+				lift *= w
+			}
+			if z.kind() != zombieBoss {
+				z.windStagger = blowerZombieStaggerTicks
+			}
+		}
+		dvx, dvy := push*f, -lift
 		t.VX += dvx
 		t.VY += dvy
+		t.windDVX += dvx
+		t.windDVY += dvy
 		// Visible on the victim too (synced): wind streaks and leaves
 		// buffeting the body, so a blown player clearly reads as "hit".
 		t.WindTime, t.WindDir = blowerWindFXTicks, int(f)
 		// Wind credits a ring-out but is not a "hit" (no hit sound / counter,
-		// and the one-hit SHIELD ignores it: below shieldMinImpulse).
+		// and the one-hit SHIELD ignores it: windDVX/DVY).
 		t.LastHitBy = owner
 		t.HitByGrenade = false
-		if z := g.zombieForBody(t); z != nil {
+		if z != nil {
 			z.windVX += dvx
 			z.windVY += dvy
 		}
@@ -304,6 +323,16 @@ func (g *Game) applyLeafBlower(p *Player, targets []*Player, double bool) {
 			reflectProjectile(b, p)
 		}
 	}
+}
+
+// blowerZombieWindScale is the share of the blower's push a zombie with
+// knockback scale k takes (instead of k): walker 0.48, runner 0.7, brute
+// 0.18, boss 0.075.
+func blowerZombieWindScale(k float64) float64 {
+	if k <= 0 {
+		k = 1
+	}
+	return math.Max(blowerZombieWindMin, math.Min(blowerZombieWindMax, k*blowerZombieWindPerScale))
 }
 
 // arsenal2Deflectable: rockets and launcher grenades can be blown or batted

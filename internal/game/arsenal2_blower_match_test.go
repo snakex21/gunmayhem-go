@@ -65,8 +65,8 @@ func TestLeafBlowerPushesThroughRealInput(t *testing.T) {
 		}
 		moved := b.X - x0
 		t.Logf("%s: target pushed %.0f px in %d ticks, gust visible %d ticks, buffet %d, fuel %d -> %d", mode, moved, ticks, gust, buffet, fuel0, a.Weapon.Bullets)
-		if moved < 200 || moved > 420 {
-			t.Fatalf("%s: standing target pushed %.0f px from 80 px (want ~250-350)", mode, moved)
+		if moved < 340 || moved > 520 {
+			t.Fatalf("%s: standing target pushed %.0f px from 80 px (want ~400)", mode, moved)
 		}
 		if gust < ticks-1 || buffet == 0 {
 			t.Fatalf("%s: gust visible %d/%d ticks, target buffet %d", mode, gust, ticks, buffet)
@@ -91,7 +91,7 @@ func TestLeafBlowerWalkAgainstOnlyAtRange(t *testing.T) {
 	if b.X-a.X <= 70 {
 		t.Fatalf("a walker beat the blower at point blank: gap %.0f", b.X-a.X)
 	}
-	g, a, b = newBlowerMatch(t, "guest", 190)
+	g, a, b = newBlowerMatch(t, "guest", 300)
 	x0 := b.X
 	for i := 0; i < 60; i++ {
 		holdBlower(a, "guest")

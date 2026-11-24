@@ -252,7 +252,7 @@ func init() {
 	addSpecialProjectile(178, "Compound Bow", "compound_bow", 16, 37, 2, 8, DevelopedProjectileBolt, 18, .28)
 	// 179 Harpoon Gun: defined by addArsenal2Weapons (pull on a rope).
 	addSpecialProjectile(180, "Nail Gun", "nail_gun", 3, 12, .25, 40, DevelopedProjectileBolt, 23, .03)
-	addSpecialProjectile(181, "Flare Gun", "flare_gun", 30, 35, 3, 4, DevelopedProjectileFlare, 14, .20)
+	addSpecialProjectile(181, "Flare Gun", "flare_gun", 30, 35, 3, 4, DevelopedProjectileFlare, flareSpeed, flareGravity)
 	addSpecialProjectile(182, "Musket", "musket", 38, 64, 10, 1, DevelopedProjectileBullet, 30, 0)
 	addShotgun(183, "Single-Shot Sawed-Off", "single_sawedoff", 44, 11.0, 10.0, 2, 8)
 	addGrenadeLauncher(184, "Improvised Grenade Launcher", "improvised_launcher", 45, 38, 9, 2, 11)
@@ -265,8 +265,8 @@ func init() {
 	// lower than a conventional bullet. Most of the readable impact comes from
 	// the short lingering burn instead of stacking full-strength hits every
 	// 30 Hz tick.
-	addFlamethrower(187, "M2 Flamethrower", "m2_flamethrower", 1, 1.45, .18, 220, 13, 100)
-	addFlamethrower(188, "Flammenwerfer 35", "flammenwerfer35", 1, 1.8, .22, 190, 12, 115)
+	addFlamethrower(187, "M2 Flamethrower", "m2_flamethrower", 1, 1.45, .12, 220, 15, 100)
+	addFlamethrower(188, "Flammenwerfer 35", "flammenwerfer35", 1, 1.8, .15, 190, 14, 115)
 	addPortalGun(189, "Portal Gun", "portal_gun")
 
 	// WWI / early automatic-arms collection and requested historical/modern
@@ -427,6 +427,22 @@ func addGrenadeLauncher(number int, name, asset string, rof int, firepower, reco
 // threatens a target near an edge. Blast Shield still halves it.
 const flareIgniteFrames = 135
 
+// Flare flight: flatter and faster than the old 14 px/tick, 0.20 drop so a
+// flare still reaches a hopping target at mid range (fire_balance_test.go).
+const (
+	flareSpeed   = 17.0
+	flareGravity = .14
+)
+
+// Flamethrower stream (fire_balance_test.go): particles at 15 / 14 px per
+// tick (was 13 / 12) living 22 ticks (was 20) reach about 320 px instead of
+// 250, and the tank weighs less (run speed x0.84, was x0.72) so the
+// operator can keep up with the target it pushes.
+const (
+	flamethrowerLifetime = 22
+	flamethrowerWeight   = .84
+)
+
 func addSpecialProjectile(number int, name, asset string, rof int, firepower, recoil float64, bullets int, projectile DevelopedProjectileKind, speed, gravity float64) {
 	mode := DevelopedFireSemi
 	if number == 180 || number == 185 {
@@ -443,10 +459,10 @@ func addSpecialProjectile(number int, name, asset string, rof int, firepower, re
 }
 
 func addFlamethrower(number int, name, asset string, rof int, firepower, recoil float64, bullets int, speed float64, igniteFrames int) {
-	addDevelopedWeapon(developedDef(number, name, asset, rof, firepower, recoil, bullets, 0, .72), DevelopedWeaponSpec{
+	addDevelopedWeapon(developedDef(number, name, asset, rof, firepower, recoil, bullets, 0, flamethrowerWeight), DevelopedWeaponSpec{
 		AssetDir: asset, Category: DevelopedCategorySpecial, FireMode: DevelopedFireAuto,
 		Projectile: DevelopedProjectileFlame, ProjectileSpeed: speed, Spread: 5.5,
-		Lifetime: 20, IgniteFrames: igniteFrames,
+		Lifetime: flamethrowerLifetime, IgniteFrames: igniteFrames,
 	})
 }
 

@@ -171,9 +171,11 @@ func TestFlareNailBowPickupPush(t *testing.T) {
 	crossbow := sbPickupPush(177, 300)
 	t.Logf("per pickup @300 px: flare %.0f, nail %.0f, bow %.0f, crossbow %.0f", flare, nail, bow, crossbow)
 	// Burn panics the victim instead of pushing it, so a pinned target only
-	// takes the four direct flare hits (4 x 35) plus the ignite nudge.
-	if flare < 150 || flare > 185 {
-		t.Errorf("Flare Gun pickup push %.0f, want about 167 (4 flares x 35)", flare)
+	// takes the direct flare hits (35 each; the flatter flare of
+	// fire_balance_test.go no longer drops short at 300 px) plus the ignite
+	// nudge.
+	if flare < 160 || flare > 215 {
+		t.Errorf("Flare Gun pickup push %.0f, want about 200 (flares x 35)", flare)
 	}
 	// Pure push stays below the Crossbow; the flare's threat is the long burn.
 	if flare >= crossbow {

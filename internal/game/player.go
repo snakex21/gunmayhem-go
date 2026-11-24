@@ -259,6 +259,10 @@ type Player struct {
 	// player pressed on real ticks that SLOW-MO skipped; the next sim step
 	// reads them OR-ed with the live keys, so no tap is lost (slowmo.go).
 	slowMoLatch uint8
+	// windDVX/DVY (host only): leaf blower push applied inside the current
+	// knockback window. Wind is never a hit, so it cannot spend the one-hit
+	// SHIELD (shieldShouldBlock); cleared when the window closes.
+	windDVX, windDVY float64
 
 	Team                   int      `cbor:",omitempty"`
 	OwnerPlayerID          int      `cbor:",omitempty"`

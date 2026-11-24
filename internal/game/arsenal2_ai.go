@@ -17,6 +17,10 @@ func aiPreferredRange(p *Player) float64 {
 		return 95
 	case n == weaponHarpoonGun:
 		return 230
+	case aiHeavyClassOf(n) == aiHeavyFlame:
+		// Inside the strong part of the stream, well short of its ~300 px
+		// reach.
+		return 130
 	}
 	if ballisticShieldInFront(p) {
 		// Behind a raised shield a bot can afford to close in.

@@ -517,12 +517,12 @@ func TestFlamethrowerBurnKeepsPushingAfterStreamStops(t *testing.T) {
 func TestFlamethrowersUseSustainedBalancedStreams(t *testing.T) {
 	m2, ok := developedWeaponSpec(187)
 	m2Def := developedWeaponCatalog[187]
-	if !ok || m2.IgniteFrames != 100 || m2Def.Firepower != 1.45 || m2Def.Bullets != 220 || m2.Lifetime != 20 {
+	if !ok || m2.IgniteFrames != 100 || m2Def.Firepower != 1.45 || m2Def.Bullets != 220 || m2.Lifetime != flamethrowerLifetime {
 		t.Fatalf("M2 balance=%+v def=%+v ok=%v", m2, m2Def, ok)
 	}
 	fw35, ok := developedWeaponSpec(188)
 	fw35Def := developedWeaponCatalog[188]
-	if !ok || fw35.IgniteFrames != 115 || fw35Def.Firepower != 1.8 || fw35Def.Bullets != 190 || fw35.Lifetime != 20 {
+	if !ok || fw35.IgniteFrames != 115 || fw35Def.Firepower != 1.8 || fw35Def.Bullets != 190 || fw35.Lifetime != flamethrowerLifetime {
 		t.Fatalf("Flammenwerfer balance=%+v def=%+v ok=%v", fw35, fw35Def, ok)
 	}
 }

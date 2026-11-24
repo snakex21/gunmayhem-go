@@ -533,6 +533,8 @@ func endAbilityKnockbackWindow(players []*Player, before []abilityKnockbackState
 		}
 		b := before[i]
 		dvx, dvy := p.VX-b.vx, p.VY-b.vy
+		wind := [2]float64{p.windDVX, p.windDVY}
+		p.windDVX, p.windDVY = 0, 0
 		if dvx == 0 && dvy == 0 && p.HitNumber == b.hitNumber && p.InstagibPlaying == b.instagibPlaying {
 			continue
 		}
@@ -540,7 +542,7 @@ func endAbilityKnockbackWindow(players []*Player, before []abilityKnockbackState
 		case p.AnchorTime > 0:
 			// Planted: no push at all. Hit credit (LastHitBy) stays.
 			p.VX, p.VY = b.vx, b.vy
-		case shieldBlocks && p.AbilityNumber == abilityShield && p.ShieldTime <= 0 && shieldShouldBlock(p, b, dvx, dvy):
+		case shieldBlocks && p.AbilityNumber == abilityShield && p.ShieldTime <= 0 && shieldShouldBlock(p, b, dvx, dvy, wind):
 			restoreAbilityKnockbackState(p, b)
 			if !p.AbilityShieldUsed {
 				p.AbilityShieldUsed = true
@@ -559,14 +561,15 @@ func endAbilityKnockbackWindow(players []*Player, before []abilityKnockbackState
 
 // shieldShouldBlock: the shield is still up (or was spent earlier this very
 // frame, which keeps the rest of that frame's hits off too) and this is a
-// real hit by somebody else.
-func shieldShouldBlock(p *Player, b abilityKnockbackState, dvx, dvy float64) bool {
+// real hit by somebody else. wind is the leaf blower push inside the window
+// (never a hit, so it does not count toward shieldMinImpulse).
+func shieldShouldBlock(p *Player, b abilityKnockbackState, dvx, dvy float64, wind [2]float64) bool {
 	justBroke := p.AbilityShieldUsed && p.AbilityShieldBreak == shieldBreakFrames
 	if p.AbilityShieldUsed && !justBroke {
 		return false
 	}
 	hit := p.HitNumber != b.hitNumber || (p.InstagibPlaying && !b.instagibPlaying)
-	if !hit && math.Hypot(dvx, dvy) < shieldMinImpulse {
+	if !hit && math.Hypot(dvx-wind[0], dvy-wind[1]) < shieldMinImpulse {
 		return false
 	}
 	// Your own rocket / grenade (rocket jumps) never spends the shield.

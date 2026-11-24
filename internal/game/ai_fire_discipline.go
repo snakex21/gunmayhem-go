@@ -41,11 +41,20 @@ type aiHeavyRule struct {
 var aiHeavyRules = map[aiHeavyClass]aiHeavyRule{
 	aiHeavyRocket:  {MinGap: 75, MinRange: 130, MaxRange: 720, NeedLOS: true}, // 2.5 s
 	aiHeavyGrenade: {MinGap: 50, MinRange: 110, MaxRange: 560},                // 1.7 s
-	aiHeavyFlame:   {Burst: 36, Pause: 30, MaxRange: 280},
+	aiHeavyFlame:   {Burst: 36, Pause: 30, MaxRange: aiFlameMaxRange},
 	aiHeavyMG:      {Burst: 30, Pause: 24},
 }
 
 const aiHeavyRepositionTicks = 8
+
+// A flamethrower stream reaches ~300 px and flies flat (it curls up a
+// little), so bots only open fire at a target inside aiFlameMaxRange and
+// within aiFlameMaxDY of their own height: no burning fuel at a target on
+// another floor.
+const (
+	aiFlameMaxRange = 290.0
+	aiFlameMaxDY    = 70.0
+)
 
 func aiHeavyClassOf(number int) aiHeavyClass {
 	if number == 55 { // source MINIGUN
@@ -161,7 +170,7 @@ func aiHeavyFireDiscipline(p *Player, g *Game) {
 			p.AIShoot = false
 		}
 	case aiHeavyFlame:
-		if t := sourceAITargetPlayer(p, g); t == nil || math.Abs(t.X-p.X) > rule.MaxRange {
+		if t := sourceAITargetPlayer(p, g); t == nil || math.Abs(t.X-p.X) > rule.MaxRange || math.Abs(t.Y-p.Y) > aiFlameMaxDY {
 			p.AIShoot = false
 		}
 	}

@@ -25,22 +25,33 @@ const (
 )
 
 // Leaf blower tuning (30 TPS ticks). The push is applied every tick while
-// the trigger is held, so it is quoted per tick: 1.25 at the nozzle falling
-// to 0.25 at the end of the cone. For comparison a starter pistol sustains
-// 1.0-1.6 push per tick, an assault rifle about 5.5 and walking against a
-// push gives 0.64 per tick: up close the blower beats walking and slides a
-// standing target ~270 px over its fuel; out near the end of the stream a
-// walker slowly makes headway. It never counts as a hit.
+// the trigger is held, so it is quoted per tick: 2.2 at the nozzle falling
+// to 0.15 at the end of the 280 px cone. For comparison a starter pistol
+// sustains 1.0-1.6 push per tick, an assault rifle about 5.5 and walking
+// against a push gives 0.64 per tick: within ~200 px the blower clearly
+// beats walking, a standing target 80 px away slides ~415 px (was 270) and a
+// blower that follows its target rings it out; out at the end of the stream
+// a walker makes headway. It never counts as a hit (fire_balance_test.go).
 const (
-	blowerFuelTicks     = 150 // 5 s of air per pickup
-	blowerRange         = 200.0
+	blowerFuelTicks     = 180 // 6 s of air per pickup (was 5 s)
+	blowerRange         = 280.0
 	blowerHalfAngleTan  = 0.42 // ~23 degrees half cone
 	blowerNearHalfWidth = 26.0 // the nozzle itself is ~50 px tall
-	blowerPushNear      = 1.25
-	blowerPushFar       = 0.25
+	blowerPushNear      = 2.2
+	blowerPushFar       = 0.15
 	blowerLift          = 0.10
 	blowerVisualTicks   = 3
 	blowerWindFXTicks   = 6 // buffet streaks on a target after the last gust
+	// Zombie mode: zombies shrug off bullet knockback (KnockbackScale
+	// 0.025-0.26), but wind moves the whole body, so the blower pushes them
+	// with blowerZombieWindPerScale x their scale (clamped) instead, and a
+	// zombie in the stream staggers: it cannot advance or claw until
+	// blowerZombieStaggerTicks after the last gust (the boss only resists).
+	// Still no damage.
+	blowerZombieWindPerScale = 3.0
+	blowerZombieWindMin      = 0.05
+	blowerZombieWindMax      = 0.7
+	blowerZombieStaggerTicks = 6
 	// Throwables in the cone get a gust per tick (and float a little).
 	blowerGrenadePush = 1.1
 	blowerGrenadeLift = 0.35

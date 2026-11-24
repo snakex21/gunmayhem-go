@@ -480,8 +480,21 @@ func (g *Game) updateZombie(z *Zombie, arena Map, nav *zombieNav) {
 
 	var doorTarget Player
 	steerTarget := target
+	staggered := z.windStagger > 0
+	if staggered {
+		// Caught in a leaf blower stream: the claw wind-up is blown away
+		// and the zombie cannot push forward until the wind stops.
+		z.windStagger--
+		if z.State == zombieStateAttack {
+			z.State = zombieStateWalk
+			z.StateTimer = 0
+		}
+	}
 	switch z.State {
 	case zombieStateWalk:
+		if staggered {
+			break
+		}
 		if di, goal, ok := g.zombieDoorGoal(z); ok && target == nil && b.BlindTime <= 0 {
 			// No player in this zone: walk to the door toward the nearest
 			// one and come through.

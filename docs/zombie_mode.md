@@ -173,7 +173,7 @@ The rest of the arsenal is only in the mystery box.
 | FIFTY EIGHT | 350 |
 | Baseball Bat (melee, +16 damage per hit) | 450 |
 | SNAKE | 500 |
-| Leaf Blower (pushes zombies, no damage; bots never buy it) | 700 |
+| Leaf Blower (pushes zombies back and staggers them: no advance, a claw wind-up is blown away; no damage; bots never buy it) | 700 |
 | SHORT SMG | 800 |
 | SAWED OFF SHOTGUN | 900 |
 | MAFIA SMG | 1000 |

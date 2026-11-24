@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"testing"
 )
 
@@ -147,7 +148,10 @@ func TestFlamethrowerContactIsContinuousHeatNotBulletHose(t *testing.T) {
 			t.Fatalf("flame contact %d missed target", i)
 		}
 	}
-	if p.BurnTime != flamethrowerIgniteFrames(100) || p.VX < 8 || p.VX > 10 || p.FireContactCooldown == 0 {
+	// One contact pulse (5.8 x firepower) plus the ignition nudge: the other
+	// nine particles of the same tick only refresh the burn.
+	want := flamethrowerContactPushPerFirepower*1.45 + math.Min(4, math.Max(16, 1.45*12)*.15)
+	if p.BurnTime != flamethrowerIgniteFrames(100) || math.Abs(p.VX-want) > 0.01 || p.FireContactCooldown == 0 {
 		t.Fatalf("continuous flame contact balance wrong: burn=%d vx=%.2f cooldown=%d", p.BurnTime, p.VX, p.FireContactCooldown)
 	}
 }
