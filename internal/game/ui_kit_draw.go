@@ -337,7 +337,9 @@ func (ctx *uiCtx) KeyHintBar(hints []uiKeyHint) {
 	for _, h := range hints {
 		total += uiMeasure(true, uiSizeHint, h.Key) + 12 + 6 + uiMeasure(false, uiSizeHint, h.Label) + 18
 	}
-	if avail := ScreenWidth - 2*uiMargin; total > avail && uiOverflowHook != nil {
+	// Only the labels shrink, so the strip is too long only when even the
+	// smallest label size cannot make it fit.
+	if avail := ScreenWidth - 2*uiMargin; total*uiMinShrink > avail && uiOverflowHook != nil {
 		uiOverflowHook("key hints", uiSizeHint, avail)
 	}
 	if avail := ScreenWidth - 2*uiMargin; total > avail {
