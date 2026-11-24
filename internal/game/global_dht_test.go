@@ -257,7 +257,8 @@ func TestSharedSocketLiveBootstrapQueries(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	nodes := resolveDHTBootstrap(ctx)
+	nodes, report := resolveDHTBootstrap(ctx)
+	t.Logf("bootstrap %s", report)
 	if len(nodes) == 0 {
 		t.Fatal("no public DHT bootstrap addresses resolved")
 	}
@@ -292,7 +293,8 @@ func TestSharedSocketWithQUICLiveBootstrapQueries(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	nodes := resolveDHTBootstrap(ctx)
+	nodes, report := resolveDHTBootstrap(ctx)
+	t.Logf("bootstrap %s", report)
 	if len(nodes) == 0 {
 		t.Fatal("no public DHT bootstrap addresses resolved")
 	}
@@ -340,7 +342,8 @@ func TestGlobalDHTLiveBootstrapQueries(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	nodes := resolveDHTBootstrap(ctx)
+	nodes, report := resolveDHTBootstrap(ctx)
+	t.Logf("bootstrap %s", report)
 	if len(nodes) == 0 {
 		t.Fatal("no public DHT bootstrap addresses resolved")
 	}

@@ -296,55 +296,56 @@ type Game struct {
 	windowPositionSaved    bool
 	windowPersistCountdown int
 
-	multiplayerAddress        string
-	multiplayerFocus          bool
-	multiplayerSessionName    string
-	multiplayerNameFocus      bool
-	multiplayerMessage        string
-	customOnlineMode          bool
-	customNetworkOpen         bool
-	customHostSetupOpen       bool
-	customHostScope           int
-	customHostAccess          int
-	multiplayerServers        []multiplayerServerInfo
-	multiplayerServerScroll   int
-	multiplayerSelectedServer int
-	multiplayerDiscoveryCh    chan serverDiscoveryResult
-	multiplayerDiscoveryDone  bool
-	localServerAdvertiser     *localServerAdvertiser
-	lanDiscoveryResponder     *lanDiscoveryResponder
-	p2pHost                   *p2pQUICHost
-	cloudflareTunnel          *cloudflareQuickTunnel
-	pendingNetJoin            *pendingNetJoin // async join in progress (online_ux.go)
-	inviteCopyFeedback        string
-	inviteCopyFeedbackUntil   time.Time
-	runnableUnfocused         bool   // last value passed to ebiten.SetRunnableOnUnfocused
-	netDisconnectNotice       string // why the last online session ended (net_session_ux.go)
-	netDisconnectNoticeUntil  time.Time
-	onlineSessionVisibility   int // OPEN vs INVITE CODE
-	onlineSessionScope        int // LAN vs INTERNET+LAN
-	onlineSessionKey          string
-	onlineMatchSetup          bool
-	onlinePlayerCount         int
-	onlinePlayerSlots         [4]bool
-	onlineRulesOpen           bool
-	onlineBlocklistOpen       bool
-	onlinePerkBlocklistOpen   bool
-	onlineBlocklistPage       int
-	onlineVisualPicker        int
-	onlineVisualPage          int
-	onlineLastSentConfig      CustomPlayerConfig
-	onlineHasSentConfig       bool
-	onlineMapRotation         int
-	onlineWeaponMode          int
-	onlineOnlyWeapon          int
-	onlinePerksEnabled        bool
-	onlinePowerupsEnabled     bool
-	onlineBlockedWeapons      [developedWeaponSlotCount]bool
-	onlineBlockedPerks        [onlinePerkTableSize]bool
-	onlineBlockedAbilities    [abilityCount]bool
-	postGameReady             [4]bool
-	postGameReadyCountdown    int
+	multiplayerAddress             string
+	multiplayerFocus               bool
+	multiplayerSessionName         string
+	multiplayerNameFocus           bool
+	multiplayerMessage             string
+	customOnlineMode               bool
+	customNetworkOpen              bool
+	customHostSetupOpen            bool
+	customHostScope                int
+	customHostAccess               int
+	multiplayerServers             []multiplayerServerInfo
+	multiplayerServerScroll        int
+	multiplayerSelectedServer      int
+	multiplayerDiscoveryCh         chan serverDiscoveryResult
+	multiplayerDiscoveryDone       bool
+	multiplayerInternetUnavailable bool // last search could not reach the public DHT list
+	localServerAdvertiser          *localServerAdvertiser
+	lanDiscoveryResponder          *lanDiscoveryResponder
+	p2pHost                        *p2pQUICHost
+	cloudflareTunnel               *cloudflareQuickTunnel
+	pendingNetJoin                 *pendingNetJoin // async join in progress (online_ux.go)
+	inviteCopyFeedback             string
+	inviteCopyFeedbackUntil        time.Time
+	runnableUnfocused              bool   // last value passed to ebiten.SetRunnableOnUnfocused
+	netDisconnectNotice            string // why the last online session ended (net_session_ux.go)
+	netDisconnectNoticeUntil       time.Time
+	onlineSessionVisibility        int // OPEN vs INVITE CODE
+	onlineSessionScope             int // LAN vs INTERNET+LAN
+	onlineSessionKey               string
+	onlineMatchSetup               bool
+	onlinePlayerCount              int
+	onlinePlayerSlots              [4]bool
+	onlineRulesOpen                bool
+	onlineBlocklistOpen            bool
+	onlinePerkBlocklistOpen        bool
+	onlineBlocklistPage            int
+	onlineVisualPicker             int
+	onlineVisualPage               int
+	onlineLastSentConfig           CustomPlayerConfig
+	onlineHasSentConfig            bool
+	onlineMapRotation              int
+	onlineWeaponMode               int
+	onlineOnlyWeapon               int
+	onlinePerksEnabled             bool
+	onlinePowerupsEnabled          bool
+	onlineBlockedWeapons           [developedWeaponSlotCount]bool
+	onlineBlockedPerks             [onlinePerkTableSize]bool
+	onlineBlockedAbilities         [abilityCount]bool
+	postGameReady                  [4]bool
+	postGameReadyCountdown         int
 
 	netplay             *netplaySession
 	netSFXSeq           uint64

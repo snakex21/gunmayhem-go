@@ -24,6 +24,11 @@ func TestMain(m *testing.M) {
 		os.Exit(2)
 	}
 	_ = os.Setenv("GUNMAYHEM_DATA_DIR", shared)
+	if os.Getenv("GUNMAYHEM_DHT_LIVE_TEST") != "1" {
+		// Unit tests never touch the public Mainline DHT: no router names, no
+		// literal fallbacks, no node cache. Live tests opt in explicitly.
+		setDHTBootstrapEnv(offlineDHTBootstrapEnv())
+	}
 	runArtShotsIfRequested()
 	runGPUChecksIfRequested()
 	code := m.Run()

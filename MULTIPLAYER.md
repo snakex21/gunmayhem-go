@@ -57,6 +57,8 @@ For the most reliable experimental Internet flow, the host chooses **INTERNET + 
 
 The Quick Tunnel uses outbound TCP/UDP `7844` for the tunnel and HTTPS/TCP `443` for the public health check and WSS connection. No router port-forwarding is required. Creating the session no longer waits on the game screen for Cloudflare readiness: the UI returns immediately and publishes an OPEN session only after the public endpoint becomes healthy. The endpoint is temporary and must not be treated as a permanent server address. Internet + OPEN relies on the experimental DHT directory and may fail when UDP/DHT discovery is blocked; use an invite code when possible.
 
+The public (OPEN) Internet list needs outbound UDP to the Mainline DHT. Some VPNs, mobile hotspots and filtering DNS resolvers block it. The browser then shows one line, "PUBLIC INTERNET LIST UNAVAILABLE", with a **RETRY** button; LAN sessions stay listed and invite codes keep working, because a `GMT1-...` code connects over HTTPS/WSS and never touches the DHT. A host whose OPEN session cannot be listed sees **OPEN LISTING FAILED** in the lobby's SESSION tab together with an invite link to send instead. The game remembers DHT nodes that answered (`data/dht_nodes.json`) and also carries fixed router addresses, so a resolver that refuses the router names alone no longer stops discovery. Details go to `data/network.log` (lines starting with `BROWSER global` and `P2P DHT announce`).
+
 Quick Tunnel traffic passes through Cloudflare. Do not share an invite code publicly: possession of the code grants access to the session.
 
 ## Zombie co-op

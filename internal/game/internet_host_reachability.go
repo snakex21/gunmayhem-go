@@ -105,7 +105,7 @@ func (s hostInternetReachability) openSessionLabel() string {
 			return "CLOUDFLARE WSS READY - OPEN SESSION IN SERVER BROWSER"
 		}
 		if s.P2PErr != nil {
-			return "CLOUDFLARE WSS READY - DHT RETRYING..."
+			return "OPEN LISTING FAILED (NETWORK/VPN MAY BLOCK P2P) - SHARE THE INVITE LINK INSTEAD"
 		}
 		return "CLOUDFLARE WSS READY - PUBLISHING TO SERVER BROWSER..."
 	}

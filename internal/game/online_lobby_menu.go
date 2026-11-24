@@ -490,6 +490,8 @@ func (g *Game) onlineHostSteps() [3]onlineHostStep {
 		default:
 			steps[1] = onlineHostStep{title: "PREPARING INVITE CODE", detail: strings.TrimPrefix(label, "INVITE CODE: "), state: onlineStepActive}
 		}
+	} else if g.currentHostOpenListingFailed() {
+		steps[1] = onlineHostStep{title: "OPEN LISTING FAILED", detail: "Your network or VPN may block P2P (UDP). Share the invite link below instead - it still works.", state: onlineStepError}
 	} else {
 		steps[1] = onlineHostStep{title: "LISTED IN THE SERVER BROWSER", detail: label, state: onlineStepDone}
 	}
@@ -504,6 +506,8 @@ func (g *Game) onlineHostSteps() [3]onlineHostStep {
 		steps[2] = onlineHostStep{title: fmt.Sprintf("%d PLAYERS JOINED", joined), detail: "Add AI bots or start the match when you are ready.", state: onlineStepDone}
 	case steps[1].state == onlineStepDone:
 		steps[2] = onlineHostStep{title: "WAITING FOR PLAYERS", detail: "Players appear here as soon as they join. Open slots on the PLAYERS tab.", state: onlineStepActive}
+	case g.currentHostOpenListingFailed():
+		steps[2] = onlineHostStep{title: "WAITING FOR PLAYERS", detail: "Players join with the invite link you send them.", state: onlineStepActive}
 	default:
 		steps[2] = onlineHostStep{title: "WAITING FOR PLAYERS", detail: "Players can join once the link is ready.", state: onlineStepPending}
 	}
@@ -553,7 +557,8 @@ func (g *Game) buildOnlineHostSessionTab(ctx *uiCtx) {
 		drawOnlineStep(ctx, Rect{X: p.X + 14, Y: p.Y + 48 + float64(i)*58, W: p.W - 28, H: 50}, i+1, step)
 	}
 
-	invite := g.onlineSessionVisibility == onlineSessionInviteOnly
+	listingFailed := g.currentHostOpenListingFailed()
+	invite := g.onlineSessionVisibility == onlineSessionInviteOnly || listingFailed
 	code, ready := g.currentHostDisplayJoinCode()
 	tunnelErr := g.onlineHostTunnelError()
 	box := onlineSessionCodeRect
@@ -564,7 +569,12 @@ func (g *Game) buildOnlineHostSessionTab(ctx *uiCtx) {
 			uiFillRect(ctx.dst, Rect{X: box.X, Y: box.Y + 6, W: 4, H: box.H - 12}, uiDanger)
 			uiParagraph(ctx.dst, "TUNNEL ERROR: "+tunnelErr.Error(), false, uiSizeHint, uiTextLight, box.X+14, box.Y+16, box.W-26, 15, 3)
 		case invite:
-			uiText(ctx.dst, "INVITE LINK", true, uiSizeHint, uiTextMuted, box.X+14, box.Y+16, uiAlignLeft)
+			title := "INVITE LINK"
+			if listingFailed {
+				uiFillRect(ctx.dst, Rect{X: box.X, Y: box.Y + 6, W: 4, H: box.H - 12}, uiOrange)
+				title = "INVITE LINK  -  OPEN LISTING FAILED, SEND THIS INSTEAD"
+			}
+			uiText(ctx.dst, title, true, uiSizeHint, uiTextMuted, box.X+14, box.Y+16, uiAlignLeft)
 			shown, clr := code, uiTextLight
 			if !ready || code == "" {
 				shown, clr = strings.TrimPrefix(g.currentHostDisplayJoinCodeLabel(), "INVITE CODE: "), uiTextMuted
@@ -600,6 +610,8 @@ func (g *Game) buildOnlineHostSessionTab(ctx *uiCtx) {
 		switch {
 		case tunnelErr != nil && !ready:
 			hint = "Cloudflare could not open the tunnel. RESTART SESSION tries again (the full error is in network.log)."
+		case listingFailed:
+			hint = "This session could not be listed (P2P blocked?). Friends paste the link in ONLINE > JOIN; listing keeps retrying."
 		case !invite:
 			hint = "Players on your network see this session in their server browser."
 		}

@@ -34,6 +34,7 @@ var (
 	onlineBrowserAddressRect  = Rect{X: 34, Y: 436, W: 520, H: 36}
 	onlineBrowserPasteRect    = Rect{X: 564, Y: 436, W: 120, H: 36}
 	onlineBrowserJoinRect     = Rect{X: 694, Y: 436, W: 172, H: 36}
+	onlineBrowserRetryRect    = Rect{X: 756, Y: 478, W: 110, H: 32}
 	onlineBrowserLocalRect    = Rect{X: 232, Y: uiActionTop, W: 190, H: uiButtonH}
 
 	onlineHostPanel      = Rect{X: uiMargin, Y: uiContentTop, W: 568, H: uiContentBottom - uiContentTop}
@@ -138,6 +139,9 @@ func onlineMessageKind(msg string) uiToastKind {
 			return uiToastOK
 		}
 	}
+	if strings.Contains(upper, "UNAVAILABLE") {
+		return uiToastWarning
+	}
 	return uiToastInfo
 }
 
@@ -210,10 +214,18 @@ func (g *Game) onlineBrowserStatusText() string {
 			return "1 SESSION FOUND"
 		}
 		return fmt.Sprintf("%d SESSIONS FOUND", n)
+	case g.onlineBrowserInternetUnavailable():
+		return "NO LAN SESSIONS"
 	case g.multiplayerDiscoveryDone && g.multiplayerDiscoveryCh == nil:
 		return "NO OPEN SESSIONS"
 	}
 	return "SEARCHING..."
+}
+
+// onlineBrowserInternetUnavailable: the last finished search could not reach
+// the public DHT list (blocked UDP, VPN). LAN and invite codes still work.
+func (g *Game) onlineBrowserInternetUnavailable() bool {
+	return g.multiplayerInternetUnavailable && g.multiplayerDiscoveryDone && g.multiplayerDiscoveryCh == nil
 }
 
 // onlineGoLocal is the old LOCAL toggle of the network page: close any
@@ -333,7 +345,10 @@ func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
 	if len(g.multiplayerServers) == 0 {
 		if ctx.drawing() {
 			title, body := "SEARCHING FOR SESSIONS...", "Looking on your LAN and the Internet server list (DHT)."
-			if g.multiplayerDiscoveryDone && g.multiplayerDiscoveryCh == nil {
+			switch {
+			case g.onlineBrowserInternetUnavailable():
+				title, body = "NO LAN SESSIONS FOUND", "The public Internet list cannot be reached from this network. Ask the host for an invite code or link and paste it below."
+			case g.multiplayerDiscoveryDone && g.multiplayerDiscoveryCh == nil:
 				title, body = "NO OPEN SESSIONS", "Nobody is hosting an open session right now. Join with an invite code below, or host your own session."
 			}
 			uiText(ctx.dst, title, true, uiSizeButton, uiTextLight, p.X+18, p.Y+92, uiAlignLeft)
@@ -507,16 +522,31 @@ func (g *Game) buildOnlineBrowserJoin(ctx *uiCtx) {
 		InfoTitle: "PASTE", InfoBody: "Paste the invite code or link from the clipboard."}) {
 		g.pasteIntoMultiplayerAddress()
 	}
-	if ctx.Button("ob.join", onlineBrowserJoinRect, "JOIN", uiButtonOpts{Disabled: strings.TrimSpace(g.multiplayerAddress) == "",
+	internetDown := g.onlineBrowserInternetUnavailable()
+	joinKind := uiButtonSecondary
+	if internetDown {
+		// Invite codes go over HTTPS/WSS and work where the DHT list does not:
+		// make JOIN the obvious next step.
+		joinKind = uiButtonPrimary
+	}
+	if ctx.Button("ob.join", onlineBrowserJoinRect, "JOIN", uiButtonOpts{Kind: joinKind, Disabled: strings.TrimSpace(g.multiplayerAddress) == "",
 		InfoTitle: "JOIN", InfoBody: "Connect with the code, link or address in the field."}) {
 		g.activateCustomNetworkHit(menuHitCustomNetworkJoin)
+	}
+	strip := Rect{X: p.X + 14, Y: p.Y + 86, W: p.W - 28, H: 32}
+	if internetDown {
+		strip.W = onlineBrowserRetryRect.X - strip.X - 10
+		if ctx.Button("ob.retry", onlineBrowserRetryRect, "RETRY", uiButtonOpts{Size: uiSizeBody,
+			InfoTitle: "RETRY", InfoBody: "Search the LAN and the public Internet list again."}) {
+			g.activateCustomNetworkHit(menuHitCustomNetworkRefresh)
+		}
 	}
 	if ctx.drawing() {
 		msg := g.multiplayerMessage
 		if msg == "" {
 			msg = "Friends who host send you an invite code or link. Open sessions on your LAN show up in the list."
 		}
-		drawOnlineStatusStrip(ctx.dst, Rect{X: p.X + 14, Y: p.Y + 86, W: p.W - 28, H: 32}, msg, 2)
+		drawOnlineStatusStrip(ctx.dst, strip, msg, 2)
 	}
 }
 

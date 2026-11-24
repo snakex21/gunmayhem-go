@@ -274,7 +274,39 @@ func (g *Game) currentHostShortOpenCode() (string, bool) {
 }
 
 func (g *Game) currentHostDisplayJoinCode() (string, bool) {
-	return g.currentHostShortOpenCode()
+	if code, ok := g.currentHostShortOpenCode(); ok {
+		return code, true
+	}
+	return g.currentHostOpenListingFallbackCode()
+}
+
+// currentHostOpenListingFailed: an OPEN Internet session whose tunnel works
+// but whose DHT publication failed (the network or VPN blocks P2P UDP). The
+// session is not in anyone's browser, but an invite still works because it
+// goes over HTTPS/WSS through the tunnel.
+func (g *Game) currentHostOpenListingFailed() bool {
+	if g == nil || g.netplay == nil || g.netplay.mode != netplayHost ||
+		g.onlineSessionScope != onlineSessionScopeInternet || g.onlineSessionVisibility != onlineSessionOpen ||
+		g.cloudflareTunnel == nil || g.p2pHost == nil {
+		return false
+	}
+	if ready, _, wsURL, err := g.cloudflareTunnel.Status(); !ready || wsURL == "" || err != nil {
+		return false
+	}
+	_, published, dhtErr := g.p2pHost.Status()
+	return !published && dhtErr != nil
+}
+
+// currentHostOpenListingFallbackCode is the GMT1 invite for an OPEN session
+// that could not be listed. OPEN hosts accept any client, so the session key
+// in the code only satisfies the client side of the handshake.
+func (g *Game) currentHostOpenListingFallbackCode() (string, bool) {
+	if !g.currentHostOpenListingFailed() {
+		return "", false
+	}
+	_, _, wsURL, _ := g.cloudflareTunnel.Status()
+	code, err := encodeCloudflareInviteCode(wsURL, g.onlineSessionKey)
+	return code, err == nil
 }
 
 func (g *Game) currentHostDisplayJoinCodeLabel() string {

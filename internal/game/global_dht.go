@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	globalDHTLookupTimeout = 9 * time.Second
+	globalDHTLookupTimeout = 12 * time.Second
 	globalDHTAnnounceEvery = 45 * time.Second
 	globalDHTSessionWindow = 2 * time.Minute
 	globalDHTMaxPeers      = 64
@@ -53,17 +53,6 @@ func globalOpenDHTAnnouncementHashes(now time.Time) [][20]byte {
 		globalOpenDHTInfoHashAt(now),
 		globalOpenDHTInfoHashAt(now.Add(globalDHTSessionWindow)),
 	}
-}
-
-var globalDHTBootstrap = []string{
-	"router.bittorrent.com:6881",
-	"router.utorrent.com:6881",
-	"dht.transmissionbt.com:6881",
-	"router.bitcomet.com:6881",
-	"dht.aelitis.com:6881",
-	"dht.libtorrent.org:25401",
-	"router.silotis.us:6881",
-	"dht.anacrolix.link:42069",
 }
 
 type dhtLiteClient struct {
@@ -218,7 +207,7 @@ func (c *dhtLiteClient) registerPending(addr *net.UDPAddr) ([]byte, <-chan map[s
 	return nil, nil, nil, errors.New("could not allocate DHT transaction")
 }
 
-func (c *dhtLiteClient) waitQuery(ctx context.Context, addr *net.UDPAddr, payloadBuilder func(tx []byte) []byte) (map[string]any, error) {
+func (c *dhtLiteClient) waitQuery(ctx context.Context, addr *net.UDPAddr, timeout time.Duration, payloadBuilder func(tx []byte) []byte) (map[string]any, error) {
 	tx, ch, cleanup, err := c.registerPending(addr)
 	if err != nil {
 		return nil, err
@@ -235,7 +224,10 @@ func (c *dhtLiteClient) waitQuery(ctx context.Context, addr *net.UDPAddr, payloa
 	} else if _, err := c.conn.WriteToUDP(payload, addr); err != nil {
 		return nil, err
 	}
-	timer := time.NewTimer(globalDHTQueryTimeout)
+	if timeout <= 0 {
+		timeout = globalDHTQueryTimeout
+	}
+	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	select {
 	case msg := <-ch:
@@ -262,39 +254,6 @@ func (c *dhtLiteClient) Close() error {
 	return nil
 }
 
-func resolveDHTBootstrap(ctx context.Context) []dhtLiteNode {
-	seen := make(map[string]bool)
-	out := make([]dhtLiteNode, 0, len(globalDHTBootstrap)*2)
-	for _, raw := range globalDHTBootstrap {
-		host, portText, err := net.SplitHostPort(raw)
-		if err != nil {
-			continue
-		}
-		port, err := strconv.Atoi(portText)
-		if err != nil || port <= 0 || port > 65535 {
-			continue
-		}
-		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip4", host)
-		if err != nil {
-			continue
-		}
-		for _, ip := range ips {
-			ip = ip.Unmap()
-			if !ip.Is4() || !isInternetRoutableAddr(ip) {
-				continue
-			}
-			addr := &net.UDPAddr{IP: net.IP(ip.AsSlice()), Port: port}
-			key := addr.String()
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			out = append(out, dhtLiteNode{Addr: addr})
-		}
-	}
-	return out
-}
-
 func randomDHTTransaction() ([]byte, error) {
 	var tx [4]byte
 	if _, err := rand.Read(tx[:]); err != nil {
@@ -304,10 +263,14 @@ func randomDHTTransaction() ([]byte, error) {
 }
 
 func (c *dhtLiteClient) getPeers(ctx context.Context, node dhtLiteNode, infoHash [20]byte) (dhtLiteGetPeers, error) {
+	return c.getPeersTimeout(ctx, node, infoHash, globalDHTQueryTimeout)
+}
+
+func (c *dhtLiteClient) getPeersTimeout(ctx context.Context, node dhtLiteNode, infoHash [20]byte, timeout time.Duration) (dhtLiteGetPeers, error) {
 	if c == nil || (c.conn == nil && c.mux == nil) || node.Addr == nil {
 		return dhtLiteGetPeers{}, errors.New("invalid DHT get_peers target")
 	}
-	msg, err := c.waitQuery(ctx, node.Addr, func(tx []byte) []byte {
+	msg, err := c.waitQuery(ctx, node.Addr, timeout, func(tx []byte) []byte {
 		return bencodeMap(map[string]any{
 			"a": map[string]any{"id": c.nodeID[:], "info_hash": infoHash[:]},
 			"q": []byte("get_peers"),
@@ -340,7 +303,7 @@ func (c *dhtLiteClient) announcePeer(ctx context.Context, target dhtLiteToken, i
 	if c == nil || (c.conn == nil && c.mux == nil) || target.Node.Addr == nil || len(target.Token) == 0 || len(target.Token) > 256 || port < 0 || port > 65535 {
 		return errors.New("invalid DHT announce target")
 	}
-	msg, err := c.waitQuery(ctx, target.Node.Addr, func(tx []byte) []byte {
+	msg, err := c.waitQuery(ctx, target.Node.Addr, globalDHTQueryTimeout, func(tx []byte) []byte {
 		args := map[string]any{
 			"id":        c.nodeID[:],
 			"info_hash": infoHash[:],
@@ -377,31 +340,138 @@ func dhtTraversal(ctx context.Context, client *dhtLiteClient, infoHash [20]byte)
 	if client == nil {
 		return nil, nil, errors.New("nil DHT client")
 	}
-	queue := resolveDHTBootstrap(ctx)
-	if len(queue) == 0 {
-		return nil, nil, errors.New("DHT bootstrap unavailable")
+	bootstrap, report := resolveDHTBootstrap(ctx)
+	if len(bootstrap) == 0 {
+		return nil, nil, &dhtUnavailableError{reason: "no bootstrap node address", report: report}
 	}
-	queued := make(map[string]bool, len(queue))
-	for _, n := range queue {
+	queued := make(map[string]bool, len(bootstrap))
+	for _, n := range bootstrap {
 		queued[n.Addr.String()] = true
 	}
 	queried := make(map[string]bool)
 	peerSeen := make(map[string]bool)
 	tokenSeen := make(map[string]bool)
+	var queue []dhtLiteNode
+	var responders []*net.UDPAddr
 	queries := 0
 	peerFoundAtQueries := -1
+	defer func() { recordDHTResponders(responders) }()
 
 	type queryResult struct {
 		node dhtLiteNode
 		resp dhtLiteGetPeers
 		err  error
 	}
+	// handle merges one answer; it reports true once enough peers are known.
+	handle := func(node dhtLiteNode, resp dhtLiteGetPeers) bool {
+		key := node.Addr.String()
+		responders = append(responders, node.Addr)
+		if resp.NodeID != ([20]byte{}) {
+			node.ID = resp.NodeID
+		}
+		if len(resp.Token) > 0 && len(resp.Token) <= 256 && !tokenSeen[key] {
+			tokenSeen[key] = true
+			tokens = append(tokens, dhtLiteToken{Node: node, Token: resp.Token, Observed: resp.Observed})
+		}
+		for _, peer := range resp.Peers {
+			if !peerSeen[peer] {
+				peerSeen[peer] = true
+				peers = append(peers, peer)
+				if peerFoundAtQueries < 0 {
+					peerFoundAtQueries = queries
+				}
+				if len(peers) >= globalDHTMaxPeers {
+					return true
+				}
+			}
+		}
+		for _, next := range resp.Nodes {
+			if next.Addr == nil || len(queue) >= globalDHTMaxQueue {
+				continue
+			}
+			addrKey := next.Addr.String()
+			if queued[addrKey] || queried[addrKey] {
+				continue
+			}
+			queued[addrKey] = true
+			queue = append(queue, next)
+		}
+		return false
+	}
+	// runBatch queries nodes in parallel; answered counts the replies.
+	runBatch := func(batch []dhtLiteNode, timeout time.Duration) (answered int, enough, cancelled bool) {
+		results := make(chan queryResult, len(batch))
+		for _, node := range batch {
+			go func(node dhtLiteNode) {
+				resp, queryErr := client.getPeersTimeout(ctx, node, infoHash, timeout)
+				results <- queryResult{node: node, resp: resp, err: queryErr}
+			}(node)
+		}
+		for range batch {
+			var result queryResult
+			select {
+			case result = <-results:
+			case <-ctx.Done():
+				return answered, false, true
+			}
+			if result.err != nil || result.node.Addr == nil {
+				continue
+			}
+			answered++
+			if handle(result.node, result.resp) {
+				return answered, true, false
+			}
+		}
+		return answered, false, false
+	}
 
-Traversal:
+	// Phase 1: ask every bootstrap node at once. UDP is lossy and a VPN may
+	// drop the first packets, so retry the whole set with backoff while
+	// nobody has answered yet.
+	answered := 0
+	for round := 0; round < dhtBootstrapRounds && answered == 0; round++ {
+		if round > 0 {
+			wait := time.NewTimer(dhtBootstrapRetryBackoff << (round - 1))
+			select {
+			case <-wait.C:
+			case <-ctx.Done():
+				wait.Stop()
+			}
+		}
+		if ctx.Err() != nil {
+			break
+		}
+		// Bootstrap routers can be far away behind a VPN or a mobile link, so
+		// they get a longer per-query wait than the traversal nodes.
+		got, enough, cancelled := runBatch(bootstrap, dhtBootstrapQueryTimeout)
+		answered += got
+		if enough {
+			return peers, tokens, nil
+		}
+		if cancelled {
+			break
+		}
+	}
+	for _, n := range bootstrap {
+		queried[n.Addr.String()] = true
+	}
+	if answered == 0 {
+		reason := fmt.Sprintf("none of %d bootstrap nodes answered (UDP may be blocked)", len(bootstrap))
+		return nil, nil, &dhtUnavailableError{reason: reason, report: report}
+	}
+	if peerFoundAtQueries >= 0 {
+		peerFoundAtQueries = 0
+	}
+	bootstrapAnswered := answered
+
+	// Phase 2: Kademlia alpha=4 traversal towards the infohash.
 	for len(queue) > 0 && queries < globalDHTMaxQueries {
 		if ctx.Err() != nil {
 			break
 		}
+		sort.SliceStable(queue, func(i, j int) bool {
+			return dhtDistanceLess(queue[i].ID, queue[j].ID, infoHash)
+		})
 		batch := make([]dhtLiteNode, 0, 4)
 		for len(batch) < 4 && len(queue) > 0 && queries < globalDHTMaxQueries {
 			node := queue[0]
@@ -417,73 +487,14 @@ Traversal:
 		if len(batch) == 0 {
 			break
 		}
-
-		results := make(chan queryResult, len(batch))
-		for _, node := range batch {
-			node := node
-			go func() {
-				resp, queryErr := client.getPeers(ctx, node, infoHash)
-				results <- queryResult{node: node, resp: resp, err: queryErr}
-			}()
+		got, enough, cancelled := runBatch(batch, globalDHTQueryTimeout)
+		answered += got
+		if enough {
+			return peers, tokens, nil
 		}
-		for range batch {
-			var result queryResult
-			select {
-			case result = <-results:
-			case <-ctx.Done():
-				break Traversal
-			}
-			if result.err != nil || result.node.Addr == nil {
-				continue
-			}
-			node := result.node
-			resp := result.resp
-			key := node.Addr.String()
-			if resp.NodeID != ([20]byte{}) {
-				node.ID = resp.NodeID
-			}
-			if len(resp.Token) > 0 && len(resp.Token) <= 256 && !tokenSeen[key] {
-				tokenSeen[key] = true
-				tokens = append(tokens, dhtLiteToken{Node: node, Token: resp.Token, Observed: resp.Observed})
-			}
-			for _, peer := range resp.Peers {
-				if !peerSeen[peer] {
-					peerSeen[peer] = true
-					peers = append(peers, peer)
-					if peerFoundAtQueries < 0 {
-						peerFoundAtQueries = queries
-					}
-					if len(peers) >= globalDHTMaxPeers {
-						return peers, tokens, nil
-					}
-				}
-			}
-			for _, next := range resp.Nodes {
-				if next.Addr == nil {
-					continue
-				}
-				addrKey := next.Addr.String()
-				if queued[addrKey] || queried[addrKey] {
-					continue
-				}
-				queued[addrKey] = true
-				queue = append(queue, next)
-				if len(queue) >= globalDHTMaxQueue {
-					break
-				}
-			}
+		if cancelled {
+			break
 		}
-
-		// Kademlia alpha=4 traversal: after each parallel batch, continue with
-		// the closest discovered nodes. Unknown bootstrap IDs remain first.
-		sort.SliceStable(queue, func(i, j int) bool {
-			zi := queue[i].ID == ([20]byte{})
-			zj := queue[j].ID == ([20]byte{})
-			if zi != zj {
-				return zi
-			}
-			return dhtDistanceLess(queue[i].ID, queue[j].ID, infoHash)
-		})
 		// Peer values are replicated around the nodes closest to the infohash.
 		// Once we have values, two extra alpha=4 rounds are enough to collect
 		// neighboring replicas without making the UI wait for the full timeout.
@@ -492,6 +503,11 @@ Traversal:
 		}
 	}
 	if len(peers) == 0 && len(tokens) == 0 {
+		if answered == bootstrapAnswered {
+			// Only the routers answered; every real DHT node stayed silent.
+			// That is a network that blocks P2P UDP beyond a few hosts.
+			return nil, nil, &dhtUnavailableError{reason: fmt.Sprintf("only %d bootstrap routers answered; no DHT node responded", bootstrapAnswered), report: report}
+		}
 		if ctx.Err() != nil {
 			return nil, nil, ctx.Err()
 		}
@@ -599,19 +615,55 @@ func discoverGlobalOpenServers(timeout time.Duration) ([]multiplayerServerInfo, 
 		}()
 	}
 	var peers []string
-	var traversalErr error
+	var errs []error
 	for range hashes {
 		result := <-results
 		peers = append(peers, result.peers...)
 		if result.err != nil {
-			traversalErr = errors.Join(traversalErr, result.err)
+			errs = append(errs, result.err)
 		}
 	}
-	if len(peers) > 0 {
-		traversalErr = nil
+	var traversalErr error
+	if len(peers) == 0 && !allDHTPeerNotFound(errs) {
+		// Both rendezvous windows run the same bootstrap, so they usually fail
+		// with the same error: report it once, not once per window.
+		traversalErr = distinctDHTError(errs)
 	}
 	out := dhtPeerServerCandidates(peers, "GLOBAL OPEN", "GLOBAL")
 	return out, traversalErr
+}
+
+// errDHTPeerNotFound: the DHT answered but nobody is announced under the
+// hash. For the browser that simply means "nobody is hosting".
+var errDHTPeerNotFound = errors.New("DHT peer not found")
+
+func allDHTPeerNotFound(errs []error) bool {
+	for _, err := range errs {
+		if !errors.Is(err, errDHTPeerNotFound) {
+			return false
+		}
+	}
+	return true
+}
+
+// distinctDHTError joins errors with distinct texts; "DHT unavailable" wins
+// over anything else because it is the one the UI explains.
+func distinctDHTError(errs []error) error {
+	for _, err := range errs {
+		if isDHTUnavailable(err) {
+			return err
+		}
+	}
+	seen := make(map[string]bool)
+	var out error
+	for _, err := range errs {
+		if err == nil || seen[err.Error()] {
+			continue
+		}
+		seen[err.Error()] = true
+		out = errors.Join(out, err)
+	}
+	return out
 }
 
 func dhtPeerServerCandidates(peers []string, name, source string) []multiplayerServerInfo {

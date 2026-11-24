@@ -828,6 +828,12 @@ func (g *Game) StartNetClientCloudflareInvite(code string) error {
 	return nil
 }
 
+// cloudflareWebSocketDial opens the guest's WSS connection. Tests point it at
+// a local gateway; the invite path uses nothing else (no DHT, no UDP).
+var cloudflareWebSocketDial = func(ctx context.Context, config *websocket.Config) (*websocket.Conn, error) {
+	return config.DialContext(ctx)
+}
+
 func newClientNetplayCloudflare(rawURL, sessionKey string, timeout time.Duration) (*netplaySession, error) {
 	wsURL, err := normalizeCloudflareTunnelURL(rawURL)
 	if err != nil {
@@ -843,7 +849,7 @@ func newClientNetplayCloudflare(rawURL, sessionKey string, timeout time.Duration
 	config.Protocol = []string{cloudflareNetplayProtocol}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	conn, err := config.DialContext(ctx)
+	conn, err := cloudflareWebSocketDial(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("connect through Cloudflare: %w", err)
 	}

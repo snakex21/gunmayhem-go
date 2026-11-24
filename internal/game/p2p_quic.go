@@ -1030,7 +1030,7 @@ func discoverDHTPeerAddresses(hash [20]byte, timeout time.Duration) ([]string, e
 		return out, nil
 	}
 	if lastErr == nil {
-		lastErr = errors.New("DHT peer not found")
+		lastErr = errDHTPeerNotFound
 	}
 	return nil, lastErr
 }

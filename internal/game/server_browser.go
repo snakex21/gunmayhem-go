@@ -355,6 +355,7 @@ func (g *Game) refreshMultiplayerServers() {
 	}
 	ch := make(chan serverDiscoveryResult, 2)
 	g.multiplayerDiscoveryCh = ch
+	g.multiplayerInternetUnavailable = false
 	g.setMultiplayerBrowserStatus("SEARCHING NETWORK...")
 	go func() {
 		type sourceResult struct {
@@ -393,13 +394,15 @@ func (g *Game) refreshMultiplayerServers() {
 		}
 		networkDiagnostic("BROWSER merged candidates=%d addresses=%v", len(servers), serverAddressesForDiagnostic(servers))
 
-		finalErr := lanErr
-		if len(servers) == 0 && dhtErr != nil {
-			finalErr = errors.Join(finalErr, dhtErr)
-		}
-		ch <- serverDiscoveryResult{Servers: servers, Err: finalErr, DHTErr: dhtErr, Done: true}
+		// A DHT failure is never a "search error": LAN results stay listed and
+		// the browser explains the unavailable Internet list in one line.
+		ch <- serverDiscoveryResult{Servers: servers, Err: lanErr, DHTErr: dhtErr, Done: true}
 	}()
 }
+
+// onlineInternetListUnavailableText is the single status line shown when the
+// public (DHT) list cannot be reached. LAN and invite codes do not use DHT.
+const onlineInternetListUnavailableText = "PUBLIC INTERNET LIST UNAVAILABLE - YOUR NETWORK OR VPN MAY BLOCK P2P (UDP). LAN GAMES AND INVITE CODES STILL WORK."
 
 func serverAddressesForDiagnostic(servers []multiplayerServerInfo) []string {
 	out := make([]string, 0, len(servers))
@@ -433,8 +436,9 @@ func (g *Game) pollMultiplayerServerBrowser() {
 		if result.Done {
 			g.multiplayerDiscoveryCh = nil
 			g.multiplayerDiscoveryDone = true
+			g.multiplayerInternetUnavailable = result.DHTErr != nil
 		}
-		if result.Err != nil && result.Done {
+		if result.Err != nil && result.Done && len(result.Servers) == 0 {
 			g.multiplayerServers = nil
 			g.setMultiplayerBrowserStatus("SERVER SEARCH ERROR: " + result.Err.Error())
 			return
@@ -451,13 +455,12 @@ func (g *Game) pollMultiplayerServerBrowser() {
 			}
 			return
 		}
-		if len(result.Servers) == 0 {
-			if result.DHTErr != nil {
-				g.setMultiplayerBrowserStatus("NO OPEN SESSIONS - INTERNET DISCOVERY UNAVAILABLE")
-			} else {
-				g.setMultiplayerBrowserStatus("NO OPEN SESSIONS FOUND")
-			}
-		} else {
+		switch {
+		case result.DHTErr != nil:
+			g.setMultiplayerBrowserStatus(onlineInternetListUnavailableText)
+		case len(result.Servers) == 0:
+			g.setMultiplayerBrowserStatus("NO OPEN SESSIONS FOUND")
+		default:
 			g.setMultiplayerBrowserStatus("FOUND OPEN SESSIONS")
 		}
 	default:
