@@ -401,12 +401,12 @@ func (g *Game) drawHUDStatusEffects(screen *ebiten.Image, p *Player, x, y float6
 		frac := float64(p.BlindTime) / float64(p.BlindMax)
 		ebitenutil.DrawRect(screen, barX, y+26, barW, 9, color.NRGBA{A: 0xb0})
 		ebitenutil.DrawRect(screen, barX+1, y+27, (barW-2)*frac, 7, color.NRGBA{R: 0xff, G: 0xff, B: 0xe0, A: 0xff})
-		drawSourceHUDText(screen, "BLINDED", 9, color.NRGBA{R: 0x22, G: 0x22, B: 0x22, A: 0xff}, barX+3, y+25)
+		drawSourceHUDText(screen, tr("hud.blinded"), 9, color.NRGBA{R: 0x22, G: 0x22, B: 0x22, A: 0xff}, barX+3, y+25)
 	} else if p.StunTime > 0 && p.StunMax > 0 {
 		frac := float64(p.StunTime) / float64(p.StunMax)
 		ebitenutil.DrawRect(screen, barX, y+26, barW, 9, color.NRGBA{A: 0xb0})
 		ebitenutil.DrawRect(screen, barX+1, y+27, (barW-2)*frac, 7, color.NRGBA{R: 0x60, G: 0xd8, B: 0xff, A: 0xff})
-		drawSourceHUDText(screen, "STUNNED", 9, color.NRGBA{R: 0x10, G: 0x20, B: 0x30, A: 0xff}, barX+3, y+25)
+		drawSourceHUDText(screen, tr("hud.stunned"), 9, color.NRGBA{R: 0x10, G: 0x20, B: 0x30, A: 0xff}, barX+3, y+25)
 	} else if p.BurnTime > 0 {
 		drawHUDBurning(screen, p, x, y)
 	} else if p.TearGasTime > 0 {
