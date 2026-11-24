@@ -163,23 +163,59 @@ func TestNetInputReplayReportsAppliedSequence(t *testing.T) {
 	if r.appliedSeq != 2 {
 		t.Fatalf("appliedSeq=%d want 2", r.appliedSeq)
 	}
+	moving := func() uint8 { return r.takeAt(timeZero, false) }
 	for i := 0; i < 5; i++ {
-		r.take(timeZero) // 3 frames, then 2 ticks repeat the last input
+		moving() // 3 frames, then 2 ticks repeat the last input
 	}
-	if r.appliedSeq != 5 || r.ackSeq() != 7 {
-		t.Fatalf("appliedSeq=%d ack=%d want 5/7", r.appliedSeq, r.ackSeq())
+	// The acknowledgement never counts a repeated tick as a frame in advance.
+	if r.appliedSeq != 5 || r.ackSeq() != 5 || r.repeats != 2 {
+		t.Fatalf("appliedSeq=%d ack=%d repeats=%d want 5/5/2", r.appliedSeq, r.ackSeq(), r.repeats)
 	}
 	// The late frames arrive with the input that was repeated: they were in
-	// effect simulated already and are skipped, the ack does not move back.
+	// effect simulated already and are skipped, and the ack jumps over them.
 	for i := 0; i < 3; i++ {
 		seq, frames = h.record(PlayerInputState{Right: true})
 	}
 	r.receive(seq, frames, timeZero)
-	if got := unpackNetInput(r.take(timeZero)); !got.Right {
+	if got := unpackNetInput(moving()); !got.Right {
 		t.Fatalf("frame after the stall = %+v", got)
 	}
-	if r.appliedSeq != 8 || r.ackSeq() != 8 || r.debt != 0 {
-		t.Fatalf("after stall appliedSeq=%d ack=%d debt=%d want 8/8/0", r.appliedSeq, r.ackSeq(), r.debt)
+	if r.appliedSeq != 8 || r.ackSeq() != 8 || r.repeats != 0 {
+		t.Fatalf("after stall appliedSeq=%d ack=%d repeats=%d want 8/8/0", r.appliedSeq, r.ackSeq(), r.repeats)
+	}
+}
+
+// A late frame that presses a new key is simulated on its own frame, after
+// repeats that were no-ops (standing still) or stand-ins for other frames.
+func TestNetInputReplayLatePressKeepsItsFrame(t *testing.T) {
+	var h netInputHistory
+	var r netInputReplay
+	seq, frames := h.record(PlayerInputState{})
+	r.receive(seq, frames, timeZero)
+	r.takeAt(timeZero, true)
+	// Two dry ticks while standing still, then the jump frame arrives.
+	r.takeAt(timeZero, true)
+	r.takeAt(timeZero, true)
+	if r.ackSeq() != 1 {
+		t.Fatalf("ack %d counted idle repeats", r.ackSeq())
+	}
+	seq, frames = h.record(PlayerInputState{Up: true})
+	r.receive(seq, frames, timeZero)
+	if !unpackNetInput(r.takeAt(timeZero, true)).Up || r.ackSeq() != 2 {
+		t.Fatalf("jump frame not applied as frame 2 (ack %d)", r.ackSeq())
+	}
+	// Running: one dry tick, then a frame that presses UP as well.
+	seq, frames = h.record(PlayerInputState{Right: true})
+	r.receive(seq, frames, timeZero)
+	r.takeAt(timeZero, false)
+	r.takeAt(timeZero, false) // dry: repeats RIGHT
+	seq, frames = h.record(PlayerInputState{Right: true, Up: true})
+	r.receive(seq, frames, timeZero)
+	if got := unpackNetInput(r.takeAt(timeZero, false)); !got.Up || r.ackSeq() != 4 {
+		t.Fatalf("running jump %+v at ack %d, want UP at 4", got, r.ackSeq())
+	}
+	if r.forgiven != 3 {
+		t.Fatalf("forgiven repeats %d want 3", r.forgiven)
 	}
 }
 
@@ -268,6 +304,7 @@ type predSimConfig struct {
 	slowMoAt              []int        // host ticks at which SLOW-MO starts
 	statsFrom             int          // client tick at which the correction stats restart (0: start)
 	newHost               func() *Game // host Game (default newPredSimHost); players[1] is the guest
+	clientStepMS          float64      // guest tick length (default: 0.3 % fast)
 }
 
 type predSimResult struct {
@@ -325,6 +362,9 @@ func runPredictionSim(t *testing.T, cfg predSimConfig) predSimResult {
 	hostTick, clientTick := 0, 0
 	hostNext, clientNext := 0.0, 7.0
 	clientStep := simTickMS * 0.997 // the guest's clock runs slightly fast
+	if cfg.clientStepMS > 0 {
+		clientStep = cfg.clientStepMS
+	}
 	var lastDrawn, lastRemote float64
 	var hostAck uint32
 	var drawn []float64
@@ -338,7 +378,7 @@ func runPredictionSim(t *testing.T, cfg predSimConfig) predSimResult {
 			for _, m := range up.recv(now) {
 				replay.receive(m.seq, m.frames, simTime(now))
 			}
-			host.players[1].RemoteInput = unpackNetInput(replay.take(simTime(now)))
+			host.players[1].RemoteInput = unpackNetInput(replay.takeAt(simTime(now), netInputAtRest(host.players[1])))
 			in := PlayerInputState{}
 			if cfg.hostScript != nil {
 				in = cfg.hostScript(hostTick)
@@ -471,14 +511,16 @@ func TestPredictionSimulatedLatencyJitterLoss(t *testing.T) {
 		// Steady walking: corrections only come from timing (jitter, TCP
 		// retransmits); they must stay small and blended, never snap.
 		{"lan", false, 2, 1, 0, 0.5, 0, 0, 0.02},
-		{"rtt80 jitter30", false, 80, 30, 0, 4, 0, 0, 0.03},
-		{"rtt150 jitter30", false, 150, 30, 0, 4, 0, 0, 0.03},
-		{"rtt80 jitter30 loss2%", false, 80, 30, 0.02, 16, 0, 0, 0.08},
-		{"rtt150 jitter30 loss2%", false, 150, 30, 0.02, 16, 0, 0, 0.08},
-		// Jumps that hit a retransmit stall start late on the host (it cannot
-		// apply input it does not have yet); those corrections may snap.
-		{"jumps rtt150 jitter30", true, 150, 30, 0, 16, 2, 0, 0.03},
-		{"jumps rtt150 jitter30 loss2%", true, 150, 30, 0.02, netPredictSnapPx, 12, 0, 0.08},
+		{"rtt80 jitter30", false, 80, 30, 0, 0.5, 0, 0, 0.03},
+		{"rtt150 jitter30", false, 150, 30, 0, 0.5, 0, 0, 0.03},
+		{"rtt80 jitter30 loss2%", false, 80, 30, 0.02, 12, 0, 0, 0.08},
+		{"rtt150 jitter30 loss2%", false, 150, 30, 0.02, 12, 0, 0, 0.08},
+		// A key pressed during a retransmit stall reaches the host late: the
+		// host simulates it on its own frame after the repeated ticks
+		// (netInputReplay.settleRepeats), so the correction is the few
+		// repeated steps, blended and never snapped.
+		{"jumps rtt150 jitter30", true, 150, 30, 0, 0.5, 0, 0, 0.03},
+		{"jumps rtt150 jitter30 loss2%", true, 150, 30, 0.02, 16, 0, 0, 0.08},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -639,15 +681,19 @@ func TestPredictionSlowMoUnderLatency(t *testing.T) {
 		rtt, jitter, loss float64
 		maxSmooth         float64
 		maxSnaps          int
+		maxBackward       int
 	}{
 		// The start of a slow motion is a correction the guest cannot
 		// avoid (frames already predicted at full speed): it must be
 		// blended (no snap) and must never pull the character backwards.
-		{"lan", false, 2, 1, 0, 16, 0},
-		{"rtt80 jitter30", false, 80, 30, 0, 36, 0},
-		{"rtt150 jitter30", false, 150, 30, 0, netPredictSnapPx, 0},
-		{"jumps rtt150 jitter30", true, 150, 30, 0, netPredictSnapPx, 2},
-		{"rtt150 jitter30 loss2%", false, 150, 30, 0.02, netPredictSnapPx, 0},
+		{"lan", false, 2, 1, 0, 16, 0, 0},
+		{"rtt80 jitter30", false, 80, 30, 0, 36, 0, 0},
+		{"rtt150 jitter30", false, 150, 30, 0, netPredictSnapPx, 0, 0},
+		{"jumps rtt150 jitter30", true, 150, 30, 0, netPredictSnapPx, 2, 0},
+		// The host's repeated ticks during a retransmit stall are not
+		// mirrored in SLOW-MO (netPredictor.skipRepeated: the frame
+		// grouping would shift), so a stall there may pull back one step.
+		{"rtt150 jitter30 loss2%", false, 150, 30, 0.02, netPredictSnapPx, 0, 1},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -666,7 +712,7 @@ func TestPredictionSlowMoUnderLatency(t *testing.T) {
 			if r.snaps > c.maxSnaps {
 				t.Errorf("%d snapped corrections > %d", r.snaps, c.maxSnaps)
 			}
-			if r.backwardSteady > 0 {
+			if r.backwardSteady > c.maxBackward {
 				t.Errorf("rubber-banding: %d backward steps during steady movement", r.backwardSteady)
 			}
 			if r.finalDiff > 0.5 {
@@ -697,6 +743,26 @@ func TestPredictionSteadySlowMoMatchesTheHost(t *testing.T) {
 		t.Logf("steady slow-mo %s: blended max %.2f px, snaps %d, backward %d, final diff %.3f", c.name, r.smoothMaxErr, r.snaps, r.backwardSteady, r.finalDiff)
 		if r.smoothMaxErr > c.maxSmooth || r.snaps > 0 || r.backwardSteady > 0 || r.finalDiff > 1 {
 			t.Errorf("%s: steady slow-mo prediction drifts: %.2f px, %d snaps, %d backward", c.name, r.smoothMaxErr, r.snaps, r.backwardSteady)
+		}
+	}
+}
+
+// Input frames that reach the host right at its tick boundary (the guest's
+// clock drifts across the host's; small jitter) make some host ticks dry. A
+// jump pressed after a dry tick must still be simulated at the frame the
+// acknowledgement says: the guest's own jump must match the host's, not be
+// corrected one tick late (the "heavy jump" over the Internet).
+func TestPredictionJumpsAtTickBoundaryMatchTheHost(t *testing.T) {
+	jumps := func(k int) PlayerInputState {
+		return PlayerInputState{Up: k > 30 && k%20 < 2}
+	}
+	// Same clock rate on both sides; the guest's frames reach the host
+	// within a few ms of its tick (7 ms phase + one way 26.3 ms + 0..3 ms).
+	for _, seed := range []int64{11, 12, 13} {
+		r := runPredictionSim(t, predSimConfig{rttMS: 52.7, jitterMS: 3, seed: seed, ticks: 900, script: jumps, clientStepMS: simTickMS})
+		t.Logf("seed %d: blended max %.2f px, snaps %d, max unacked %d", seed, r.smoothMaxErr, r.snaps, r.maxUnacked)
+		if r.smoothMaxErr > 0.5 || r.snaps > 0 {
+			t.Errorf("seed %d: jumps from standing corrected by %.2f px (snaps %d)", seed, r.smoothMaxErr, r.snaps)
 		}
 	}
 }

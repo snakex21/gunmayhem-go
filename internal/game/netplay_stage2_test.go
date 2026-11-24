@@ -469,7 +469,10 @@ func TestNetInputReplayReleasesSilentPeer(t *testing.T) {
 	if !unpackNetInput(r.take(now.Add(100 * time.Millisecond))).Right {
 		t.Fatal("short gap should hold the last input")
 	}
-	if unpackNetInput(r.take(now.Add(400 * time.Millisecond))).Right {
+	if !unpackNetInput(r.take(now.Add(300 * time.Millisecond))).Right {
+		t.Fatal("a TCP stall of 300 ms should hold the last input")
+	}
+	if unpackNetInput(r.take(now.Add(netInputSilentAfter + 100*time.Millisecond))).Right {
 		t.Fatal("silent peer kept a key held")
 	}
 }

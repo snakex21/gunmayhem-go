@@ -26,7 +26,7 @@ import (
 // SLOW-MO (protocol 26). Assumption: the host consumes one of this guest's
 // input frames per real tick (netInputReplay), so frame ack+k lands on the
 // k-th host tick after the last sim step. Jitter (repeated or dropped
-// frames, netInputReplay debt) can shift that grouping by a frame; the
+// frames, netInputReplay repeats) can shift that grouping by a frame; the
 // difference is an ordinary small correction, blended like any other.
 // The host consumes one input frame per real tick but
 // simulates only every other tick, OR-ing the frames in between (slowmo.go),
@@ -94,6 +94,14 @@ type netPredictor struct {
 	// without and with the offset.
 	holdForward          bool
 	lastShown, lastDrawn [2]float64
+	// steps: times of predicted own-player ticks (the guest's own
+	// simulation rate on the F6 overlay; 30/s = real time).
+	steps netStepMeter
+	// The host tick of the first snapshot with the current ack, and the
+	// input bits of frame ack (skipRepeated).
+	ackSeen, ackSeenTick uint32
+	ackBits              uint8
+	ackBitsSeq           uint32
 }
 
 // netPredictStats feeds the F6 network overlay.
@@ -210,6 +218,55 @@ func (p *netPredictor) replay(pl *Player, ph *netPredictPhase, from, to uint32, 
 	return next == to+1
 }
 
+// skipRepeated returns the frame to replay from. A host whose next input
+// frame is late repeats the previous one and does not acknowledge it
+// (netInputReplay.takeAt): the snapshot then already contains those repeated
+// steps. When the late frames arrive, the host skips the ones the repeated
+// input covers (settleRepeats). The guest does the same here so that its
+// prediction stays on the host's track during a stall: the snapshot ticks
+// since the acknowledgement last moved are the repeated steps, frame ack holds
+// the repeated input, and repeats of a player standing still with no keys are
+// no-ops the host does not skip frames for.
+func (p *netPredictor) skipRepeated(base *Player, baseTick, ack, latest uint32, env netPredictEnv) uint32 {
+	if ack != p.ackSeen || p.ackSeenTick == 0 {
+		p.ackSeen, p.ackSeenTick = ack, baseTick
+		return ack
+	}
+	repeats := int64(baseTick) - int64(p.ackSeenTick)
+	if repeats <= 0 || env.clock.active() || env.clock.acc > 0 {
+		return ack
+	}
+	repeats = min(repeats, netInputRepeatMax)
+	a, ok := p.frameBits(ack)
+	if !ok || (a == 0 && netInputAtRest(base)) {
+		return ack
+	}
+	from := ack
+	for _, in := range p.log {
+		if in.seq <= from {
+			continue
+		}
+		if in.seq != from+1 || in.seq > latest || int64(from-ack) >= repeats || in.bits&^a != 0 {
+			break
+		}
+		from = in.seq
+	}
+	return from
+}
+
+// frameBits returns the logged input of frame seq.
+func (p *netPredictor) frameBits(seq uint32) (uint8, bool) {
+	if p.ackBitsSeq == seq && seq != 0 {
+		return p.ackBits, true
+	}
+	for _, in := range p.log {
+		if in.seq == seq {
+			return in.bits, true
+		}
+	}
+	return 0, false
+}
+
 // predictDisplay is the drawn copy of a replayed player: with frames of an
 // incomplete SLOW-MO group pending, the position is moved the matching part
 // of the way towards the step those frames lead to.
@@ -253,6 +310,9 @@ func (p *netPredictor) predict(base Player, baseTick, ack, latest uint32, env ne
 	}
 	drop := 0
 	for drop < len(p.log) && p.log[drop].seq <= keepAfter {
+		if p.log[drop].seq == ack {
+			p.ackBits, p.ackBitsSeq = p.log[drop].bits, ack
+		}
 		drop++
 	}
 	if drop > 0 {
@@ -262,7 +322,8 @@ func (p *netPredictor) predict(base Player, baseTick, ack, latest uint32, env ne
 	pred := base
 	pred.PendingSounds = nil // never share the snapshot's backing array
 	phase := netPredictPhase{clock: env.clock.lastStepClock()}
-	if !p.replay(&pred, &phase, ack, latest, &env) {
+	from := p.skipRepeated(&base, baseTick, ack, latest, env)
+	if !p.replay(&pred, &phase, from, latest, &env) {
 		p.reset()
 		return base, false
 	}
@@ -397,6 +458,7 @@ func (g *Game) applyNetPrediction(latest uint32) {
 	if !ok {
 		return
 	}
+	g.netPredict.steps.note(time.Now())
 	for i, p := range g.players {
 		if p != nil && p.ID == id && !p.IsDouble {
 			cp := pred

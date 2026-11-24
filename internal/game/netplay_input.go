@@ -4,24 +4,39 @@ import "time"
 
 // takeInput returns the input for one host simulation tick (see
 // netInputReplay): every client frame is applied once and in order.
-func (p *netplayPeer) takeInput(now time.Time) PlayerInputState {
+func (p *netplayPeer) takeInput(now time.Time, atRest bool) PlayerInputState {
 	if p == nil {
 		return PlayerInputState{}
 	}
 	p.inputMu.Lock()
 	defer p.inputMu.Unlock()
-	return unpackNetInput(p.input.take(now))
+	return unpackNetInput(p.input.takeAt(now, atRest))
 }
 
 // takeInputFor consumes one host tick of a remote player's input.
 func (s *netplaySession) takeInputFor(playerID int) PlayerInputState {
+	return s.takeInputForPlayer(playerID, nil)
+}
+
+// takeInputForPlayer consumes one host tick of a remote player's input; p
+// (optional) is that player, for netInputReplay.takeAt.
+func (s *netplaySession) takeInputForPlayer(playerID int, p *Player) PlayerInputState {
 	if s == nil || s.mode != netplayHost {
 		return PlayerInputState{}
 	}
 	s.peersMu.RLock()
 	peer := s.peers[playerID]
 	s.peersMu.RUnlock()
-	return peer.takeInput(time.Now())
+	return peer.takeInput(time.Now(), netInputAtRest(p))
+}
+
+// netInputAtRest: a step with no keys leaves the player where it is
+// (standing on a platform without velocity, or not in play).
+func netInputAtRest(p *Player) bool {
+	if p == nil || !p.Active {
+		return true
+	}
+	return p.JumpNum == 2 && p.VX == 0 && p.VY >= 0 && p.VY <= 2 && p.StunTime <= 0 && p.BurnTime <= 0
 }
 
 // queueInput records one client frame of input. Call it exactly once per
@@ -78,7 +93,7 @@ func (g *Game) applyHostRemoteInput() {
 		}
 		if cfg.Type == 1 && connected[p.ID] {
 			p.RemoteControlled = true
-			p.RemoteInput = g.netplay.takeInputFor(p.ID)
+			p.RemoteInput = g.netplay.takeInputForPlayer(p.ID, p)
 			p.AI = false
 			continue
 		}

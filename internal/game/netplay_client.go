@@ -637,6 +637,9 @@ func (g *Game) applyNetPlayout(state netSnapshot, ok bool) {
 	}
 }
 
+// netClientInputSource (tests only) replaces the keyboard of an online guest.
+var netClientInputSource func() PlayerInputState
+
 func (g *Game) updateNetClient() error {
 	if g == nil || g.netplay == nil || g.netplay.mode != netplayClient {
 		return nil
@@ -709,7 +712,12 @@ func (g *Game) updateNetClient() error {
 	}
 	g.sendOnlineLocalConfigIfChanged()
 	if g.screen == screenGameplay {
-		input := netClientInputForFocus(capturePlayerInput(g.controlConfigs[0]), ebiten.IsFocused())
+		var input PlayerInputState
+		if netClientInputSource != nil {
+			input = netClientInputSource()
+		} else {
+			input = netClientInputForFocus(capturePlayerInput(g.controlConfigs[0]), ebiten.IsFocused())
+		}
 		if zombieShop || g.guestMenuOpen {
 			input = PlayerInputState{} // the host masks the shop too
 		} else {

@@ -41,8 +41,14 @@ const (
 	maxNetInflightTicks = 12
 	netRecentSFXLimit   = 64
 	netSFXPerMessageMax = 32
-	netPlayoutMaxFrames = 16
-	netPlayoutMaxDelay  = 4
+	netPlayoutMaxFrames = 24
+	// netPlayoutMaxDelay: the adaptive playout delay grows to this many
+	// ticks (200 ms) when snapshots keep arriving late (Internet jitter).
+	netPlayoutMaxDelay = 6
+	// netPlayoutSkipEvery: running behind, the playout skips at most one
+	// frame per this many client ticks (at most +25 % speed), so catching
+	// up after a burst is gentle instead of fast-forwarding.
+	netPlayoutSkipEvery = 4
 	netInterpTeleportPx = 120.0
 )
 
@@ -433,7 +439,21 @@ type netPlayout struct {
 	holds    []int64 // client update counter of recent underruns
 	updates  int64
 	calm     int64
+	lastSkip int64
+	// holdCount/skipCount: cumulative underrun holds and catch-up skips;
+	// hist: (time, playTick) samples for the time dilation (F6).
+	holdCount, skipCount int64
+	hist                 [netPlayoutHist]netPlayoutMark
+	histN                int
 }
+
+// netPlayoutMark is one playback clock sample (time dilation, F6 overlay).
+type netPlayoutMark struct {
+	at   time.Time
+	tick int64
+}
+
+const netPlayoutHist = 64
 
 func (p *netPlayout) push(tick uint32, state netSnapshot) {
 	p.mu.Lock()
@@ -479,9 +499,15 @@ func (p *netPlayout) next() (netSnapshot, bool) {
 		p.noteHold()
 	case lag > p.delay+2*netPlayoutMaxDelay:
 		p.playTick = newest - p.delay // far behind (stall): jump
-	case lag > p.delay+2:
-		p.playTick++ // running behind: skip one frame to catch up
+	case lag > p.delay+2 && p.updates-p.lastSkip >= netPlayoutSkipInterval(lag-p.delay):
+		// Running behind: skip one frame to catch up, gently (the world
+		// never fast-forwards at double speed).
+		p.playTick++
+		p.lastSkip = p.updates
+		p.skipCount++
 	}
+	p.hist[p.histN%netPlayoutHist] = netPlayoutMark{at: time.Now(), tick: p.playTick}
+	p.histN++
 	p.calm++
 	if p.calm > 150 && p.delay > 1 { // ~5 s without underruns
 		p.delay--
@@ -509,8 +535,19 @@ func (p *netPlayout) next() (netSnapshot, bool) {
 	return interpolateNetSnapshot(a.state, b.state, alpha), true
 }
 
+// netPlayoutSkipInterval: client ticks between catch-up skips for a playout
+// running excess ticks behind its target delay (+25 % speed, +50 % when far
+// behind).
+func netPlayoutSkipInterval(excess int64) int64 {
+	if excess > 4 {
+		return netPlayoutSkipEvery / 2
+	}
+	return netPlayoutSkipEvery
+}
+
 func (p *netPlayout) noteHold() {
 	p.calm = 0
+	p.holdCount++
 	p.holds = append(p.holds, p.updates)
 	// Two underruns within ~2 s: the arrival jitter is larger than the
 	// buffer. Allow running one more tick behind before catching up.
@@ -570,9 +607,16 @@ func interpolateNetSnapshot(a, b netSnapshot, alpha float64) netSnapshot {
 const (
 	netInputHistoryFrames = 8
 	netInputQueueMax      = 32
-	netInputSilentAfter   = 300 * time.Millisecond
-	netInputBacklogKeep   = 4
-	netInputDebtMax       = 8
+	// netInputSilentAfter: a peer whose input stops for this long has its
+	// keys released. Long enough for a TCP retransmit stall on the
+	// Cloudflare path (a held key must not drop during an ordinary stall).
+	netInputSilentAfter = 500 * time.Millisecond
+	netInputBacklogKeep = 4
+	// netInputBacklogHard: backlog trimmed even while the player moves.
+	netInputBacklogHard = 12
+	// netInputRepeatMax bounds the repeated ticks remembered for one late
+	// stretch (the silent limit ends a longer one).
+	netInputRepeatMax = 15
 )
 
 // netInputButtonMask keeps the seven defined button bits (left, right, up,
@@ -643,13 +687,22 @@ type netInputReplay struct {
 	// tick has consumed. Snapshots echo it (netStateEnvelope.InputAck) so the
 	// client can replay only the frames the host has not simulated yet.
 	appliedSeq uint32
-	// debt counts host ticks that repeated `applied` while the next frame
-	// was late (at most netInputDebtMax).
-	debt     uint32
-	queue    []uint8
-	applied  uint8
-	newest   uint8
-	lastRecv time.Time
+	// repeats: ticks that repeated `applied` while the next frame was late
+	// (dry ticks) and still wait for their frames; idleRepeats: those that
+	// were no-ops (player at rest, no keys). Neither is counted in
+	// appliedSeq (settleRepeats).
+	repeats     uint32
+	idleRepeats uint32
+	queue       []uint8
+	applied     uint8
+	newest      uint8
+	lastRecv    time.Time
+	// dryTicks, forgiven and dropped count events for the F6 overlay and
+	// tests: ticks without a frame, repeated ticks not counted as frames,
+	// and backlog frames dropped.
+	dryTicks int64
+	forgiven int64
+	dropped  int64
 }
 
 func (r *netInputReplay) receive(seq uint32, frames []uint8, now time.Time) {
@@ -673,24 +726,44 @@ func (r *netInputReplay) receive(seq uint32, frames []uint8, now time.Time) {
 }
 
 // take returns the input for one host tick.
+//
+// A tick whose frame has not arrived yet (dry tick) repeats the previous
+// input; settleRepeats matches those repeated ticks with the frames once they
+// arrive. The acknowledgement (appliedSeq) only ever names frames the host
+// has consumed: a repeated tick is never counted as a frame in advance.
 func (r *netInputReplay) take(now time.Time) uint8 {
-	// Ticks that repeated the held input because the next frame was late
-	// already simulated the frames that later arrive with that same input:
-	// skip them, so a network stall does not leave the player running
-	// behind (and the client's prediction stays aligned, see ackSeq).
-	for r.debt > 0 && len(r.queue) > 0 && r.queue[0] == r.applied {
-		r.queue = r.queue[1:]
-		r.debt--
+	return r.takeAt(now, true)
+}
+
+// takeAt is take for a player whose state is known: atRest reports that a
+// step with no keys leaves it where it is (standing on a platform without
+// velocity). Repeated ticks at rest are no-ops; backlog frames are only
+// dropped at rest, because dropping a frame removes a physics step the
+// guest's prediction does run (a player in flight or sliding would be
+// corrected backwards).
+func (r *netInputReplay) takeAt(now time.Time, atRest bool) uint8 {
+	if r.repeats+r.idleRepeats > 0 && len(r.queue) > 0 {
+		r.settleRepeats()
 	}
 	if len(r.queue) == 0 {
-		r.appliedSeq = r.lastSeq
+		// appliedSeq stays: frames skipped for repeats count once the next
+		// frame is consumed, so the acknowledgement only moves on ticks that
+		// consume a frame (the guest counts the repeats from that,
+		// netPredictor.skipRepeated).
 		if r.lastRecv.IsZero() || now.Sub(r.lastRecv) > netInputSilentAfter {
 			// The client went silent (frozen, alt-tabbed on an old build,
 			// or the link stalled): never keep a key held.
 			r.applied = 0
-			r.debt = 0
-		} else if r.debt < netInputDebtMax {
-			r.debt++
+			r.repeats, r.idleRepeats = 0, 0
+		} else {
+			r.dryTicks++
+			switch {
+			case r.repeats+r.idleRepeats >= netInputRepeatMax:
+			case atRest && r.applied == 0:
+				r.idleRepeats++
+			default:
+				r.repeats++
+			}
 		}
 		return r.applied
 	}
@@ -698,8 +771,13 @@ func (r *netInputReplay) take(now time.Time) uint8 {
 	// current state. They carry no press/release, so no input is lost.
 	// A backlog of up to netInputBacklogKeep frames is normal jitter and is
 	// played out unchanged, so hold lengths (grenade charge) stay exact.
-	for len(r.queue) > netInputBacklogKeep && r.queue[0] == r.applied {
+	keep := netInputBacklogKeep
+	if !atRest || r.applied != 0 {
+		keep = netInputBacklogHard
+	}
+	for len(r.queue) > keep && r.queue[0] == r.applied {
 		r.queue = r.queue[1:]
+		r.dropped++
 	}
 	r.applied = r.queue[0]
 	r.queue = r.queue[1:]
@@ -707,9 +785,42 @@ func (r *netInputReplay) take(now time.Time) uint8 {
 	return r.applied
 }
 
+// settleRepeats matches the ticks repeated while frames were late with the
+// frames that have arrived now:
+//
+//   - Repeats that were no-ops (player standing still, no keys) are simply
+//     forgiven: the late frames are all simulated after them, so a jump
+//     pressed then starts exactly on its frame, and the frames left queued
+//     are a cushion that keeps the next frame from being late.
+//   - Other repeats stood in for the late frames: a late frame the repeated
+//     input covers (the same keys, or some of them let go: UP released in
+//     mid-air changes nothing) was in effect simulated already and is
+//     skipped, so the acknowledgement jumps over it and stays exact.
+//   - A late frame that presses a new key (a jump or a turn during a stall)
+//     is simulated on its own frame; the repeats left stay extra steps.
+//
+// The old rule counted every repeated tick in the acknowledgement as the
+// next frame before it arrived. When that frame then pressed something, the
+// host simulated the press one tick after the frame the acknowledgement
+// named. With input arriving right at the host's tick boundary (typical over
+// the Internet) that happened to most jumps, double jumps and starts, and the
+// guest's prediction was corrected backwards each time: the "heavy" jump.
+func (r *netInputReplay) settleRepeats() {
+	r.forgiven += int64(r.idleRepeats)
+	r.idleRepeats = 0
+	covered := func(f uint8) bool { return f&^r.applied == 0 }
+	for r.repeats > 0 && len(r.queue) > 0 && covered(r.queue[0]) {
+		r.queue = r.queue[1:]
+		r.repeats--
+	}
+	if r.repeats > 0 && len(r.queue) > 0 {
+		r.forgiven += int64(r.repeats)
+		r.repeats = 0
+	}
+}
+
 // ackSeq is the input acknowledgement sent with snapshots: the newest frame
-// the host state accounts for. Repeated ticks (debt) stand for the frames
-// that were late, so the client does not replay them on top.
+// the host state accounts for (see settleRepeats).
 func (r *netInputReplay) ackSeq() uint32 {
-	return r.appliedSeq + r.debt
+	return r.appliedSeq
 }

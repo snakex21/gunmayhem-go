@@ -51,9 +51,15 @@ func (g *Game) netDebugLines(now time.Time) []string {
 		if rtt, ok := s.hostRTTMillis(); ok {
 			ping = fmt.Sprintf("%d ms", rtt)
 		}
+		dilation := "..."
+		if d, ok := s.playout.timeDilation(now); ok {
+			dilation = fmt.Sprintf("%.0f%%", d*100)
+		}
+		holds, skips := s.playout.counters()
 		lines = append(lines,
 			fmt.Sprintf("SNAP %.0f/s  jitter %.0f ms  max gap %.0f ms  PING %s", rate, jitter, gap, ping),
-			fmt.Sprintf("BUFFER %d ahead  playout delay %d ticks", buffered, delay))
+			fmt.Sprintf("PLAYOUT delay %d ticks (%d ms)  ahead %d  speed %s  holds %d  skips %d",
+				delay, delay*1000/TicksPerSecond, buffered, dilation, holds, skips))
 		st := g.netPredict.stats
 		pred := "ON"
 		if g.netPredict.disabled {
@@ -61,8 +67,12 @@ func (g *Game) netDebugLines(now time.Time) []string {
 		} else if !g.netPredict.lastAppliedOK {
 			pred = "IDLE"
 		}
-		lines = append(lines, fmt.Sprintf("PREDICT %s  unacked %d  err %.1f px  max %.1f  blend %.1f  snaps %d",
-			pred, st.unacked, st.lastError, st.maxError, st.offset, st.snaps))
+		simRate := g.netPredict.steps.rate(now)
+		lines = append(lines, fmt.Sprintf("PREDICT %s  own sim %.0f tps  unacked %d  last corr %.1f px  max %.1f  blend %.1f  snaps %d",
+			pred, simRate, st.unacked, st.lastError, st.maxError, st.offset, st.snaps))
+		if g.slowMo.active() || g.slowMo.acc > 0 {
+			lines = append(lines, fmt.Sprintf("SLOW-MO %d ticks left", g.slowMo.left))
+		}
 	case netplayHost:
 		s.peersMu.RLock()
 		for _, id := range sortedPeerIDs(s.peers) {
@@ -71,10 +81,9 @@ func (g *Game) netDebugLines(now time.Time) []string {
 			if rtt, ok := loadNetRTT(&p.rttMillis); ok {
 				ping = fmt.Sprintf("%d ms", rtt)
 			}
-			p.inputMu.Lock()
-			queued := len(p.input.queue)
-			p.inputMu.Unlock()
-			lines = append(lines, fmt.Sprintf("P%d  PING %s  in flight %d ticks  input queue %d", id, ping, p.inflightTicks(), queued))
+			in := p.inputStats()
+			lines = append(lines, fmt.Sprintf("P%d  PING %s  in flight %d ticks  input queue %d  late %d  forgiven %d  dropped %d",
+				id, ping, p.inflightTicks(), in.queued, in.dry, in.forgiven, in.dropped))
 		}
 		s.peersMu.RUnlock()
 	}
