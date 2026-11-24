@@ -665,54 +665,8 @@ func (a *Assets) WeaponFrame(number, frame int) *SourceRaster {
 	return r
 }
 
-// WeaponFrameForPlayer fixes AMR-2's nested gunhand export. In Flash,
-// Symbol368 immediately gotoAndStop()s on the owning player's color. FFDec's
-// flattened PNG sequence instead advances that color symbol with the gun
-// timeline, baking a different hand color into every bolt-action frame.
-func (a *Assets) WeaponFrameForPlayer(number, frame, colorIndex int) *SourceRaster {
-	base := a.WeaponFrame(number, frame)
-	if number != 81 || base == nil {
-		return base
-	}
-	// Positive values are GM1 palette indexes. Negative values encode a GM2
-	// source colour (-1..-20), used by the combined editor and GM2 campaign.
-	tint := sourcePlayerPalette[0]
-	if colorIndex < 0 {
-		n := -colorIndex
-		if n >= 1 && n < len(gm2PlayerPalette) {
-			tint = gm2PlayerPalette[n]
-		} else {
-			colorIndex = 0
-		}
-	} else if colorIndex >= 0 && colorIndex < len(sourcePlayerPalette) {
-		tint = sourcePlayerPalette[colorIndex]
-	} else {
-		colorIndex = 0
-	}
-	key := weaponPlayerColorFrameKey{Number: number, Frame: frame, Color: colorIndex}
-	if fixed, ok := a.WeaponPlayerColorFrames[key]; ok {
-		return fixed
-	}
-
-	def, ok := WeaponByNumber(number)
-	if !ok {
-		return base
-	}
-	img := decodeOriginalPNGIn("gm2", "sprites", def.SpriteDir, strconv.Itoa(frame+1)+".png")
-	if img == nil {
-		a.WeaponPlayerColorFrames[key] = base
-		return base
-	}
-	fixedImage, changed := recolorAMR2EmbeddedHand(img, frame, tint)
-	if !changed {
-		a.WeaponPlayerColorFrames[key] = base
-		return base
-	}
-	fixed := &SourceRaster{Image: ebiten.NewImageFromImage(fixedImage), Bounds: base.Bounds}
-	a.WeaponPlayerColorFrames[key] = fixed
-	return fixed
-}
-
+// amr2ExportedHandPalette is the 20-frame colour clip of the GM2 gunhand
+// (Symbol 368) as FFDec baked it into the gun frames.
 var amr2ExportedHandPalette = [...]color.NRGBA{
 	{R: 0xff, G: 0x99, B: 0xcc, A: 0xff}, {R: 0xff, G: 0x00, B: 0xff, A: 0xff},
 	{R: 0x99, G: 0x00, B: 0xcc, A: 0xff}, {R: 0xff, G: 0x5e, B: 0x5e, A: 0xff},
@@ -724,40 +678,6 @@ var amr2ExportedHandPalette = [...]color.NRGBA{
 	{R: 0x00, G: 0x66, B: 0xff, A: 0xff}, {R: 0x00, G: 0x66, B: 0x66, A: 0xff},
 	{R: 0x00, G: 0x99, B: 0x00, A: 0xff}, {R: 0x33, G: 0xcc, B: 0x66, A: 0xff},
 	{R: 0x00, G: 0xff, B: 0x00, A: 0xff}, {R: 0xcc, G: 0xff, B: 0x00, A: 0xff},
-}
-
-func recolorAMR2EmbeddedHand(src image.Image, _ int, tint color.NRGBA) (image.Image, bool) {
-	b := src.Bounds()
-	if b.Empty() {
-		return src, false
-	}
-	sourceFill, minX, minY, maxX, maxY, ok := findAMR2ExportedHand(src)
-	if !ok {
-		return src, false
-	}
-
-	out := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
-	denom := float64(sourceFill.R)*float64(sourceFill.R) + float64(sourceFill.G)*float64(sourceFill.G) + float64(sourceFill.B)*float64(sourceFill.B)
-	changed := false
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			c := color.NRGBAModel.Convert(src.At(x, y)).(color.NRGBA)
-			insideHand := x >= minX-2 && x <= maxX+2 && y >= minY-2 && y <= maxY+2
-			if insideHand && c.A > 0 && denom > 0 {
-				exactFill := c.R == sourceFill.R && c.G == sourceFill.G && c.B == sourceFill.B
-				scale := (float64(c.R)*float64(sourceFill.R) + float64(c.G)*float64(sourceFill.G) + float64(c.B)*float64(sourceFill.B)) / denom
-				shadedEdge := scale >= .15 && scale <= 1.2 && rgbDistanceFromScale(c, sourceFill, scale) <= 18
-				if exactFill || shadedEdge {
-					c.R = uint8(math.Min(255, float64(tint.R)*scale+0.5))
-					c.G = uint8(math.Min(255, float64(tint.G)*scale+0.5))
-					c.B = uint8(math.Min(255, float64(tint.B)*scale+0.5))
-					changed = true
-				}
-			}
-			out.SetNRGBA(x-b.Min.X, y-b.Min.Y, c)
-		}
-	}
-	return out, changed
 }
 
 // findAMR2ExportedHand detects the compact flat-color bolt hand directly in
@@ -791,13 +711,6 @@ func findAMR2ExportedHand(src image.Image) (fill color.NRGBA, minX, minY, maxX, 
 		ok = true
 	}
 	return
-}
-
-func rgbDistanceFromScale(c, base color.NRGBA, scale float64) float64 {
-	dr := math.Abs(float64(c.R) - float64(base.R)*scale)
-	dg := math.Abs(float64(c.G) - float64(base.G)*scale)
-	db := math.Abs(float64(c.B) - float64(base.B)*scale)
-	return math.Max(dr, math.Max(dg, db))
 }
 
 func loadJetThrustSourceParts() (base, fx *SourceRaster) {
