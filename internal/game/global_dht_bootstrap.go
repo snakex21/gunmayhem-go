@@ -184,7 +184,7 @@ func memoizedDHTLookup(ctx context.Context, host string) ([]netip.Addr, error) {
 		return addrs, nil
 	}
 	dhtDNSMemo.Unlock()
-	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip4", host)
+	addrs, err := lookupIPv4WithDoHFallback(ctx, host)
 	if err != nil || len(addrs) == 0 {
 		if err == nil {
 			err = errors.New("no IPv4 address")

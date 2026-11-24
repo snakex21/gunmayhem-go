@@ -380,7 +380,10 @@ func (g *Game) StartNetClientServer(server multiplayerServerInfo) (finalErr erro
 			address = strings.TrimSpace(server.Address)
 		}
 		networkDiagnostic("JOIN path=cloudflare selected tunnel=%s advertised=%s", address, server.Address)
-		s, err := newClientNetplayCloudflare(address, "", 8*time.Second)
+		// A listed tunnel was healthy for its host, but the guest's resolver
+		// may still lag behind: retry briefly instead of failing at once.
+		ctx, progress := g.netJoinContext()
+		s, err := newClientNetplayCloudflareWait(ctx, address, "", cloudflareDialAttemptTime, min(cloudflareJoinReachWait, 30*time.Second), progress)
 		if err != nil {
 			networkDiagnostic("JOIN path=cloudflare dial failed tunnel=%s err=%v", address, err)
 			return err

@@ -1,8 +1,10 @@
 package game
 
 import (
+	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -201,6 +203,30 @@ type pendingNetJoin struct {
 	started   time.Time
 	done      chan netJoinResult
 	onSuccess func()
+	cancel    context.CancelFunc
+	// progress is a status line from the connecting goroutine (for example
+	// "waiting for the host's tunnel"); empty while it just connects.
+	progress atomic.Pointer[string]
+}
+
+// netJoinHooks lets a background join report progress and be cancelled. It is
+// set only on the scratch Game an async join connects with.
+type netJoinHooks struct {
+	ctx      context.Context
+	progress func(string)
+}
+
+// netJoinContext returns the join's cancel context and progress callback, or
+// a background context and nil for synchronous callers.
+func (g *Game) netJoinContext() (context.Context, func(string)) {
+	if g == nil || g.netJoinHooks == nil {
+		return context.Background(), nil
+	}
+	ctx := g.netJoinHooks.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return ctx, g.netJoinHooks.progress
 }
 
 // startNetClientFromInput dispatches a join field value to the right client
@@ -232,18 +258,24 @@ func (g *Game) beginAsyncNetJoin(target string, connect func(scratch *Game) erro
 		return
 	}
 	_ = g.CloseNetplay()
+	ctx, cancel := context.WithCancel(context.Background())
 	job := &pendingNetJoin{
 		target:    target,
 		started:   time.Now(),
 		done:      make(chan netJoinResult, 1),
 		onSuccess: onSuccess,
+		cancel:    cancel,
 	}
 	visibility, scope := g.onlineSessionVisibility, g.onlineSessionScope
 	g.pendingNetJoin = job
 	g.multiplayerFocus = false
 	networkDiagnostic("JOIN async start target=%s", target)
 	go func() {
+		defer cancel()
 		scratch := &Game{onlineSessionVisibility: visibility, onlineSessionScope: scope}
+		scratch.netJoinHooks = &netJoinHooks{ctx: ctx, progress: func(text string) {
+			job.progress.Store(&text)
+		}}
 		var err error
 		func() {
 			defer func() {
@@ -277,6 +309,10 @@ func (g *Game) refreshPendingNetJoinMessage() {
 		target = target[:45] + "..."
 	}
 	seconds := int(time.Since(job.started).Seconds())
+	if p := job.progress.Load(); p != nil && *p != "" {
+		g.multiplayerMessage = fmt.Sprintf("%s... %ds (ESC TO CANCEL)", *p, seconds)
+		return
+	}
 	g.multiplayerMessage = fmt.Sprintf("CONNECTING TO %s... %ds (ESC TO CANCEL)", strings.ToUpper(target), seconds)
 }
 
@@ -288,6 +324,9 @@ func (g *Game) cancelPendingNetJoin() {
 		return
 	}
 	g.pendingNetJoin = nil
+	if job.cancel != nil {
+		job.cancel()
+	}
 	go func() {
 		if result := <-job.done; result.session != nil {
 			_ = result.session.Close()

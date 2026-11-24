@@ -57,6 +57,33 @@ For the most reliable experimental Internet flow, the host chooses **INTERNET + 
 
 The Quick Tunnel uses outbound TCP/UDP `7844` for the tunnel and HTTPS/TCP `443` for the public health check and WSS connection. No router port-forwarding is required. Creating the session no longer waits on the game screen for Cloudflare readiness: the UI returns immediately and publishes an OPEN session only after the public endpoint becomes healthy. The endpoint is temporary and must not be treated as a permanent server address. Internet + OPEN relies on the experimental DHT directory and may fail when UDP/DHT discovery is blocked; use an invite code when possible.
 
+A fresh `*.trycloudflare.com` name needs a few seconds to tens of seconds before every DNS resolver knows it, and some resolvers (mobile hotspots, VPNs, the Windows DNS cache) keep an early "no such host" answer for a while. The game therefore looks the tunnel name up with the system resolver and with DNS-over-HTTPS (Cloudflare `1.1.1.1` and Google `8.8.8.8`, reached over HTTPS port 443) at the same time and connects to the first address it gets, keeping the real tunnel name for TLS. When no resolver knows the name yet (a resolver asked too early keeps answering "no such host" for about 60 seconds - measured on a home router), it connects to the addresses of `trycloudflare.com` itself: Cloudflare's edge picks the tunnel by its name, so this works about a second after the tunnel starts. The host's own readiness check uses those addresses first, so it never asks DNS for the new name too early. If this PC's DNS server is a local address such as `127.0.0.2` (left by a VPN or DNS-proxy program), the join error says so; set the network's DNS to automatic or `1.1.1.1`, or turn that VPN fully on. DHT router names are resolved the same way. The host shows the `GMT1-...` code only after its own tunnel answers through Cloudflare's edge. A guest whose tunnel is not reachable yet does not fail at once: the join screen says **WAITING FOR THE HOST'S TUNNEL** and retries for up to 90 seconds (ESC cancels). An HTTP(S) proxy set in `HTTPS_PROXY` is used for the WSS connection. If the first cloudflared attempt fails, the host retries with `--protocol http2` (TCP 7844 only), for networks that block UDP. `data/network.log` records each try (`JOIN cloudflare not reachable yet`, `CLOUDFLARE wss connected host=... via=<resolver> <ip>`).
+
+### Join diagnostics on the guest's PC
+
+If a `GMT1-...` code does not work, the guest can run (in a Command Prompt in the game folder, while the host keeps the session open):
+
+```
+GunMayhem.exe --net-diag GMT1-XXXX-XXXX.YYYYYYYY
+```
+
+The game window does not open. The check takes a few seconds, writes `data\net_diag.txt` and opens it in Notepad. It lists this PC's DNS servers (and warns about a local `127.x` DNS proxy left by a VPN), proxy settings, whether Cloudflare WARP is on, what every resolver answers for the tunnel name (system, DNS-over-HTTPS, plain DNS to 1.1.1.1/8.8.8.8, IPv4 and IPv6), TCP + TLS to every address with timings and the certificate issuer (a foreign issuer means HTTPS interception), the tunnel's `/healthz` answer (204 = the host's tunnel is up, 530 = not connected), the WebSocket upgrade status, and finally a real join that leaves at once (the host briefly sees a player join and leave). Send that file to the host when asking for help.
+
+When joining, the game tries IPv4 addresses first (4 s per address) and IPv6 after them, falls back to the `trycloudflare.com` addresses if the ones from DNS do not connect, tries a direct connection when the `HTTPS_PROXY` proxy fails, and logs every resolver answer, address, TLS result and upgrade status to `data/network.log` (lines starting with `JOIN`).
+
+### Live Internet self-test (developers)
+
+A real end-to-end test of the invite path over the Internet: it starts a host with the bundled cloudflared, waits for the `GMT1-...` code the host would show, joins with only that code (DNS of the fresh name, TLS and WSS out to Cloudflare's edge and back through the tunnel), runs 30 Hz snapshots and inputs, leaves, and logs when the fresh name became resolvable through the system resolver, plain DNS to 1.1.1.1/8.8.8.8 and DNS-over-HTTPS:
+
+```
+set GUNMAYHEM_LIVE_TUNNEL_TEST=1
+set GUNMAYHEM_CLOUDFLARED=<repo>\build\tools\cloudflared.exe
+set GUNMAYHEM_LIVE_RUNS=3
+go test ./internal/game -run TestLiveInternetTunnelSelfTest -v -count=1 -timeout 30m
+```
+
+Options: `GUNMAYHEM_LIVE_SECONDS` (default 60), `GUNMAYHEM_LIVE_JOIN_EARLY=1` (the guest uses the code as soon as cloudflared prints the name, before it is in DNS), `GUNMAYHEM_LIVE_GUEST_RESOLVERS=doh|system` (limit the guest to one kind of lookup, e.g. to imitate a network whose DNS fails). To run host and guest as two separate processes, start the same command twice with `GUNMAYHEM_LIVE_TUNNEL_ROLE=host` and `GUNMAYHEM_LIVE_TUNNEL_ROLE=guest` and the same `GUNMAYHEM_LIVE_TUNNEL_CODE_FILE=<path>`. A guest on this PC shares this PC's network, so the test proves the tunnel and edge path but not a different ISP's DNS; for that, run the guest role on the other PC.
+
 The public (OPEN) Internet list needs outbound UDP to the Mainline DHT. Some VPNs, mobile hotspots and filtering DNS resolvers block it. The browser then shows one line, "PUBLIC INTERNET LIST UNAVAILABLE", with a **RETRY** button; LAN sessions stay listed and invite codes keep working, because a `GMT1-...` code connects over HTTPS/WSS and never touches the DHT. A host whose OPEN session cannot be listed sees **OPEN LISTING FAILED** in the lobby's SESSION tab together with an invite link to send instead. Even a successfully listed OPEN Internet session shows a **DIRECT LINK** (`GMT1-...`) in the SESSION tab: send it to friends who do not see the session in their browser (typical on mobile hotspots and VPNs). Copy codes with **COPY LINK** / CTRL+C and paste them with CTRL+V rather than retyping them; a hand-typed `0`, `1` or `8` in the part after the dot is read as `O`, `I` or `B`. The game remembers DHT nodes that answered (`data/dht_nodes.json`) and also carries fixed router addresses, so a resolver that refuses the router names alone no longer stops discovery. Details go to `data/network.log` (lines starting with `BROWSER global` and `P2P DHT announce`).
 
 Quick Tunnel traffic passes through Cloudflare. Do not share an invite code publicly: possession of the code grants access to the session.

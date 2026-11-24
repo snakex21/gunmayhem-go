@@ -20,6 +20,11 @@ import (
 var windowIconPNG []byte
 
 func main() {
+	// --net-diag <GMT1 code or URL>: Internet join diagnostics, written to
+	// data\net_diag.txt and opened in Notepad; no game window.
+	if game.HandleNetDiagMode(os.Args[1:]) {
+		return
+	}
 	if handled, err := networksetup.HandleSpecialMode(os.Args[1:]); handled {
 		if err != nil {
 			log.Printf("configure LAN networking: %v", err)

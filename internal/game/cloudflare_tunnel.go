@@ -22,12 +22,16 @@ import (
 )
 
 const (
-	cloudflareNetplayPath       = "/gm/netplay"
-	cloudflareNetplayProtocol   = "gunmayhem-netplay-v1"
-	cloudflareInviteCodePrefix  = "GMT1-"
-	cloudflareTunnelHostSuffix  = ".trycloudflare.com"
-	cloudflareTunnelURLMaxLen   = 160
-	cloudflareTunnelStartWindow = 30 * time.Second
+	cloudflareNetplayPath      = "/gm/netplay"
+	cloudflareNetplayProtocol  = "gunmayhem-netplay-v1"
+	cloudflareInviteCodePrefix = "GMT1-"
+	cloudflareTunnelHostSuffix = ".trycloudflare.com"
+	cloudflareTunnelURLMaxLen  = 160
+	// cloudflareTunnelStartWindow is one attempt's budget from process start to
+	// a healthy public URL. Fresh trycloudflare names can take 20-40 s to
+	// resolve on some networks; restarting cloudflared then only produces a
+	// new, equally fresh name.
+	cloudflareTunnelStartWindow = 45 * time.Second
 	// cloudflareInviteKeyLen is the base32 length of a 16-byte session key.
 	cloudflareInviteKeyLen = 26
 
@@ -217,7 +221,14 @@ func (t *cloudflareQuickTunnel) startProcess(attempt int) error {
 	if t == nil || t.executable == "" || t.origin == "" {
 		return errors.New("Cloudflare tunnel is not configured")
 	}
-	cmd := exec.Command(t.executable, "tunnel", "--url", t.origin, "--no-autoupdate")
+	args := []string{"tunnel", "--url", t.origin, "--no-autoupdate"}
+	if attempt > 1 {
+		// A retry is often caused by a network that blocks UDP 7844 (QUIC).
+		// cloudflared falls back to HTTP/2 by itself, but only after its QUIC
+		// dials time out; ask for HTTP/2 (TCP 7844) straight away.
+		args = append(args, "--protocol", "http2")
+	}
+	cmd := exec.Command(t.executable, args...)
 	configureCloudflaredProcess(cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -512,8 +523,10 @@ func probeCloudflareTunnelHealth(ctx context.Context, publicURL string) error {
 		return err
 	}
 	req.Header.Set("Cache-Control", "no-cache")
-	client := &http.Client{Timeout: 2 * time.Second}
-	resp, err := client.Do(req)
+	// The probe resolves the fresh hostname with the system resolver and
+	// DNS-over-HTTPS in parallel (cloudflare_dial.go): a resolver that cached
+	// an early NXDOMAIN must not make the host restart a working tunnel.
+	resp, err := cloudflareHealthHTTPClient.Do(req)
 	if err != nil {
 		return err
 	}
@@ -637,8 +650,8 @@ func (t *cloudflareQuickTunnel) WaitReady(timeout time.Duration) (string, error)
 			if probeTimeout <= 0 {
 				return "", timedOut()
 			}
-			if probeTimeout > 2*time.Second {
-				probeTimeout = 2 * time.Second
+			if probeTimeout > 4*time.Second {
+				probeTimeout = 4 * time.Second
 			}
 			probeCtx, cancel := context.WithTimeout(context.Background(), probeTimeout)
 			healthErr := probeCloudflareTunnelHealth(probeCtx, publicURL)
@@ -819,9 +832,14 @@ func (g *Game) StartNetClientCloudflareInvite(code string) error {
 		return err
 	}
 	_ = g.CloseNetplay()
-	s, err := newClientNetplayCloudflare(wsURL, sessionKey, 8*time.Second)
+	ctx, progress := g.netJoinContext()
+	networkDiagnostic("JOIN path=cloudflare invite tunnel=%s wait=%v system_dns=%v", wsURL, cloudflareJoinReachWait, systemDNSServersFunc())
+	s, err := newClientNetplayCloudflareWait(ctx, wsURL, sessionKey, cloudflareDialAttemptTime, cloudflareJoinReachWait, progress)
 	if err != nil {
 		return err
+	}
+	if progress != nil {
+		progress("")
 	}
 	if err := waitForClientHandshake(s, netHandshakeTimeout+time.Second); err != nil {
 		_ = s.Close()
@@ -835,26 +853,41 @@ func (g *Game) StartNetClientCloudflareInvite(code string) error {
 
 // cloudflareWebSocketDial opens the guest's WSS connection. Tests point it at
 // a local gateway; the invite path uses nothing else (no DHT, no UDP).
-var cloudflareWebSocketDial = func(ctx context.Context, config *websocket.Config) (*websocket.Conn, error) {
-	return config.DialContext(ctx)
-}
+var cloudflareWebSocketDial = dialCloudflareWebSocket
 
 // explainCloudflareDialError turns a failed DNS lookup of the tunnel hostname
 // into advice: the raw "no such host" says nothing to a player.
 func explainCloudflareDialError(host string, err error) error {
+	explained := explainCloudflareDialErrorCore(host, err)
+	if hint := systemDNSLoopbackHint(); hint != "" {
+		return fmt.Errorf("%w (%s)", explained, hint)
+	}
+	return explained
+}
+
+func explainCloudflareDialErrorCore(host string, err error) error {
 	inner := err
 	var dialErr *websocket.DialError
 	if errors.As(err, &dialErr) && dialErr.Err != nil {
 		inner = dialErr.Err
 	}
 	var dnsErr *net.DNSError
-	if (errors.As(inner, &dnsErr) && dnsErr.IsNotFound) || strings.Contains(inner.Error(), "no such host") {
+	if errors.Is(inner, errTunnelHostNotFound) || (errors.As(inner, &dnsErr) && dnsErr.IsNotFound) || strings.Contains(inner.Error(), "no such host") {
 		return fmt.Errorf("connect through Cloudflare: %s does not exist - the host closed or restarted the session (ask for a new code), the code is mistyped, or your DNS/VPN blocks trycloudflare.com: %w", host, err)
+	}
+	if errors.Is(inner, websocket.ErrBadStatus) || strings.Contains(inner.Error(), "bad status") {
+		return fmt.Errorf("connect through Cloudflare: Cloudflare answered for %s but the host's tunnel is not connected - the host closed or restarted the session (ask for a new code) or its Internet connection dropped: %w", host, err)
 	}
 	return fmt.Errorf("connect through Cloudflare: %w", err)
 }
 
 func newClientNetplayCloudflare(rawURL, sessionKey string, timeout time.Duration) (*netplaySession, error) {
+	return newClientNetplayCloudflareWait(context.Background(), rawURL, sessionKey, timeout, 0, nil)
+}
+
+// newClientNetplayCloudflareWait dials the tunnel, retrying for up to wait
+// while it is not reachable yet (wait 0 = a single attempt).
+func newClientNetplayCloudflareWait(ctx context.Context, rawURL, sessionKey string, timeout, wait time.Duration, progress func(string)) (*netplaySession, error) {
 	wsURL, err := normalizeCloudflareTunnelURL(rawURL)
 	if err != nil {
 		return nil, err
@@ -867,9 +900,7 @@ func newClientNetplayCloudflare(rawURL, sessionKey string, timeout time.Duration
 		return nil, err
 	}
 	config.Protocol = []string{cloudflareNetplayProtocol}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	conn, err := cloudflareWebSocketDial(ctx, config)
+	conn, err := dialCloudflareWithWait(ctx, config, timeout, wait, progress)
 	if err != nil {
 		return nil, explainCloudflareDialError(config.Location.Hostname(), err)
 	}

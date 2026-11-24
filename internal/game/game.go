@@ -317,6 +317,7 @@ type Game struct {
 	p2pHost                        *p2pQUICHost
 	cloudflareTunnel               *cloudflareQuickTunnel
 	pendingNetJoin                 *pendingNetJoin // async join in progress (online_ux.go)
+	netJoinHooks                   *netJoinHooks   // set on the scratch Game of an async join
 	inviteCopyFeedback             string
 	inviteCopyFeedbackUntil        time.Time
 	runnableUnfocused              bool   // last value passed to ebiten.SetRunnableOnUnfocused
