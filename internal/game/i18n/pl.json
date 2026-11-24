@@ -1325,7 +1325,7 @@
   "opt.music.title": "GŁOŚNOŚĆ MUZYKI",
   "opt.power": "OSZCZĘDZANIE ENERGII",
   "opt.power.info": "Odświeżaj obraz tylko, gdy gra posunie się naprzód (30 klatek na sekundę). Oszczędza baterię, ale wyłącza PŁYNNY RUCH.",
-  "opt.publist": "LISTA PUBLICZNA (INTERNET)",
+  "opt.publist": "LISTA PUBLICZNA",
   "opt.publist.info": "Twoje OTWARTE sesje internetowe są też ogłaszane na publicznych brokerach MQTT (broker.emqx.io, test.mosquitto.org; bezpieczne WebSockety) i w publicznej usłudze ntfy.sh, a lista serwerów czyta te listy, więc sesje są widoczne w sieciach blokujących listę P2P (DHT). Wysyłane są: nazwa sesji, tryb, liczba graczy, tymczasowy adres tunelu i wersja gry - bez nazw graczy i adresów IP. Sesje z ZAPROSZENIEM i LAN nigdy nie są ogłaszane. Wyłączone: gra nigdy nie łączy się z tymi usługami.",
   "opt.publist.title": "LISTA PUBLICZNA PRZEZ USŁUGI INTERNETOWE (MQTT, ntfy.sh)",
   "opt.quality": "JAKOŚĆ",

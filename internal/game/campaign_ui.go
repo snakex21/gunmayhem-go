@@ -692,7 +692,7 @@ func (g *Game) drawCampaignListInfo(ctx *uiCtx, set, level int) {
 	y += 24
 	rows := [][2]string{{tr("camp.row.mode"), info.mode}, {tr("camp.row.lives"), info.lives}}
 	for _, row := range rows {
-		uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMuted, r.X+14, y, uiAlignLeft)
+		uiTextFit(ctx.dst, row[0], true, uiSizeHint, 58, uiTextMuted, r.X+14, y, uiAlignLeft)
 		uiTextFit(ctx.dst, row[1], true, uiSizeHint, r.W-90, uiTextLight, r.X+76, y, uiAlignLeft)
 		y += 19
 	}
@@ -865,7 +865,7 @@ func (g *Game) drawCampaignBriefingCard(ctx *uiCtx, set, level int, info campaig
 		rows = append(rows, [2]string{tr("camp.row.returns"), info.returns})
 	}
 	for _, row := range rows {
-		uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMutedDk, x, y, uiAlignLeft)
+		uiTextFit(ctx.dst, row[0], true, uiSizeHint, 92, uiTextMutedDk, x, y, uiAlignLeft)
 		uiTextFit(ctx.dst, row[1], true, uiSizeHint, w-96, uiTextDark, x+96, y, uiAlignLeft)
 		y += 19
 	}

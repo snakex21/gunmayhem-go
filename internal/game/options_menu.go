@@ -204,7 +204,7 @@ func (g *Game) optionsRow(ctx *uiCtx, i int, label, controlID string) Rect {
 		if active {
 			uiFillRect(ctx.dst, Rect{X: row.X, Y: row.Y + 6, W: 4, H: row.H - 12}, uiOrange)
 		}
-		uiText(ctx.dst, label, true, uiSizeButton, uiTextLight, row.X+16, row.Y+row.H/2, uiAlignLeft)
+		uiTextFit(ctx.dst, label, true, uiSizeButton, optionsControlRect(i).X-row.X-24, uiTextLight, row.X+16, row.Y+row.H/2, uiAlignLeft)
 	}
 	return optionsControlRect(i)
 }

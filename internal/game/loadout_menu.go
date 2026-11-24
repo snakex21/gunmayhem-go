@@ -635,7 +635,7 @@ func drawLoadoutGearRows(dst *ebiten.Image, cfg CustomPlayerConfig, x, firstMid,
 	}
 	for i, row := range rows {
 		mid := firstMid + float64(i)*step
-		uiText(dst, row[0], true, uiSizeHint, labelClr, x, mid, uiAlignLeft)
+		uiTextFit(dst, row[0], true, uiSizeHint, 80, labelClr, x, mid, uiAlignLeft)
 		uiTextFit(dst, strings.ToUpper(row[1]), true, uiSizeHint, w-86, valueClr, x+84, mid, uiAlignLeft)
 	}
 }

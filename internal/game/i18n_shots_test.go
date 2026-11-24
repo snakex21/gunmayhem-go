@@ -106,6 +106,8 @@ func i18nShots() []i18nShot {
 		}},
 		{"zombie_shop", func(t *testing.T, screen *ebiten.Image) {
 			g := newZombieTestGame(t, 0, [4]int{1, 0, 0, 0})
+			g.players[0].RemoteControlled = false
+			g.zombie.hostPlayer(g.players[0].ID).remote = false
 			g.zombie.hud.Phase = zombiePhaseBreak
 			g.zombieSetShopOpen(g.players[0], true)
 			g.Draw(screen)

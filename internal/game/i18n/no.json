@@ -1314,7 +1314,7 @@
   "opt.music.title": "MUSIKKVOLUM",
   "opt.power": "STRØMSPARING",
   "opt.power.info": "Tegn bare på nytt når spillet har gått videre (30 bilder per sekund). Sparer batteri, men slår av MYK BEVEGELSE.",
-  "opt.publist": "OFFENTLIG LISTE (INTERNETT)",
+  "opt.publist": "OFFENTLIG LISTE",
   "opt.publist.info": "Dine ÅPNE internettøkter kunngjøres også på offentlige MQTT-meglere (broker.emqx.io, test.mosquitto.org; sikre WebSockets) og på den offentlige tjenesten ntfy.sh, og serverlisten leser disse listene, slik at økter vises på nettverk som blokkerer P2P-listen (DHT). Sendes: øktnavn, modus, antall spillere, den midlertidige tunneladressen og spillversjonen - ingen spillernavn eller IP-adresser. INVITASJONSKODE- og LAN-økter kunngjøres aldri. Av: spillet kontakter aldri disse tjenestene.",
   "opt.publist.title": "OFFENTLIG LISTE VIA INTERNETTJENESTER (MQTT, ntfy.sh)",
   "opt.quality": "KVALITET",

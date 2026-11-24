@@ -1314,7 +1314,7 @@
   "opt.music.title": "VOLUME MUSICA",
   "opt.power": "RISPARMIO",
   "opt.power.info": "Ridisegna solo quando il gioco avanza (30 fotogrammi al secondo). Risparmia batteria, ma disattiva MOTO FLUIDO.",
-  "opt.publist": "ELENCO PUBBLICO (INTERNET)",
+  "opt.publist": "ELENCO PUBBLICO",
   "opt.publist.info": "Le tue sessioni Internet con accesso APERTA vengono annunciate anche su broker MQTT pubblici (broker.emqx.io, test.mosquitto.org; WebSocket sicuri) e sul servizio pubblico ntfy.sh, e l'elenco server legge quegli elenchi, così le sessioni compaiono anche su reti che bloccano l'elenco P2P (DHT). Dati inviati: nome sessione, modalità, numero di giocatori, indirizzo temporaneo del tunnel e versione del gioco - nessun nome di giocatore né indirizzo IP. Le sessioni con CODICE INVITO e quelle LAN non vengono mai annunciate. Disattivato: il gioco non contatta mai quei servizi.",
   "opt.publist.title": "ELENCO PUBBLICO TRAMITE SERVIZI INTERNET (MQTT, ntfy.sh)",
   "opt.quality": "QUALITÀ",

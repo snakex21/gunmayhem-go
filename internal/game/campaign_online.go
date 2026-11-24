@@ -680,7 +680,7 @@ func (g *Game) drawCampaignOnlineInfo(ctx *uiCtx, set, level int) {
 	}
 	rows := [][2]string{{tr("camp.row.map"), strings.ToUpper(info.mapName)}, {tr("camp.row.mode"), info.mode}, {tr("camp.row.lives"), info.lives}, {tr("camp.row.players"), players}}
 	for _, row := range rows {
-		uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMuted, x, y, uiAlignLeft)
+		uiTextFit(ctx.dst, row[0], true, uiSizeHint, 66, uiTextMuted, x, y, uiAlignLeft)
 		uiTextFit(ctx.dst, row[1], true, uiSizeHint, w-70, uiTextLight, x+70, y, uiAlignLeft)
 		y += 19
 	}

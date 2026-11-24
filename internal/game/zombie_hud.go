@@ -150,11 +150,15 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 	}
 	uiText(screen, strconv.Itoa(max(zp.HP, 0)), true, uiSizeHint, uiTextLight, bar.X+bar.W+6, bar.Y+bar.H/2, uiAlignLeft)
 	// Throwables and self-revives.
+	right := r.X + r.W - 8
 	if p != nil {
-		uiText(screen, trf("zhud.grenades", "n", p.Grenades), true, uiSizeHint, uiTextMuted, r.X+r.W-8, bar.Y+bar.H/2, uiAlignRight)
+		grenades := trf("zhud.grenades", "n", p.Grenades)
+		uiText(screen, grenades, true, uiSizeHint, uiTextMuted, right, bar.Y+bar.H/2, uiAlignRight)
+		right -= uiMeasure(true, uiSizeHint, grenades) + 8
 	}
 	if zp.SelfRevives > 0 {
-		uiText(screen, trf("zhud.self_revives", "n", zp.SelfRevives), true, uiSizeHint, uiOK, r.X+146, bar.Y+bar.H/2, uiAlignLeft)
+		// Left of the throwables count, never over it (longer translations).
+		uiTextFit(screen, trf("zhud.self_revives", "n", zp.SelfRevives), true, uiSizeHint, right-(r.X+146), uiOK, right, bar.Y+bar.H/2, uiAlignRight)
 	}
 	// Weapon and ammo.
 	if p != nil {

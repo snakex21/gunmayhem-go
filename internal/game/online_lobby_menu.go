@@ -881,7 +881,7 @@ func (g *Game) buildOnlinePlayerCard(ctx *uiCtx, slot int) {
 			}
 			for i, row := range rows {
 				mid := r.Y + 240 + float64(i)*18
-				uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMutedDk, x, mid, uiAlignLeft)
+				uiTextFit(ctx.dst, row[0], true, uiSizeHint, 58, uiTextMutedDk, x, mid, uiAlignLeft)
 				uiTextFit(ctx.dst, strings.ToUpper(row[1]), true, uiSizeHint, w-62, uiTextDark, x+62, mid, uiAlignLeft)
 			}
 		}
