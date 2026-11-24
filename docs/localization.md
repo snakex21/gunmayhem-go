@@ -86,6 +86,52 @@ screen prefix (`main.`, `opt.`, `cust.`, `lo.`, `ob.`, `on.`, `zs.`, `camp.`,
 4. Look at the screens: `GUNMAYHEM_ART_SHOTS=<dir> GUNMAYHEM_I18N_SHOTS=pl,de go test ./internal/game -run XXX`
    writes screenshots of the main screens in the listed languages.
 
+## Translator notes (shared decisions for all languages)
+
+- **DUCK SURVIVAL** (Custom Game mode, `cust.mode.*`, `camp.mode.survival`):
+  survive against waves of enemy **ducks** (the animal; the duck enemies of the
+  original Gun Mayhem). Not "dodging" or crouching.
+- **ENEMY RETURNS** (`camp.row.returns`, EXTRA briefing): how many times the
+  enemies respawn in the mission (enemy respawn count).
+- **HUMAN** (`camp.card.human`, `lo.human`): a human player, as opposed to an
+  AI bot.
+- **EASY / MODERATE / HARD AI** (GM2 mission titles): bot difficulty levels;
+  use the same difficulty words as the AI difficulty options in Custom Game.
+- **Weapon names**: real model names stay (Colt M1911A1, KS-23, HIMARS,
+  Javelin, MG42, ...). Generic nouns are translated: baseball bat, harpoon gun,
+  leaf blower (`weapon.baseball_bat.name`, `weapon.harpoon_gun.name`,
+  `weapon.leaf_blower.name`). Grenade model designations stay in Latin script
+  in every language (F-1, M24, MK 2, RGD-5); only an added country/word may be
+  translated.
+- **Perks** (`perk.*`, `rules.perk.*`): GUN SPAWN = you respawn holding a
+  random gun instead of the starting handgun ("spawn with a gun"; not "gun
+  birth"). MINI GUN = one in three crate pickups becomes the minigun (the
+  weapon; write it as the normal word for "minigun" in the language, same
+  word everywhere). EXTRA NADES = +2 throwables per spawn.
+- **Kill-feed verbs** (`killfeed.*`, short, one word if possible, shown as
+  "KILLER verb VICTIM"): KILLED = normal knock-off; CHEAPSHOT'd = the victim
+  was killed within 4 seconds of respawning (spawn kill, "cheap shot");
+  EXPLODED = the victim died from a grenade/explosion hit; GREEDYKILLED =
+  the victim was killed while carrying a gun just grabbed from a crate
+  (punished for being greedy).
+- **Short badges stay verbatim**: `P{n}`, `P{id}`, `R{n}`, `H{humans}/{max}`,
+  `AI`, `NET`, `X2`. They are tags, not words.
+- **Fixed keyboard keys stay as printed on the key**: ESC, ENTER (as a key),
+  TAB, F1-F12, PAGE UP, PAGE DOWN, Q / E.
+- **Player controls are translated** with the same words as Options > CONTROLS
+  (`ctl.*`): UP, DOWN, LEFT, RIGHT, SHOOT, GRENADE, ABILITY. This covers
+  "DOWN: OPEN DOOR" (press your DOWN control), the zombie shop hint
+  ("UP/DOWN pick ... SHOOT buy") and menu hints such as "LEFT / RIGHT switch".
+- **DOWN as a state** (`zhud.down_timer`, `zombie.player_down`,
+  `zshop.msg.down`) means a zombie-mode player who was knocked down and waits
+  for a revive ("downed"); it is not the DOWN control.
+- Button names quoted inside sentences (JOIN, COPY LINK, READY, ...) and option
+  values cited in info texts (AUTO, SHARP, FIT, ...) use exactly the
+  translation of that button/option.
+
+The tests also check that no word mixes Latin letters with another script
+(typos like "吹き飛baし") and that the badges and fixed keys above are kept.
+
 ## Fonts
 
 | Script | Font | Licence |

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -365,6 +366,169 @@ func TestI18nScreensDoNotOverflow(t *testing.T) {
 			}
 			if hits := render(c, lang); len(hits) > base {
 				t.Errorf("%s [%s]: %d labels cut with \"...\" (English: %d): %q", c.name, lang, len(hits), base, hits)
+			}
+		}
+	}
+}
+
+// isOtherScriptLetter reports letters of the non-Latin scripts we ship.
+func isOtherScriptLetter(r rune) bool {
+	switch {
+	case r >= 0x0370 && r <= 0x03FF, r >= 0x1F00 && r <= 0x1FFF: // Greek
+		return true
+	case r >= 0x0400 && r <= 0x052F: // Cyrillic
+		return true
+	case r >= 0x0E00 && r <= 0x0E7F: // Thai
+		return true
+	case isArabicRune(r):
+		return true
+	case r >= 0x3040 && r <= 0x30FF, r >= 0x3400 && r <= 0x9FFF, r >= 0xF900 && r <= 0xFAFF: // kana, Han
+		return true
+	case r >= 0xAC00 && r <= 0xD7AF, r >= 0x1100 && r <= 0x11FF, r >= 0x3130 && r <= 0x318F: // Hangul
+		return true
+	}
+	return false
+}
+
+func isASCIILetter(r rune) bool { return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') }
+
+// i18nMixedScriptWords finds words that glue Latin letters to another
+// script: any Latin letter inside a Cyrillic/Greek word (look-alike typos),
+// and lowercase Latin or a lone capital touching CJK/Hangul/Thai/Arabic
+// ("吹き飛baし"). Upper-case acronyms next to CJK ("ESCキー") are allowed.
+func i18nMixedScriptWords(s string) []string {
+	// Drop placeholders first.
+	for {
+		i := strings.IndexByte(s, '{')
+		j := strings.IndexByte(s, '}')
+		if i < 0 || j < i {
+			break
+		}
+		s = s[:i] + " " + s[j+1:]
+	}
+	var bad []string
+	word := []rune{}
+	flush := func() {
+		if len(word) == 0 {
+			return
+		}
+		w := word
+		word = []rune{}
+		hasLatin, hasOther, cyrGreek := false, false, false
+		for _, r := range w {
+			if isASCIILetter(r) {
+				hasLatin = true
+			} else if isOtherScriptLetter(r) {
+				hasOther = true
+				if (r >= 0x0370 && r <= 0x052F) || (r >= 0x1F00 && r <= 0x1FFF) {
+					cyrGreek = true
+				}
+			}
+		}
+		if !hasLatin || !hasOther {
+			return
+		}
+		if cyrGreek {
+			bad = append(bad, string(w))
+			return
+		}
+		// CJK/Thai/Arabic: inspect each Latin run touching other-script letters.
+		for i := 0; i < len(w); {
+			if !isASCIILetter(w[i]) {
+				i++
+				continue
+			}
+			j := i
+			lower := false
+			for j < len(w) && (isASCIILetter(w[j]) || (w[j] >= '0' && w[j] <= '9')) {
+				lower = lower || (w[j] >= 'a' && w[j] <= 'z')
+				j++
+			}
+			touches := (i > 0 && isOtherScriptLetter(w[i-1])) || (j < len(w) && isOtherScriptLetter(w[j]))
+			if touches && (lower || j-i == 1) {
+				bad = append(bad, string(w))
+				return
+			}
+			i = j
+		}
+	}
+	for _, r := range s {
+		if isASCIILetter(r) || isOtherScriptLetter(r) || (r >= '0' && r <= '9') || r == '\'' {
+			word = append(word, r)
+			continue
+		}
+		// Combining marks (Thai vowels/tones, Arabic harakat) stay in the word.
+		if (r >= 0x0E30 && r <= 0x0E4E) || (r >= 0x064B && r <= 0x065F) {
+			word = append(word, r)
+			continue
+		}
+		flush()
+	}
+	flush()
+	return bad
+}
+
+func TestI18nNoMixedScriptWords(t *testing.T) {
+	for code, table := range i18nRawFiles(t) {
+		if code == "en" {
+			continue
+		}
+		for id, raw := range table {
+			forms, _ := i18nForms(raw)
+			for _, s := range forms {
+				if bad := i18nMixedScriptWords(s); len(bad) > 0 {
+					t.Errorf("%s: %q mixes Latin letters into %q", code, id, bad)
+				}
+			}
+		}
+	}
+	if bad := i18nMixedScriptWords("吹き飛baし"); len(bad) != 1 {
+		t.Fatalf("self-check: %q", bad)
+	}
+	if bad := i18nMixedScriptWords("ESCキーで戻る {n}P ИГРOK"); len(bad) != 1 || bad[0] != "ИГРOK" {
+		t.Fatalf("self-check: %q", bad)
+	}
+}
+
+var (
+	// Tags and model designations: a capital letter run containing a digit
+	// (F-1, RGD-5, KS-23, M1911A1, MG42, X2, F11) or a letter before a
+	// placeholder (P{n}, R{n}, H{humans}).
+	i18nKeepTokenRE = regexp.MustCompile(`\b[A-Z][A-Z]*-?[0-9][A-Z0-9-]*\b|\b[A-Z]\{[a-z]+\}`)
+	// Fixed keyboard keys printed on the key cap.
+	i18nKeyTokenRE = regexp.MustCompile(`\bESC\b|\bTAB\b|\bPAGE UP\b|\bPAGE DOWN\b|\bENTER\b`)
+)
+
+// Tags, model designations and fixed key names are kept verbatim in every
+// language (docs/localization.md, translator notes).
+func TestI18nKeepsTagsAndKeyNames(t *testing.T) {
+	all := i18nRawFiles(t)
+	en := all["en"]
+	for code, table := range all {
+		if code == "en" {
+			continue
+		}
+		for id, raw := range table {
+			enForms, _ := i18nForms(en[id])
+			forms, _ := i18nForms(raw)
+			enText := enForms["other"]
+			if v, ok := enForms[""]; ok {
+				enText = v
+			}
+			for _, s := range forms {
+				for _, tok := range i18nKeepTokenRE.FindAllString(enText, -1) {
+					if !strings.Contains(s, tok) {
+						t.Errorf("%s: %q drops the tag %q", code, id, tok)
+					}
+				}
+				for _, tok := range i18nKeyTokenRE.FindAllString(enText, -1) {
+					if tok == "ENTER" && strings.Contains(enText, "ENTER A ") {
+						continue // the verb, not the key
+					}
+					if !strings.Contains(s, tok) {
+						t.Errorf("%s: %q translates the key name %q", code, id, tok)
+					}
+				}
 			}
 		}
 	}
