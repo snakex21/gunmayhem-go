@@ -84,7 +84,7 @@ func TestCustomGameHitCodesAreUnique(t *testing.T) {
 	s.add(menuHitCustomSessionNetwork, "session status")
 	s.add(menuHitCustomSessionRules, "RULES")
 	for _, row := range customV2ModeRows {
-		s.add(menuHitModeBase+row.mode, "mode "+row.label)
+		s.add(menuHitModeBase+row.mode, "mode "+developedModeTitle(row.mode))
 	}
 	for code := menuHitModeCrates; code <= menuHitModeLivesPlus; code++ {
 		s.add(code, fmt.Sprintf("mode option %d", code))
@@ -93,13 +93,13 @@ func TestCustomGameHitCodesAreUnique(t *testing.T) {
 		s.add(code, fmt.Sprintf("modifier control %d", code))
 	}
 	for _, spec := range customModifierSpecs {
-		s.add(menuHitCustomModifierBase+spec.ID, "modifier "+spec.Label)
+		s.add(menuHitCustomModifierBase+spec.ID, "modifier "+spec.Key)
 	}
 	for code := menuHitChaosSetup; code <= menuHitChaosClear; code++ {
 		s.add(code, fmt.Sprintf("chaos control %d", code))
 	}
 	for _, spec := range chaosEffectSpecs {
-		s.add(menuHitChaosEffectBase+spec.ID, "chaos "+spec.Label)
+		s.add(menuHitChaosEffectBase+spec.ID, "chaos "+spec.Key)
 	}
 	editorCodes := customPlayerEditorCodes()
 	for code, label := range editorCodes {

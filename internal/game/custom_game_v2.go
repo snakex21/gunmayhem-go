@@ -1,9 +1,5 @@
 package game
 
-import (
-	"fmt"
-)
-
 const (
 	menuHitCustomV2TabSession = 11000 + iota
 	menuHitCustomV2TabMatch
@@ -21,16 +17,17 @@ const (
 
 const customV2PlaylistVisibleRows = 9
 
+// customV2ModeRows lists the modes in menu order; labels come from
+// developedModeTitle.
 var customV2ModeRows = [...]struct {
-	mode  int
-	rect  Rect
-	label string
+	mode int
+	rect Rect
 }{
-	{SourceGameModeNormal, Rect{X: 35, Y: 150, W: 245, H: 54}, "LAST MAN STANDING"},
-	{SourceGameModeTeams, Rect{X: 35, Y: 213, W: 245, H: 54}, "TEAM BATTLE"},
-	{SourceGameModeSurvival, Rect{X: 35, Y: 276, W: 245, H: 54}, "DUCK SURVIVAL"},
-	{SourceGameModeGunGame, Rect{X: 35, Y: 339, W: 245, H: 54}, "GUN GAME"},
-	{SourceGameModeInstagib, Rect{X: 35, Y: 402, W: 245, H: 54}, "1 HIT 1 KILL"},
+	{SourceGameModeNormal, Rect{X: 35, Y: 150, W: 245, H: 54}},
+	{SourceGameModeTeams, Rect{X: 35, Y: 213, W: 245, H: 54}},
+	{SourceGameModeSurvival, Rect{X: 35, Y: 276, W: 245, H: 54}},
+	{SourceGameModeGunGame, Rect{X: 35, Y: 339, W: 245, H: 54}},
+	{SourceGameModeInstagib, Rect{X: 35, Y: 402, W: 245, H: 54}},
 }
 
 type customV2MapChoice struct {
@@ -40,19 +37,19 @@ type customV2MapChoice struct {
 
 func customV2MapChoices(gm2 bool) []customV2MapChoice {
 	if gm2 {
-		out := []customV2MapChoice{{value: customGM2RandomNew, label: "RANDOM GM2"}}
+		out := []customV2MapChoice{{value: customGM2RandomNew, label: tr("cust.map.random_gm2")}}
 		for n := 1; n <= 9; n++ {
-			out = append(out, customV2MapChoice{value: gm2MapID(n), label: fmt.Sprintf("MAP %d - %s", n, gm2MapDisplayNames[n])})
+			out = append(out, customV2MapChoice{value: gm2MapID(n), label: trf("cust.map.n_name", "n", n, "name", gm2MapDisplayNames[n])})
 		}
 		return out
 	}
-	out := []customV2MapChoice{{value: 0, label: "RANDOM GM1"}}
+	out := []customV2MapChoice{{value: 0, label: tr("cust.map.random_gm1")}}
 	for n := 1; n <= 12; n++ {
 		label := sourceMapDisplayNames[n]
 		if label == "" {
-			label = fmt.Sprintf("MAP %d", n)
+			label = trf("cust.map.n", "n", n)
 		}
-		out = append(out, customV2MapChoice{value: n, label: fmt.Sprintf("MAP %d - %s", n, label)})
+		out = append(out, customV2MapChoice{value: n, label: trf("cust.map.n_name", "n", n, "name", label)})
 	}
 	return out
 }
@@ -74,9 +71,9 @@ func (g *Game) backToOnlineSessionSetupFromWizard() {
 	g.customChaosOpen = false
 	g.menuPressed = menuHitNone
 	if g.netplay != nil && g.netplay.mode == netplayHost {
-		g.multiplayerMessage = "SESSION SETTINGS - APPLYING RESTARTS THE HOST"
+		g.multiplayerMessage = tr("cust.msg.session_settings")
 	} else {
-		g.multiplayerMessage = "CONFIGURE THE ONLINE SESSION"
+		g.multiplayerMessage = tr("cust.msg.configure_online")
 	}
 }
 
@@ -220,7 +217,7 @@ func (g *Game) activateCustomV2Hit(hit int) {
 				return
 			case customPagePlayers:
 				if g.onlineActiveParticipantCount() < 2 {
-					g.multiplayerMessage = "WAITING FOR ANOTHER PLAYER OR AI BOT"
+					g.multiplayerMessage = tr("cust.msg.waiting_player")
 					return
 				}
 			}

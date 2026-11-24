@@ -57,7 +57,7 @@ func TestCustomLocalModeButtonsSelectEveryMode(t *testing.T) {
 		}
 		customLocalClick(g, r.X+10, r.Y+r.H-4)
 		if g.customMode != row.mode {
-			t.Fatalf("mode button %q selected %d want %d", row.label, g.customMode, row.mode)
+			t.Fatalf("mode button %q selected %d want %d", developedModeTitle(row.mode), g.customMode, row.mode)
 		}
 	}
 }

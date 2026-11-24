@@ -37,27 +37,29 @@ const (
 	menuHitCustomModifierBase = 8300
 )
 
+// customModifierSpec is a modifier; Key builds its i18n ids
+// ("mod.<key>.name", "mod.<key>.desc").
 type customModifierSpec struct {
-	ID    int
-	Label string
+	ID  int
+	Key string
 }
 
 var customModifierSpecs = []customModifierSpec{
-	{customModifierShotgunsOnly, "SHOTGUNS ONLY"},
-	{customModifierPistolsOnly, "PISTOLS ONLY"},
-	{customModifierExplosivesOnly, "EXPLOSIVES ONLY"},
-	{customModifierRandomWeaponEachLife, "RANDOM WEAPON / LIFE"},
-	{customModifierSameWeapon, "SAME WEAPON FOR ALL"},
-	{customModifierLowGravity, "LOW GRAVITY"},
-	{customModifierHighGravity, "HIGH GRAVITY"},
-	{customModifierDoubleKnockback, "X2 KNOCKBACK"},
-	{customModifierSuperJump, "SUPER JUMP"},
-	{customModifierFastMovement, "FAST MOVEMENT"},
-	{customModifierNoReload, "NO RELOAD"},
-	{customModifierInfiniteAmmo, "INFINITE AMMO"},
-	{customModifierNoCrates, "NO CRATES"},
-	{customModifierCratesEverywhere, "CRATES EVERYWHERE"},
-	{customModifierJetpacks, "JETPACKS ON"},
+	{customModifierShotgunsOnly, "shotguns_only"},
+	{customModifierPistolsOnly, "pistols_only"},
+	{customModifierExplosivesOnly, "explosives_only"},
+	{customModifierRandomWeaponEachLife, "random_weapon_life"},
+	{customModifierSameWeapon, "same_weapon"},
+	{customModifierLowGravity, "low_gravity"},
+	{customModifierHighGravity, "high_gravity"},
+	{customModifierDoubleKnockback, "double_knockback"},
+	{customModifierSuperJump, "super_jump"},
+	{customModifierFastMovement, "fast_movement"},
+	{customModifierNoReload, "no_reload"},
+	{customModifierInfiniteAmmo, "infinite_ammo"},
+	{customModifierNoCrates, "no_crates"},
+	{customModifierCratesEverywhere, "crates_everywhere"},
+	{customModifierJetpacks, "jetpacks"},
 }
 
 func customModifiersConflict(a, b int) bool {
@@ -213,41 +215,28 @@ func (g *Game) enableCustomPerRoundRules() {
 	}
 }
 
-func customModifierHint(id int) string {
-	switch id {
-	case customModifierShotgunsOnly:
-		return "Only shotguns appear in the weapon pool."
-	case customModifierPistolsOnly:
-		return "Only pistols appear in the weapon pool."
-	case customModifierExplosivesOnly:
-		return "Explosive weapons and throwables dominate the round."
-	case customModifierRandomWeaponEachLife:
-		return "Every respawn gives the player a new random weapon."
-	case customModifierSameWeapon:
-		return "All players use the same randomly chosen weapon."
-	case customModifierLowGravity:
-		return "Lower gravity makes jumps and knockback floatier."
-	case customModifierHighGravity:
-		return "Higher gravity makes movement heavier and faster to fall."
-	case customModifierDoubleKnockback:
-		return "Weapon hits push players roughly twice as hard."
-	case customModifierSuperJump:
-		return "Players jump much higher than normal."
-	case customModifierFastMovement:
-		return "Player movement speed is increased."
-	case customModifierNoReload:
-		return "Weapons refill instead of performing a normal reload."
-	case customModifierInfiniteAmmo:
-		return "Weapons do not run out of ammunition."
-	case customModifierNoCrates:
-		return "Weapon crates do not spawn."
-	case customModifierCratesEverywhere:
-		return "Crates spawn much more frequently."
-	case customModifierJetpacks:
-		return "All players have unlimited jetpack access."
-	default:
-		return "Choose any compatible modifier for this round."
+// customModifierLabel is the display name of a modifier.
+func customModifierLabel(id int) string {
+	if spec, ok := customModifierSpecByID(id); ok {
+		return tr("mod." + spec.Key + ".name")
 	}
+	return ""
+}
+
+func customModifierHint(id int) string {
+	if spec, ok := customModifierSpecByID(id); ok {
+		return tr("mod." + spec.Key + ".desc")
+	}
+	return tr("mod.default.desc")
+}
+
+func customModifierSpecByID(id int) (customModifierSpec, bool) {
+	for _, spec := range customModifierSpecs {
+		if spec.ID == id {
+			return spec, true
+		}
+	}
+	return customModifierSpec{}, false
 }
 
 func (g *Game) customModifierEditingAllowed() bool {

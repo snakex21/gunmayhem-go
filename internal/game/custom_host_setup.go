@@ -18,17 +18,17 @@ func (g *Game) activateCustomHostSetupHit(hit int) {
 		if g.netplay != nil && g.netplay.mode == netplayHost {
 			g.customNetworkOpen = false
 			g.setCustomV2Page(customPageGame)
-			g.multiplayerMessage = "SESSION SETTINGS UNCHANGED"
+			g.multiplayerMessage = tr("cust.msg.session_unchanged")
 		} else {
 			g.onlineZombie = false
 			g.leaveOnlineCampaign()
-			g.multiplayerMessage = "CHOOSE A SESSION OR CREATE ONE"
+			g.multiplayerMessage = tr("cust.msg.choose_session")
 		}
 	case menuHitCustomHostScopeLAN:
 		g.customHostScope = onlineSessionScopeLAN
 	case menuHitCustomHostScopeInternet:
 		g.customHostScope = onlineSessionScopeInternet
-		g.multiplayerMessage = "INTERNET QUICK TUNNEL - INVITE CODE RECOMMENDED"
+		g.multiplayerMessage = tr("cust.msg.internet_tunnel")
 	case menuHitCustomHostAccessOpen:
 		g.customHostAccess = onlineSessionOpen
 	case menuHitCustomHostAccessInvite:
@@ -62,15 +62,15 @@ func (g *Game) createConfiguredOnlineSession() {
 	g.multiplayerFocus = false
 	g.multiplayerNameFocus = false
 
-	scopeText := "LAN"
+	scopeText := tr("cust.host.scope_lan")
 	if scope == onlineSessionScopeInternet {
-		scopeText = "INTERNET + LAN"
+		scopeText = tr("cust.host.scope_internet")
 	}
-	accessText := "OPEN"
+	accessText := tr("cust.host.access_open")
 	if access == onlineSessionInviteOnly {
-		accessText = "INVITE CODE"
+		accessText = tr("cust.host.access_invite")
 	}
-	g.multiplayerMessage = scopeText + " / " + accessText + " - HOSTING"
+	g.multiplayerMessage = trf("cust.msg.hosting", "scope", scopeText, "access", accessText)
 	g.syncOnlineHostState()
 	// Online Custom Game is a wizard: session/network setup -> game mode ->
 	// playlist -> player slots/character. Do not force the host through the old

@@ -127,7 +127,7 @@ func (g *Game) abortCustomSeriesToSetup() {
 		g.customOnlineMode = true
 		g.customNetworkOpen = false
 		g.setCustomV2Page(customPagePlayers)
-		g.multiplayerMessage = "MATCH ABORTED - SESSION STILL OPEN"
+		g.multiplayerMessage = tr("series.msg.aborted")
 	} else {
 		g.onlineMatchSetup = false
 		g.setCustomV2Page(customPageGame)
@@ -168,9 +168,9 @@ func (g *Game) customSeriesLeaderText() string {
 		return ""
 	}
 	if len(leaders) > 1 {
-		return fmt.Sprintf("SERIES LEAD: TIE AT %d MAP WINS", bestWins)
+		return trn("series.lead_tie", bestWins)
 	}
-	return fmt.Sprintf("SERIES LEADER: %s - %d MAP WINS", leaders[0], bestWins)
+	return trn("series.leader", bestWins, "name", leaders[0])
 }
 
 func seriesAccuracy(s customSeriesPlayerStats) int {

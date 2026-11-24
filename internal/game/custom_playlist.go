@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"math/rand"
 )
 
@@ -79,22 +78,22 @@ func (g *Game) customSeriesMapForRound(round int) int {
 func customSeriesMapLabel(mapValue int) string {
 	switch mapValue {
 	case 0:
-		return "RANDOM GM1"
+		return tr("cust.map.random_gm1")
 	case customGM2RandomNew:
-		return "RANDOM GM2"
+		return tr("cust.map.random_gm2")
 	case customGM2RandomAll:
-		return "RANDOM GM2 ALL"
+		return tr("cust.map.random_gm2_all")
 	}
 	if isGM2MapID(mapValue) {
 		if name := gm2MapDisplayNames[gm2SourceMapNumber(mapValue)]; name != "" {
-			return "GM2 - " + name
+			return trf("playlist.map.gm2", "name", name)
 		}
-		return fmt.Sprintf("GM2 - MAP %d", gm2SourceMapNumber(mapValue))
+		return trf("playlist.map.gm2_n", "n", gm2SourceMapNumber(mapValue))
 	}
 	if name := sourceMapDisplayNames[mapValue]; name != "" {
-		return fmt.Sprintf("GM1 - %s", name)
+		return trf("playlist.map.gm1", "name", name)
 	}
-	return fmt.Sprintf("MAP %d", mapValue)
+	return trf("cust.map.n", "n", mapValue)
 }
 
 func resolveCustomSeriesMapValue(mapValue int) int {

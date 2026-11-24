@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"image/color"
 	"math"
 	"math/rand"
@@ -72,58 +71,62 @@ const (
 	menuHitChaosEffectBase = 8800
 )
 
+// chaosEffectSpec is a chaos event; Key builds its i18n ids
+// ("chaos.<key>.name", "chaos.<key>.desc").
 type chaosEffectSpec struct {
-	ID    int
-	Label string
-	Hint  string
+	ID  int
+	Key string
 }
 
+func (s chaosEffectSpec) label() string { return tr("chaos." + s.Key + ".name") }
+func (s chaosEffectSpec) hint() string  { return tr("chaos." + s.Key + ".desc") }
+
 var chaosEffectSpecs = []chaosEffectSpec{
-	{chaosEffectOneShotgunAll, "ONE SHOTGUN FOR ALL", "Everyone instantly receives the same randomly selected shotgun."},
-	{chaosEffectRandomShotguns, "RANDOM SHOTGUNS", "Every player instantly receives a different random shotgun."},
-	{chaosEffectOneRandomGunAll, "ONE RANDOM GUN FOR ALL", "Everyone instantly receives the same random weapon."},
-	{chaosEffectRandomGuns, "RANDOM GUNS FOR ALL", "Every player instantly receives a different random weapon."},
-	{chaosEffectWeaponShuffle, "WEAPON SHUFFLE", "Current weapons are rotated between the active players."},
-	{chaosEffectDynamiteRain, "DYNAMITE RAIN", "Neutral sticks of dynamite keep falling from the sky."},
-	{chaosEffectGrenadeRain, "GRENADE RAIN", "Random military grenades keep falling across the arena."},
-	{chaosEffectFireRain, "FIRE RAIN", "Molotovs rain from above and leave burning patches on platforms."},
-	{chaosEffectMixedExplosiveRain, "EXPLOSIVE STORM", "Dynamite, grenades and Molotovs rain together."},
-	{chaosEffectShockPulse, "SHOCK PULSES", "Periodic arena-wide pulses throw everybody away from the centre."},
-	{chaosEffectLowGravity, "LOW GRAVITY", "Gravity is reduced until the next chaos event."},
-	{chaosEffectHighGravity, "HIGH GRAVITY", "Gravity is increased until the next chaos event."},
-	{chaosEffectDoubleKnockback, "X2 KNOCKBACK", "Weapon and grenade impacts launch players roughly twice as hard."},
-	{chaosEffectSuperJump, "SUPER JUMP", "All players jump much higher until the next chaos event."},
-	{chaosEffectFastMovement, "FAST MOVEMENT", "All players move faster until the next chaos event."},
-	{chaosEffectJetpacks, "JETPACKS", "Everybody receives unlimited jetpack fuel until the next event."},
-	{chaosEffectMiniEveryone, "MINI EVERYONE", "All active players shrink for the duration of the chaos event."},
-	{chaosEffectInvisibleEveryone, "INVISIBLE EVERYONE", "All active players become invisible for the event duration."},
-	{chaosEffectSlowMo, "SLOW-MO EVERYONE", "The whole match runs at half speed for 5 seconds: players, bots, bullets and effects."},
-	{chaosEffectSpeedBoost, "SPEED BOOST", "All active players receive the source speed powerup effect."},
-	{chaosEffectCrateStorm, "CRATE STORM", "Several weapon crates fall immediately and continue spawning rapidly."},
-	{chaosEffectPowerupStorm, "POWERUP STORM", "Powerups spawn repeatedly around the arena."},
-	{chaosEffectTeleportShuffle, "TELEPORT SHUFFLE", "Every active player is suddenly moved to a new random position."},
-	{chaosEffectNoCrates, "NO CRATES", "Normal crate spawning is disabled until the next chaos event."},
-	{chaosEffectInfiniteAmmo, "INFINITE AMMO", "Weapons cannot run out of ammunition until the next chaos event."},
-	{chaosEffectIceFloor, "ICE FLOOR", "Every platform becomes slippery until the next chaos event."},
-	{chaosEffectWindLeft, "WIND LEFT", "A strong arena-wide wind continuously pushes everybody to the left."},
-	{chaosEffectWindRight, "WIND RIGHT", "A strong arena-wide wind continuously pushes everybody to the right."},
-	{chaosEffectUpdraft, "UPDRAFT", "A constant upward current keeps lifting active players."},
-	{chaosEffectEarthquake, "EARTHQUAKE", "Frequent random jolts shake and throw players in different directions."},
-	{chaosEffectSkyLaunch, "SKY LAUNCH", "Periodic blasts launch every active player high into the air."},
-	{chaosEffectPistolsOnly, "PISTOLS FOR ALL", "Everybody instantly receives a random pistol."},
-	{chaosEffectSMGsOnly, "SMGS FOR ALL", "Everybody instantly receives a random SMG."},
-	{chaosEffectRiflesOnly, "RIFLES FOR ALL", "Everybody instantly receives a random rifle."},
-	{chaosEffectLMGsOnly, "LMGS FOR ALL", "Everybody instantly receives a random light machine gun."},
-	{chaosEffectSnipersOnly, "SNIPERS FOR ALL", "Everybody instantly receives a random sniper rifle."},
-	{chaosEffectLaunchersOnly, "LAUNCHERS FOR ALL", "Everybody instantly receives a random launcher."},
-	{chaosEffectRandomThrowables, "RANDOM THROWABLES", "Every player gets a random grenade type and a fresh supply."},
-	{chaosEffectGrenadeRefill, "GRENADE REFILL", "Everybody's grenade stock is refilled immediately."},
-	{chaosEffectExtraLife, "EXTRA LIFE FOR ALL", "Every active player gains one additional life where the mode allows it."},
-	{chaosEffectShieldEveryone, "SHIELDS FOR ALL", "Every active player receives a temporary shield."},
-	{chaosEffectFireFloor, "FIRE FLOOR", "Burning patches appear across the arena platforms and keep returning."},
-	{chaosEffectWeaponRoulette, "WEAPON ROULETTE", "Everyone repeatedly receives new random weapons during the event."},
-	{chaosEffectTeleportStorm, "TELEPORT STORM", "Players are repeatedly shuffled to new positions during the event."},
-	{chaosEffectZeroGravity, "ZERO GRAVITY", "Gravity becomes extremely weak until the next chaos event."},
+	{chaosEffectOneShotgunAll, "one_shotgun_all"},
+	{chaosEffectRandomShotguns, "random_shotguns"},
+	{chaosEffectOneRandomGunAll, "one_random_gun_all"},
+	{chaosEffectRandomGuns, "random_guns"},
+	{chaosEffectWeaponShuffle, "weapon_shuffle"},
+	{chaosEffectDynamiteRain, "dynamite_rain"},
+	{chaosEffectGrenadeRain, "grenade_rain"},
+	{chaosEffectFireRain, "fire_rain"},
+	{chaosEffectMixedExplosiveRain, "mixed_explosive_rain"},
+	{chaosEffectShockPulse, "shock_pulse"},
+	{chaosEffectLowGravity, "low_gravity"},
+	{chaosEffectHighGravity, "high_gravity"},
+	{chaosEffectDoubleKnockback, "double_knockback"},
+	{chaosEffectSuperJump, "super_jump"},
+	{chaosEffectFastMovement, "fast_movement"},
+	{chaosEffectJetpacks, "jetpacks"},
+	{chaosEffectMiniEveryone, "mini_everyone"},
+	{chaosEffectInvisibleEveryone, "invisible_everyone"},
+	{chaosEffectSlowMo, "slow_mo"},
+	{chaosEffectSpeedBoost, "speed_boost"},
+	{chaosEffectCrateStorm, "crate_storm"},
+	{chaosEffectPowerupStorm, "powerup_storm"},
+	{chaosEffectTeleportShuffle, "teleport_shuffle"},
+	{chaosEffectNoCrates, "no_crates"},
+	{chaosEffectInfiniteAmmo, "infinite_ammo"},
+	{chaosEffectIceFloor, "ice_floor"},
+	{chaosEffectWindLeft, "wind_left"},
+	{chaosEffectWindRight, "wind_right"},
+	{chaosEffectUpdraft, "updraft"},
+	{chaosEffectEarthquake, "earthquake"},
+	{chaosEffectSkyLaunch, "sky_launch"},
+	{chaosEffectPistolsOnly, "pistols_only"},
+	{chaosEffectSMGsOnly, "smgs_only"},
+	{chaosEffectRiflesOnly, "rifles_only"},
+	{chaosEffectLMGsOnly, "lmgs_only"},
+	{chaosEffectSnipersOnly, "snipers_only"},
+	{chaosEffectLaunchersOnly, "launchers_only"},
+	{chaosEffectRandomThrowables, "random_throwables"},
+	{chaosEffectGrenadeRefill, "grenade_refill"},
+	{chaosEffectExtraLife, "extra_life"},
+	{chaosEffectShieldEveryone, "shield_everyone"},
+	{chaosEffectFireFloor, "fire_floor"},
+	{chaosEffectWeaponRoulette, "weapon_roulette"},
+	{chaosEffectTeleportStorm, "teleport_storm"},
+	{chaosEffectZeroGravity, "zero_gravity"},
 }
 
 func (g *Game) initCustomChaosDefaults() {
@@ -199,10 +202,10 @@ func (g *Game) chaosSelectedCount() int {
 func chaosEffectLabel(id int) string {
 	for _, spec := range chaosEffectSpecs {
 		if spec.ID == id {
-			return spec.Label
+			return spec.label()
 		}
 	}
-	return "CHAOS"
+	return tr("chaos.fallback")
 }
 
 func (g *Game) chaosIntervalFrames() int {
@@ -756,6 +759,6 @@ func (g *Game) drawChaosHUD(screen *ebiten.Image) {
 	}
 	ebitenutil.DrawRect(screen, x, 112, w, 38, fill)
 	ebitenutil.DrawRect(screen, x, 112, w, 3, accent)
-	text := fmt.Sprintf("CHAOS: %s   %ds", chaosEffectLabel(g.chaosCurrentEffect), seconds)
+	text := trf("chaos.hud", "name", chaosEffectLabel(g.chaosCurrentEffect), "s", seconds)
 	drawSourceMenuText(screen, text, menuFontCondensedExtraBold, 15, color.White, x+14, 121)
 }

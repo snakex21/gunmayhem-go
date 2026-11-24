@@ -1,51 +1,61 @@
 package game
 
-import (
-	"fmt"
-)
-
-func developedModeTitle(mode int) string {
+// developedModeKey is the stable i18n key of a game mode ("mode.<key>.*").
+func developedModeKey(mode int) string {
 	switch mode {
 	case SourceGameModeTeams:
-		return "TEAM BATTLE"
+		return "teams"
 	case SourceGameModeSurvival:
-		return "DUCK SURVIVAL"
+		return "survival"
 	case SourceGameModeGunGame:
-		return "GUN GAME"
+		return "gungame"
 	case SourceGameModeInstagib:
-		return "1 HIT 1 KILL"
+		return "instagib"
 	default:
-		return "LAST MAN STANDING"
+		return "lms"
 	}
+}
+
+func developedModeTitle(mode int) string {
+	return tr("mode." + developedModeKey(mode) + ".name")
 }
 
 func developedModeDescription(mode int) []string {
-	switch mode {
-	case SourceGameModeTeams:
-		return []string{"Fight in teams. The last surviving team wins the round.", "Team assignments are chosen on the Player Setup screen."}
-	case SourceGameModeSurvival:
-		return []string{"Survive as long as possible against the ducks.", "Lives and pickups follow the mode rules automatically."}
-	case SourceGameModeGunGame:
-		return []string{"Every kill advances your weapon level.", "Win by completing the full weapon progression first."}
-	case SourceGameModeInstagib:
-		return []string{"High-powered weapons and lethal hits.", "Ammo matters: every missed shot can cost the round."}
-	default:
-		return []string{"Free for all. The last player alive wins the round.", "Crates and pickups can be enabled independently."}
-	}
+	key := "mode." + developedModeKey(mode) + ".desc"
+	return []string{tr(key + ".1"), tr(key + ".2")}
 }
 
+// customWireText is the English text of id with {name} placeholders filled.
+// Text sent to other games (the server browser's rules line) stays English
+// whatever the local language is.
+func customWireText(id string, args ...any) string {
+	return i18nFill(i18nLoad("en")[id].text, args)
+}
+
+// customWireCount is customWireText for a counted (plural) English entry.
+func customWireCount(id string, n int, args ...any) string {
+	m := i18nLoad("en")[id]
+	s := m.text
+	if v := m.plural[pluralCategory("en", n)]; v != "" {
+		s = v
+	}
+	return i18nFill(s, append([]any{"n", n}, args...))
+}
+
+// developedModifierSummary is the rules line published to the server browser
+// (netProbeInfo.RuleSummary), so it is always English.
 func (g *Game) developedModifierSummary() string {
 	if g.customOnlineMode && !g.customModifierEditingAllowed() {
-		return "ONLINE RULES ARE CONTROLLED BY THE HOST"
+		return customWireText("mod.summary.online_host")
 	}
 	if g.customChaosEnabled {
-		return fmt.Sprintf("CHAOS MODE - %d EVENTS - EVERY %ds", g.chaosSelectedCount(), g.customChaosInterval)
+		return customWireText("mod.summary.chaos", "n", g.chaosSelectedCount(), "s", g.customChaosInterval)
 	}
 	if g.customPerRoundRules {
-		return fmt.Sprintf("PER ROUND / MAP RULES - %d ROUNDS", clampCustomSeriesRounds(g.customSeriesRounds))
+		return customWireText("mod.summary.per_round", "n", clampCustomSeriesRounds(g.customSeriesRounds))
 	}
 	if g.customRandomRules {
-		return fmt.Sprintf("RANDOM RULES - %d PER ROUND", g.customRandomCountForEdit())
+		return customWireText("mod.summary.random", "n", g.customRandomCountForEdit())
 	}
 	count := 0
 	for id := 1; id <= customModifierJetpacks; id++ {
@@ -54,10 +64,7 @@ func (g *Game) developedModifierSummary() string {
 		}
 	}
 	if count == 0 {
-		return "NO MODIFIERS"
+		return customWireText("mod.summary.none")
 	}
-	if count == 1 {
-		return "1 MODIFIER ACTIVE"
-	}
-	return fmt.Sprintf("%d MODIFIERS ACTIVE", count)
+	return customWireCount("mod.summary.active", count)
 }

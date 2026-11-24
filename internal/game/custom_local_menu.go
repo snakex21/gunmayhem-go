@@ -17,7 +17,13 @@ import (
 // EDIT LOADOUT opens the full-screen Loadout screen (loadout_menu.go), which
 // writes through the same player-editor activation codes.
 
-var customLocalTabLabels = []string{"MATCH", "MAPS", "PLAYERS"}
+// customLocalTabKeys are the tab widget ids (the old English labels, so the
+// ids stay the same in every language); customLocalTabLabels are the texts.
+var customLocalTabKeys = []string{"MATCH", "MAPS", "PLAYERS"}
+
+func customLocalTabLabels() []string {
+	return []string{tr("cust.tab.match"), tr("cust.tab.maps"), tr("cust.tab.players")}
+}
 
 var (
 	customLocalTabPages = [3]int{customPageGame, customPageMaps, customPagePlayers}
@@ -144,9 +150,9 @@ func (g *Game) customLocalActivate(code int) {
 	if g.customWarningFrame == 2 && before != 2 {
 		switch g.customWarning {
 		case 1:
-			g.customUI.pushToast("LIVES MUST BE AT LEAST 1", uiToastWarning)
+			g.customUI.pushToast(tr("cust.warn.lives"), uiToastWarning)
 		case 2:
-			g.customUI.pushToast("ADD AT LEAST 2 PLAYERS (HUMAN OR AI) TO START", uiToastWarning)
+			g.customUI.pushToast(tr("cust.warn.players"), uiToastWarning)
 		}
 	}
 }
@@ -155,16 +161,11 @@ func (g *Game) customLocalActivate(code int) {
 // Screen
 
 func (g *Game) customLocalBreadcrumb() string {
-	parts := []string{"MAIN MENU", "VERSUS", developedModeTitle(g.customMode)}
+	parts := []string{tr("cust.crumb.main_menu"), tr("cust.crumb.versus"), developedModeTitle(g.customMode)}
 	if modeHasLives(g.customMode) {
-		parts = append(parts, fmt.Sprintf("%d LIVES", g.customLives))
+		parts = append(parts, trn("cust.crumb.lives", g.customLives))
 	}
-	rounds := clampCustomSeriesRounds(g.customSeriesRounds)
-	if rounds == 1 {
-		parts = append(parts, "1 ROUND")
-	} else {
-		parts = append(parts, fmt.Sprintf("%d ROUNDS", rounds))
-	}
+	parts = append(parts, trn("cust.crumb.rounds", clampCustomSeriesRounds(g.customSeriesRounds)))
 	return strings.Join(parts, "  /  ")
 }
 
@@ -178,9 +179,9 @@ func (g *Game) buildCustomLocal(ctx *uiCtx) {
 		// The slot was emptied or the page changed under the loadout.
 		g.customLoadoutSlot = 0
 	}
-	ctx.Header("CUSTOM GAME", g.customLocalBreadcrumb())
+	ctx.Header(tr("cust.title"), g.customLocalBreadcrumb())
 	tab := customLocalTabIndex(g.customPage)
-	if t := ctx.TabBar("cust.tabs", customLocalTabBarRect, customLocalTabLabels, tab); t != tab {
+	if t := ctx.TabBarIDs("cust.tabs", customLocalTabBarRect, customLocalTabKeys, customLocalTabLabels(), tab); t != tab {
 		g.closeCustomLoadout()
 		g.customLivesFocus = false
 		g.customLocalActivate(customLocalTabCodes[t])
@@ -195,12 +196,12 @@ func (g *Game) buildCustomLocal(ctx *uiCtx) {
 		g.buildCustomLocalMatch(ctx, false)
 	}
 
-	backLabel, nextLabel := "BACK", "START MATCH"
+	backLabel, nextLabel := tr("common.back"), tr("cust.start_match")
 	switch g.customPage {
 	case customPageGame:
-		backLabel, nextLabel = "MAIN MENU", "NEXT: MAPS"
+		backLabel, nextLabel = tr("cust.crumb.main_menu"), tr("cust.next_maps")
 	case customPageMaps:
-		nextLabel = "NEXT: PLAYERS"
+		nextLabel = tr("cust.next_players")
 	}
 	if ctx.Button("cust.back", uiActionBackRect(), backLabel, uiButtonOpts{InfoTitle: backLabel}) {
 		g.customLocalBack()
@@ -212,7 +213,7 @@ func (g *Game) buildCustomLocal(ctx *uiCtx) {
 		g.customLocalActivate(menuHitCustomV2Start)
 	}
 
-	ctx.KeyHintBar([]uiKeyHint{{"ESC", "Back"}, {"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Change"}, {"ENTER", "Select"}, {"Q", "Prev tab"}, {"E", "Next tab"}})
+	ctx.KeyHintBar([]uiKeyHint{{"ESC", tr("cust.key.back")}, {"UP/DOWN", tr("cust.key.move")}, {"LEFT/RIGHT", tr("cust.key.change")}, {"ENTER", tr("cust.key.select")}, {"Q", tr("cust.key.prev_tab")}, {"E", tr("cust.key.next_tab")}})
 	ctx.Toasts()
 
 	if g.customRulesOpen {
@@ -242,10 +243,10 @@ func (g *Game) customLocalBack() {
 
 func (g *Game) customRulesSummary() string {
 	if g.customPerRoundRules {
-		return fmt.Sprintf("PER ROUND / MAP - %d ROUNDS", clampCustomSeriesRounds(g.customSeriesRounds))
+		return trn("cust.rules.per_round", clampCustomSeriesRounds(g.customSeriesRounds))
 	}
 	if g.customRandomRules {
-		return fmt.Sprintf("RANDOM RULES - %d PER ROUND", g.customRandomCountForEdit())
+		return trf("cust.rules.random", "n", g.customRandomCountForEdit())
 	}
 	count := 0
 	for id := 1; id <= customModifierJetpacks; id++ {
@@ -253,30 +254,28 @@ func (g *Game) customRulesSummary() string {
 			count++
 		}
 	}
-	switch count {
-	case 0:
-		return "NONE"
-	case 1:
-		return "1 ACTIVE"
+	if count == 0 {
+		return tr("common.none")
 	}
-	return fmt.Sprintf("%d ACTIVE", count)
+	return trn("cust.rules.active", count)
 }
 
 func (g *Game) customChaosSummary() string {
 	if !g.customChaosEnabled {
-		return "OFF"
+		return tr("common.off")
 	}
-	return fmt.Sprintf("ON - %d EVENTS - EVERY %ds", g.chaosSelectedCount(), g.customChaosInterval)
+	return trn("cust.chaos.summary", g.chaosSelectedCount(), "s", g.customChaosInterval)
 }
 
 // buildCustomLocalMatch is the MATCH tab. online adds the host's ONLINE
 // RULES row (the online lobby uses ctx.readOnly for guests).
 func (g *Game) buildCustomLocalMatch(ctx *uiCtx, online bool) {
-	ctx.Panel(customLocalModePanel, "GAME MODE")
+	ctx.Panel(customLocalModePanel, tr("cust.game_mode"))
 	for i, row := range customV2ModeRows {
 		desc := strings.Join(developedModeDescription(row.mode), " ")
-		if ctx.Button(fmt.Sprintf("cust.mode.%d", row.mode), customLocalModeRect(i), row.label, uiButtonOpts{
-			Selected: g.customMode == row.mode, InfoTitle: row.label, InfoBody: desc}) {
+		label := developedModeTitle(row.mode)
+		if ctx.Button(fmt.Sprintf("cust.mode.%d", row.mode), customLocalModeRect(i), label, uiButtonOpts{
+			Selected: g.customMode == row.mode, InfoTitle: label, InfoBody: desc}) {
 			g.customLocalActivate(menuHitModeBase + row.mode)
 		}
 	}
@@ -289,7 +288,7 @@ func (g *Game) buildCustomLocalMatch(ctx *uiCtx, online bool) {
 	}
 
 	// LIVES: stepper, the number itself is a typed field (source inputlives).
-	ctrl := ctx.SettingRow(customLocalSettingRow(0), "LIVES", "cust.lives", 190)
+	ctrl := ctx.SettingRow(customLocalSettingRow(0), tr("cust.lives"), "cust.lives", 190)
 	stepR := Rect{X: ctrl.X, Y: ctrl.Y, W: 200, H: ctrl.H}
 	if modeHasLives(g.customMode) {
 		value := fmt.Sprintf("%d", g.customLives)
@@ -297,7 +296,7 @@ func (g *Game) buildCustomLocalMatch(ctx *uiCtx, online bool) {
 			value += "_"
 		}
 		if d := ctx.Stepper("cust.lives", stepR, value, g.customLives > 1, g.customLives < 99999, false,
-			"LIVES", "Lives per player. Click the number to type a value, or use LEFT / RIGHT."); d != 0 {
+			tr("cust.lives"), tr("cust.lives.info")); d != 0 {
 			if d < 0 {
 				g.customLocalActivate(menuHitModeLivesMinus)
 			} else {
@@ -311,21 +310,21 @@ func (g *Game) buildCustomLocalMatch(ctx *uiCtx, online bool) {
 			g.customLivesFocus = false
 		}
 		if !ctx.readOnly {
-			ctx.Label("CLICK THE NUMBER TO TYPE", false, uiSizeHint, uiTextMuted, stepR.X+stepR.W+12, stepR.Y+stepR.H/2, uiAlignLeft)
+			ctx.Label(tr("cust.lives.type_hint"), false, uiSizeHint, uiTextMuted, stepR.X+stepR.W+12, stepR.Y+stepR.H/2, uiAlignLeft)
 		}
 	} else {
-		rule := "SET BY THE MODE"
+		rule := tr("cust.set_by_mode")
 		if g.customMode == SourceGameModeSurvival {
-			rule = "10 - SET BY THE MODE"
+			rule = trf("cust.set_by_mode.n", "n", 10)
 		}
 		ctx.Label(rule, true, uiSizeBody, uiTextMuted, ctrl.X+4, ctrl.Y+ctrl.H/2, uiAlignLeft)
 	}
 
-	ctrl = ctx.SettingRow(customLocalSettingRow(1), "ROUNDS", "cust.rounds", 190)
+	ctrl = ctx.SettingRow(customLocalSettingRow(1), tr("cust.rounds"), "cust.rounds", 190)
 	stepR = Rect{X: ctrl.X, Y: ctrl.Y, W: 200, H: ctrl.H}
 	rounds := clampCustomSeriesRounds(g.customSeriesRounds)
 	if d := ctx.Stepper("cust.rounds", stepR, fmt.Sprintf("%d", rounds), rounds > 1, rounds < customSeriesMaxRounds, false,
-		"ROUNDS", "Maps in the series. Each round can use its own map on the MAPS tab."); d != 0 {
+		tr("cust.rounds"), tr("cust.rounds.info")); d != 0 {
 		if d < 0 {
 			g.customLocalActivate(menuHitModeRoundsMinus)
 		} else {
@@ -333,25 +332,25 @@ func (g *Game) buildCustomLocalMatch(ctx *uiCtx, online bool) {
 		}
 		g.ensureCustomPlaylistState()
 	}
-	ctx.Label("EACH ROUND HAS ITS OWN MAP", false, uiSizeHint, uiTextMuted, stepR.X+stepR.W+12, stepR.Y+stepR.H/2, uiAlignLeft)
+	ctx.Label(tr("cust.rounds.hint"), false, uiSizeHint, uiTextMuted, stepR.X+stepR.W+12, stepR.Y+stepR.H/2, uiAlignLeft)
 
-	g.customLocalToggleRow(ctx, 2, "CRATES", "cust.crates", modeHasCrateToggle(g.customMode), g.CrateON, menuHitModeCrates,
-		"Weapon crates drop during the match.", g.customMode == SourceGameModeSurvival)
-	g.customLocalToggleRow(ctx, 3, "PICKUPS", "cust.pickups", modeHasPickupToggle(g.customMode), g.PowerON, menuHitModePickups,
-		"Power-up pickups appear during the match.", false)
+	g.customLocalToggleRow(ctx, 2, tr("cust.crates"), "cust.crates", modeHasCrateToggle(g.customMode), g.CrateON, menuHitModeCrates,
+		tr("cust.crates.info"), g.customMode == SourceGameModeSurvival)
+	g.customLocalToggleRow(ctx, 3, tr("cust.pickups"), "cust.pickups", modeHasPickupToggle(g.customMode), g.PowerON, menuHitModePickups,
+		tr("cust.pickups.info"), false)
 
-	ctrl = ctx.SettingRow(customLocalSettingRow(4), "MODIFIERS", "cust.modifiers", 190)
+	ctrl = ctx.SettingRow(customLocalSettingRow(4), tr("cust.modifiers"), "cust.modifiers", 190)
 	ctx.Label(g.customRulesSummary(), true, uiSizeBody, uiTextLight, ctrl.X+4, ctrl.Y+ctrl.H/2, uiAlignLeft)
-	if ctx.Button("cust.modifiers", Rect{X: ctrl.X + ctrl.W - 140, Y: ctrl.Y, W: 140, H: ctrl.H}, "CONFIGURE", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "MODIFIERS", InfoBody: "Weapon rules, gravity, movement, ammo and crate modifiers, random rules and per-round rules."}) {
+	if ctx.Button("cust.modifiers", Rect{X: ctrl.X + ctrl.W - 140, Y: ctrl.Y, W: 140, H: ctrl.H}, tr("cust.modifiers.configure"), uiButtonOpts{Size: uiSizeBody,
+		InfoTitle: tr("cust.modifiers"), InfoBody: tr("cust.modifiers.info")}) {
 		g.customLivesFocus = false
 		g.customLocalActivate(menuHitCustomModifiersOpen)
 	}
 
-	ctrl = ctx.SettingRow(customLocalSettingRow(5), "CHAOS MODE", "cust.chaos", 190)
+	ctrl = ctx.SettingRow(customLocalSettingRow(5), tr("cust.chaos"), "cust.chaos", 190)
 	ctx.Label(g.customChaosSummary(), true, uiSizeBody, uiTextLight, ctrl.X+4, ctrl.Y+ctrl.H/2, uiAlignLeft)
-	if ctx.Button("cust.chaos", Rect{X: ctrl.X + ctrl.W - 140, Y: ctrl.Y, W: 140, H: ctrl.H}, "SETUP", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "CHAOS MODE", InfoBody: "Random events fire during the match, drawn from the event pool you choose."}) {
+	if ctx.Button("cust.chaos", Rect{X: ctrl.X + ctrl.W - 140, Y: ctrl.Y, W: 140, H: ctrl.H}, tr("cust.chaos.setup"), uiButtonOpts{Size: uiSizeBody,
+		InfoTitle: tr("cust.chaos"), InfoBody: tr("cust.chaos.info")}) {
 		g.customLivesFocus = false
 		g.customLocalActivate(menuHitCustomModifiersOpen)
 		g.customLocalActivate(menuHitChaosSetup)
@@ -372,9 +371,9 @@ func (g *Game) buildCustomLocalMatch(ctx *uiCtx, online bool) {
 func (g *Game) customLocalToggleRow(ctx *uiCtx, row int, label, id string, available, on bool, code int, info string, forcedOn bool) {
 	ctrl := ctx.SettingRow(customLocalSettingRow(row), label, id, 190)
 	if !available {
-		state := "OFF - SET BY THE MODE"
+		state := tr("cust.off_by_mode")
 		if forcedOn {
-			state = "ON - SET BY THE MODE"
+			state = tr("cust.on_by_mode")
 		}
 		ctx.Label(state, true, uiSizeBody, uiTextMuted, ctrl.X+4, ctrl.Y+ctrl.H/2, uiAlignLeft)
 		return
@@ -390,7 +389,7 @@ func (g *Game) customLocalToggleRow(ctx *uiCtx, row int, label, id string, avail
 func customLocalMapTileLabel(choice customV2MapChoice) string {
 	switch {
 	case choice.value == 0 || choice.value == customGM2RandomNew || choice.value == customGM2RandomAll:
-		return "RANDOM"
+		return tr("common.random")
 	case isGM2MapID(choice.value):
 		n := gm2SourceMapNumber(choice.value)
 		return fmt.Sprintf("%d %s", n, strings.ToUpper(gm2MapDisplayNames[n]))
@@ -402,51 +401,52 @@ func (g *Game) buildCustomLocalMaps(ctx *uiCtx) {
 	g.ensureCustomPlaylistState()
 	rounds := clampCustomSeriesRounds(g.customSeriesRounds)
 
-	ctx.Panel(customLocalRoundPanel, "ROUNDS")
+	ctx.Panel(customLocalRoundPanel, tr("cust.rounds"))
 	rows := make([]string, rounds)
 	for i := range rows {
-		rows[i] = fmt.Sprintf("ROUND %02d   %s", i+1, customSeriesMapLabel(g.customSeriesMapForRound(i+1)))
+		rows[i] = trf("cust.maps.round_row", "n", fmt.Sprintf("%02d", i+1), "map", customSeriesMapLabel(g.customSeriesMapForRound(i+1)))
 	}
 	if picked := ctx.List("cust.rounds.list", customLocalRoundList, rows, g.customPlaylistSelectedRound-1, &g.customPlaylistScroll); picked >= 0 {
 		g.customLocalActivate(menuHitCustomV2RoundBase + picked + 1)
 	}
 	if ctx.drawing() {
-		uiParagraph(ctx.dst, "Pick a round, then its map. The number of rounds is set on the MATCH tab.", false, uiSizeHint, uiTextMuted,
+		uiParagraph(ctx.dst, tr("cust.maps.help"), false, uiSizeHint, uiTextMuted,
 			customLocalRoundPanel.X+14, customLocalRoundList.Y+customLocalRoundList.H+18, customLocalRoundPanel.W-28, 17, 3)
 	}
 
 	panel := customLocalMapPanel
 	round := g.customPlaylistSelectedRound
-	ctx.Panel(panel, fmt.Sprintf("MAP FOR ROUND %d", round))
+	ctx.Panel(panel, trf("cust.maps.panel", "n", round))
 	set := 0
 	if g.customPlaylistGM2 {
 		set = 1
 	}
 	gm2 := gm2MapAssetsAvailable()
-	setInfo := "Gun Mayhem 1 or Gun Mayhem 2 arenas."
+	setInfo := tr("cust.mapset.info")
 	if !gm2 {
-		setInfo = "GM2 arenas are not installed in this build."
+		setInfo = tr("cust.mapset.missing")
 	}
-	if v := ctx.Segmented("cust.mapset", customLocalMapSetRect, []string{"GM1", "GM2"}, set, !gm2, "MAP SET", setInfo); v != set {
+	if v := ctx.Segmented("cust.mapset", customLocalMapSetRect, []string{"GM1", "GM2"}, set, !gm2, tr("cust.mapset"), setInfo); v != set {
 		if v == 1 {
 			g.customLocalActivate(menuHitCustomV2PlaylistGM2)
 		} else {
 			g.customLocalActivate(menuHitCustomV2PlaylistGM1)
 		}
 	}
-	if ctx.Button("cust.applyall", customLocalApplyAllRect, "APPLY TO ALL ROUNDS", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "APPLY TO ALL ROUNDS", InfoBody: "Use round " + fmt.Sprint(round) + "'s map for every round."}) {
+	if ctx.Button("cust.applyall", customLocalApplyAllRect, tr("cust.applyall"), uiButtonOpts{Size: uiSizeBody,
+		InfoTitle: tr("cust.applyall"), InfoBody: trf("cust.applyall.info", "n", round)}) {
 		g.customLocalActivate(menuHitCustomV2ApplyAll)
-		g.customUI.pushToast(fmt.Sprintf("ALL ROUNDS: %s", customSeriesMapLabel(g.customSeriesMapForRound(round))), uiToastOK)
+		g.customUI.pushToast(trf("cust.applyall.toast", "map", customSeriesMapLabel(g.customSeriesMapForRound(round))), uiToastOK)
 	}
 
 	selected := g.customSeriesMapForRound(round)
-	for i, choice := range customV2MapChoices(g.customPlaylistGM2) {
+	choices := customV2MapChoices(g.customPlaylistGM2)
+	for i, choice := range choices {
 		value := choice.value
 		if ctx.Tile(fmt.Sprintf("cust.map.%d", i), customLocalMapTileRect(i), customLocalMapTileLabel(choice), uiTileOpts{
 			Selected:  value == selected,
 			InfoTitle: choice.label,
-			InfoBody:  fmt.Sprintf("Play %s in round %d.", customSeriesMapLabel(value), round),
+			InfoBody:  trf("cust.map.info", "map", customSeriesMapLabel(value), "n", round),
 			Art: func(dst *ebiten.Image, inner Rect) {
 				g.drawOnlineMapThumbIfReady(dst, value, inner)
 			},
@@ -455,13 +455,21 @@ func (g *Game) buildCustomLocalMaps(ctx *uiCtx) {
 		}
 	}
 	if ctx.drawing() {
+		// The strip names the focused map tile, else the round's map.
 		title, _ := ctx.FocusInfo()
-		if title == "" || !strings.HasPrefix(title, "MAP") && !strings.HasPrefix(title, "RANDOM") {
+		mapTitle := false
+		for _, choice := range choices {
+			if title != "" && title == choice.label {
+				mapTitle = true
+				break
+			}
+		}
+		if !mapTitle {
 			title = customSeriesMapLabel(selected)
 		}
 		strip := Rect{X: panel.X + 14, Y: 474, W: panel.W - 28, H: 34}
 		uiFillRound(ctx.dst, strip, 4, uiInk900)
-		uiTextIn(ctx.dst, fmt.Sprintf("ROUND %d:  %s", round, strings.ToUpper(title)), true, uiSizeBody, uiTextLight, strip, uiAlignLeft, 12)
+		uiTextIn(ctx.dst, trf("cust.maps.strip", "n", round, "map", strings.ToUpper(title)), true, uiSizeBody, uiTextLight, strip, uiAlignLeft, 12)
 	}
 }
 
@@ -470,7 +478,7 @@ func (g *Game) buildCustomLocalMaps(ctx *uiCtx) {
 
 func customLocalControlsHint(c Controls) string {
 	keys := []string{optionsKeyName(c.Up), optionsKeyName(c.Left), optionsKeyName(c.Down), optionsKeyName(c.Right)}
-	return "KEYS  " + strings.Join(keys, " ") + "  /  FIRE " + optionsKeyName(c.Shoot)
+	return trf("cust.p.controls", "keys", strings.Join(keys, " "), "fire", optionsKeyName(c.Shoot))
 }
 
 func (g *Game) buildCustomLocalPlayers(ctx *uiCtx) {
@@ -490,19 +498,19 @@ func (g *Game) buildCustomLocalPlayerCard(ctx *uiCtx, slot int) {
 	x := r.X + 12
 	w := r.W - 24
 	empty := cfg.Type == 0
-	kind := "EMPTY"
+	kind := tr("cust.p.kind.empty")
 	switch cfg.Type {
 	case 1:
-		kind = "HUMAN"
+		kind = tr("cust.p.kind.human")
 	case 2:
-		kind = "AI BOT"
+		kind = tr("cust.p.kind.ai")
 	}
 	ctx.PlayerCard(r, slot, cfg.Color, empty, kind)
 
 	nameID := fmt.Sprintf("cust.p%d.name", slot)
 	focused := g.customNameFocus == slot+1
-	if ctx.TextField(nameID, Rect{X: x, Y: r.Y + 48, W: w, H: 32}, cfg.Name, fmt.Sprintf("Player %d", slot+1), focused, empty,
-		"NAME", "Click to type a name. ENTER or ESC finishes.") {
+	if ctx.TextField(nameID, Rect{X: x, Y: r.Y + 48, W: w, H: 32}, cfg.Name, trf("cust.p.name.placeholder", "n", slot+1), focused, empty,
+		tr("cust.p.name"), tr("cust.p.name.info")) {
 		g.customLocalActivate(menuHitPlayerColorBase + 500 + slot)
 	}
 	if focused && ctx.PressedOutside(nameID) {
@@ -510,20 +518,20 @@ func (g *Game) buildCustomLocalPlayerCard(ctx *uiCtx, slot int) {
 	}
 
 	typeIdx := customLocalTypeIndex(cfg.Type)
-	if v := ctx.Segmented(fmt.Sprintf("cust.p%d.type", slot), Rect{X: x, Y: r.Y + 88, W: w, H: 32}, []string{"HUMAN", "AI", "OFF"}, typeIdx, false,
-		"PLAYER TYPE", "HUMAN uses this player's keys, AI is a bot, OFF leaves the slot empty."); v != typeIdx {
+	if v := ctx.Segmented(fmt.Sprintf("cust.p%d.type", slot), Rect{X: x, Y: r.Y + 88, W: w, H: 32}, []string{tr("cust.p.type.human"), tr("cust.p.type.ai"), tr("common.off")}, typeIdx, false,
+		tr("cust.p.type"), tr("cust.p.type.info")); v != typeIdx {
 		g.customLocalActivate(playerSlotHit(slot, customLocalTypeActions[v]))
 	}
 
 	if empty {
 		if ctx.drawing() {
-			uiText(ctx.dst, "SLOT EMPTY", true, uiSizeSection, uiTextDark, x, r.Y+160, uiAlignLeft)
-			uiParagraph(ctx.dst, "Add a human player or an AI bot to this slot.", false, uiSizeBody, uiTextMutedDk, x, r.Y+192, w, 19, 3)
+			uiText(ctx.dst, tr("cust.p.slot_empty"), true, uiSizeSection, uiTextDark, x, r.Y+160, uiAlignLeft)
+			uiParagraph(ctx.dst, tr("cust.p.slot_empty.info"), false, uiSizeBody, uiTextMutedDk, x, r.Y+192, w, 19, 3)
 		}
-		if ctx.Button(fmt.Sprintf("cust.p%d.addhuman", slot), Rect{X: x, Y: r.Y + 318, W: w, H: 40}, "ADD HUMAN", uiButtonOpts{Kind: uiButtonPrimary, Size: uiSizeBody}) {
+		if ctx.Button(fmt.Sprintf("cust.p%d.addhuman", slot), Rect{X: x, Y: r.Y + 318, W: w, H: 40}, tr("cust.p.add_human"), uiButtonOpts{Kind: uiButtonPrimary, Size: uiSizeBody}) {
 			g.customLocalActivate(playerSlotHit(slot, playerSlotActionHuman))
 		}
-		if ctx.Button(fmt.Sprintf("cust.p%d.addai", slot), Rect{X: x, Y: r.Y + 366, W: w, H: 40}, "ADD AI BOT", uiButtonOpts{Size: uiSizeBody}) {
+		if ctx.Button(fmt.Sprintf("cust.p%d.addai", slot), Rect{X: x, Y: r.Y + 366, W: w, H: 40}, tr("cust.p.add_ai"), uiButtonOpts{Size: uiSizeBody}) {
 			g.customLocalActivate(playerSlotHit(slot, playerSlotActionAI))
 		}
 		return
@@ -535,10 +543,10 @@ func (g *Game) buildCustomLocalPlayerCard(ctx *uiCtx, slot int) {
 		g.drawSetupPreviewIn(ctx.dst, cfg, uiInset(preview, 6), 1)
 		cfgGear := migrateLegacyGearPerk(cfg)
 		rows := [][2]string{
-			{"GUN", weaponDisplayName(cfg.Gun)},
-			{"PERK", onlinePerkName(cfgGear.Perk)},
-			{"ABILITY", abilityName(cfgGear.Ability)},
-			{"GRENADE", strings.ToUpper(throwableName(cfg.Throwable))},
+			{tr("cust.p.gun"), weaponDisplayName(cfg.Gun)},
+			{tr("cust.p.perk"), onlinePerkName(cfgGear.Perk)},
+			{tr("cust.p.ability"), abilityName(cfgGear.Ability)},
+			{tr("cust.p.grenade"), strings.ToUpper(throwableName(cfg.Throwable))},
 		}
 		for i, row := range rows {
 			mid := r.Y + 268 + float64(i)*20
@@ -552,20 +560,20 @@ func (g *Game) buildCustomLocalPlayerCard(ctx *uiCtx, slot int) {
 		if cfg.Team == 2 {
 			team = 1
 		}
-		if v := ctx.Segmented(fmt.Sprintf("cust.p%d.team", slot), Rect{X: x, Y: r.Y + 344, W: w, H: 28}, []string{"TEAM A", "TEAM B"}, team, false,
-			"TEAM", "Team Battle: players on the same team fight together."); v != team {
+		if v := ctx.Segmented(fmt.Sprintf("cust.p%d.team", slot), Rect{X: x, Y: r.Y + 344, W: w, H: 28}, []string{tr("cust.p.team_a"), tr("cust.p.team_b")}, team, false,
+			tr("cust.p.team"), tr("cust.p.team.info")); v != team {
 			g.customLocalActivate(customTeamHit(slot, v+1))
 		}
 	} else if ctx.drawing() {
-		hint := "CONTROLLED BY AI"
+		hint := tr("cust.p.controlled_ai")
 		if cfg.Type == 1 {
 			hint = customLocalControlsHint(g.controlConfigs[slot])
 		}
 		uiText(ctx.dst, uiFit(hint, false, uiSizeHint, w), false, uiSizeHint, uiTextMutedDk, x, r.Y+358, uiAlignLeft)
 	}
 
-	if ctx.Button(fmt.Sprintf("cust.p%d.edit", slot), Rect{X: x, Y: r.Y + 378, W: w, H: 36}, "EDIT LOADOUT", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "EDIT LOADOUT", InfoBody: "Character, colour, starting weapon, perk, ability / gear and throwable."}) {
+	if ctx.Button(fmt.Sprintf("cust.p%d.edit", slot), Rect{X: x, Y: r.Y + 378, W: w, H: 36}, tr("cust.p.edit"), uiButtonOpts{Size: uiSizeBody,
+		InfoTitle: tr("cust.p.edit"), InfoBody: tr("cust.p.edit.info")}) {
 		g.openCustomLoadout(slot)
 	}
 }
@@ -575,35 +583,36 @@ func (g *Game) buildCustomLocalPlayerCard(ctx *uiCtx, slot int) {
 
 func (g *Game) buildCustomLocalModifiers(ctx *uiCtx) {
 	m := customLocalModalRect
-	title := "MODIFIERS"
+	title := tr("cust.modifiers")
 	if g.customPerRoundRules {
-		title = fmt.Sprintf("MODIFIERS - ROUND %d OF %d", g.customModifierEditRound(), clampCustomSeriesRounds(g.customSeriesRounds))
+		title = trf("cust.mod.title_round", "n", g.customModifierEditRound(), "total", clampCustomSeriesRounds(g.customSeriesRounds))
 	}
 	ctx.BeginModal(m, title)
 	if ctx.drawing() {
-		uiText(ctx.dst, "Pick any modifiers. Conflicting choices are switched off automatically.", false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+52, uiAlignLeft)
+		uiText(ctx.dst, tr("cust.mod.help"), false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+52, uiAlignLeft)
 	}
 	colW := (m.W - 40 - 2*12) / 3
 	for i, spec := range customModifierSpecs {
 		col, row := i%3, i/3
 		r := Rect{X: m.X + 20 + float64(col)*(colW+12), Y: m.Y + 72 + float64(row)*44, W: colW, H: 36}
-		if ctx.Button(fmt.Sprintf("cust.mod.%d", spec.ID), r, spec.Label, uiButtonOpts{Selected: g.customModifierEnabledForEdit(spec.ID), Size: uiSizeBody,
-			InfoTitle: spec.Label, InfoBody: customModifierHint(spec.ID)}) {
+		label := customModifierLabel(spec.ID)
+		if ctx.Button(fmt.Sprintf("cust.mod.%d", spec.ID), r, label, uiButtonOpts{Selected: g.customModifierEnabledForEdit(spec.ID), Size: uiSizeBody,
+			InfoTitle: label, InfoBody: customModifierHint(spec.ID)}) {
 			g.customLocalActivate(menuHitCustomModifierBase + spec.ID)
 		}
 	}
 
 	y := m.Y + 72 + 5*44 + 10
-	if ctx.Button("cust.mod.random", Rect{X: m.X + 20, Y: y, W: colW, H: 36}, "RANDOM RULES", uiButtonOpts{Selected: g.customRandomRulesForEdit(), Size: uiSizeBody,
-		InfoTitle: "RANDOM RULES", InfoBody: "Ignores the manual picks and draws compatible modifiers when each round starts."}) {
+	if ctx.Button("cust.mod.random", Rect{X: m.X + 20, Y: y, W: colW, H: 36}, tr("cust.mod.random"), uiButtonOpts{Selected: g.customRandomRulesForEdit(), Size: uiSizeBody,
+		InfoTitle: tr("cust.mod.random"), InfoBody: tr("cust.mod.random.info")}) {
 		g.customLocalActivate(menuHitCustomModifiersRandom)
 	}
 	if ctx.drawing() {
-		uiText(ctx.dst, "HOW MANY", true, uiSizeHint, uiTextMutedDk, m.X+32+colW, y+18, uiAlignLeft)
+		uiText(ctx.dst, tr("cust.mod.how_many"), true, uiSizeHint, uiTextMutedDk, m.X+32+colW, y+18, uiAlignLeft)
 	}
 	count := g.customRandomCountForEdit() - 1
 	if v := ctx.Segmented("cust.mod.count", Rect{X: m.X + 20 + colW + 90, Y: y, W: colW - 90, H: 36}, []string{"1", "2", "3"}, count, false,
-		"NUMBER OF RANDOM MODIFIERS", "How many compatible random modifiers are drawn for each round."); v != count {
+		tr("cust.mod.count"), tr("cust.mod.count.info")); v != count {
 		g.customLocalActivate(menuHitCustomModifiersRandom1 + v)
 	}
 
@@ -612,8 +621,8 @@ func (g *Game) buildCustomLocalModifiers(ctx *uiCtx) {
 	if g.customPerRoundRules {
 		scope = 1
 	}
-	if v := ctx.Segmented("cust.mod.scope", Rect{X: m.X + 20, Y: y, W: 2*colW + 12, H: 36}, []string{"SAME FOR WHOLE SERIES", "EACH ROUND / MAP"}, scope, false,
-		"RULE SCOPE", "Use one modifier setup for the whole series, or give every round / map its own rules."); v != scope {
+	if v := ctx.Segmented("cust.mod.scope", Rect{X: m.X + 20, Y: y, W: 2*colW + 12, H: 36}, []string{tr("cust.mod.scope.series"), tr("cust.mod.scope.round")}, scope, false,
+		tr("cust.mod.scope"), tr("cust.mod.scope.info")); v != scope {
 		if v == 1 {
 			g.customLocalActivate(menuHitCustomModifiersScopePerRound)
 		} else {
@@ -623,8 +632,8 @@ func (g *Game) buildCustomLocalModifiers(ctx *uiCtx) {
 	if g.customPerRoundRules {
 		round := g.customModifierEditRound()
 		rounds := clampCustomSeriesRounds(g.customSeriesRounds)
-		if d := ctx.Stepper("cust.mod.round", Rect{X: m.X + 20 + 2*(colW+12), Y: y, W: colW, H: 36}, fmt.Sprintf("ROUND %d / %d", round, rounds),
-			round > 1, round < rounds, false, "EDITING ROUND", "Each round / map remembers its own rules."); d != 0 {
+		if d := ctx.Stepper("cust.mod.round", Rect{X: m.X + 20 + 2*(colW+12), Y: y, W: colW, H: 36}, trf("cust.mod.round", "n", round, "total", rounds),
+			round > 1, round < rounds, false, tr("cust.mod.editing_round"), tr("cust.mod.editing_round.info")); d != 0 {
 			if d < 0 {
 				g.customLocalActivate(menuHitCustomModifiersRoundPrev)
 			} else {
@@ -634,24 +643,24 @@ func (g *Game) buildCustomLocalModifiers(ctx *uiCtx) {
 	}
 
 	y += 52
-	chaosLabel := "CHAOS SETUP"
+	chaosLabel := tr("cust.mod.chaos_setup")
 	if g.customChaosEnabled {
-		chaosLabel = fmt.Sprintf("CHAOS ON - %d EVENTS", g.chaosSelectedCount())
+		chaosLabel = trn("cust.mod.chaos_on", g.chaosSelectedCount())
 	}
 	if ctx.Button("cust.mod.chaos", Rect{X: m.X + 20, Y: y, W: colW, H: 36}, chaosLabel, uiButtonOpts{Selected: g.customChaosEnabled, Size: uiSizeBody,
-		InfoTitle: "CHAOS MODE", InfoBody: "Random events during the match, drawn from a pool you choose."}) {
+		InfoTitle: tr("cust.chaos"), InfoBody: tr("cust.mod.chaos.info")}) {
 		g.customLocalActivate(menuHitChaosSetup)
 	}
 
 	if ctx.drawing() {
 		title, body := ctx.FocusInfo()
 		if body == "" {
-			title, body = "MODIFIERS", "Hover or focus a modifier to see what it changes."
+			title, body = tr("cust.modifiers"), tr("cust.mod.focus_help")
 		}
 		uiText(ctx.dst, title, true, uiSizeBody, uiTextDark, m.X+20, m.Y+m.H-82, uiAlignLeft)
 		uiParagraph(ctx.dst, body, false, uiSizeBody, uiTextMutedDk, m.X+20, m.Y+m.H-60, m.W-40-220, 19, 2)
 	}
-	if ctx.Button("cust.mod.done", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, "DONE", uiButtonOpts{Kind: uiButtonPrimary}) {
+	if ctx.Button("cust.mod.done", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, tr("common.done"), uiButtonOpts{Kind: uiButtonPrimary}) {
 		g.customLocalActivate(menuHitCustomModifiersClose)
 	}
 	ctx.EndModal()
@@ -662,35 +671,35 @@ func (g *Game) buildCustomLocalModifiers(ctx *uiCtx) {
 
 func (g *Game) buildCustomLocalChaos(ctx *uiCtx) {
 	m := customLocalModalRect
-	ctx.BeginModal(m, "CHAOS MODE")
+	ctx.BeginModal(m, tr("cust.chaos"))
 	if ctx.drawing() {
-		uiText(ctx.dst, "Chaos only draws events from the pool selected below.", false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+52, uiAlignLeft)
+		uiText(ctx.dst, tr("cust.chaos.help"), false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+52, uiAlignLeft)
 	}
 	y := m.Y + 70
 	on := 0
 	if g.customChaosEnabled {
 		on = 1
 	}
-	if v := ctx.Segmented("cust.chaos.on", Rect{X: m.X + 20, Y: y, W: 160, H: 36}, []string{"OFF", "ON"}, on, false,
-		"CHAOS MODE", "Turn Chaos Mode on or off for this match."); v != on {
+	if v := ctx.Segmented("cust.chaos.on", Rect{X: m.X + 20, Y: y, W: 160, H: 36}, []string{tr("common.off"), tr("common.on")}, on, false,
+		tr("cust.chaos"), tr("cust.chaos.toggle.info")); v != on {
 		g.customLocalActivate(menuHitChaosToggle)
 	}
-	if d := ctx.Stepper("cust.chaos.every", Rect{X: m.X + 196, Y: y, W: 220, H: 36}, fmt.Sprintf("EVERY %ds", g.customChaosInterval),
-		g.customChaosInterval > 10, g.customChaosInterval < 90, false, "INTERVAL", "Seconds between chaos events (10-90)."); d != 0 {
+	if d := ctx.Stepper("cust.chaos.every", Rect{X: m.X + 196, Y: y, W: 220, H: 36}, trf("cust.chaos.every", "s", g.customChaosInterval),
+		g.customChaosInterval > 10, g.customChaosInterval < 90, false, tr("cust.chaos.interval"), tr("cust.chaos.interval.info")); d != 0 {
 		if d < 0 {
 			g.customLocalActivate(menuHitChaosIntervalMinus)
 		} else {
 			g.customLocalActivate(menuHitChaosIntervalPlus)
 		}
 	}
-	if ctx.Button("cust.chaos.all", Rect{X: m.X + 432, Y: y, W: 140, H: 36}, "SELECT ALL", uiButtonOpts{Size: uiSizeBody}) {
+	if ctx.Button("cust.chaos.all", Rect{X: m.X + 432, Y: y, W: 140, H: 36}, tr("cust.chaos.select_all"), uiButtonOpts{Size: uiSizeBody}) {
 		g.customLocalActivate(menuHitChaosSelectAll)
 	}
-	if ctx.Button("cust.chaos.clear", Rect{X: m.X + 582, Y: y, W: 110, H: 36}, "CLEAR", uiButtonOpts{Size: uiSizeBody}) {
+	if ctx.Button("cust.chaos.clear", Rect{X: m.X + 582, Y: y, W: 110, H: 36}, tr("cust.chaos.clear"), uiButtonOpts{Size: uiSizeBody}) {
 		g.customLocalActivate(menuHitChaosClear)
 	}
 	if ctx.drawing() {
-		uiText(ctx.dst, fmt.Sprintf("POOL %d / %d", g.chaosSelectedCount(), len(chaosEffectSpecs)), true, uiSizeBody, uiTextDark, m.X+m.W-20, y+18, uiAlignRight)
+		uiText(ctx.dst, trf("cust.chaos.pool_count", "n", g.chaosSelectedCount(), "total", len(chaosEffectSpecs)), true, uiSizeBody, uiTextDark, m.X+m.W-20, y+18, uiAlignRight)
 	}
 
 	const cols = 5
@@ -698,8 +707,9 @@ func (g *Game) buildCustomLocalChaos(ctx *uiCtx) {
 	for i, spec := range chaosEffectSpecs {
 		col, row := i%cols, i/cols
 		r := Rect{X: m.X + 20 + float64(col)*(colW+8), Y: y + 50 + float64(row)*34, W: colW, H: 30}
-		if ctx.Button(fmt.Sprintf("cust.chaos.%d", spec.ID), r, spec.Label, uiButtonOpts{Selected: g.customChaosSelected[spec.ID], Size: uiSizeHint,
-			InfoTitle: spec.Label, InfoBody: spec.Hint}) {
+		label := spec.label()
+		if ctx.Button(fmt.Sprintf("cust.chaos.%d", spec.ID), r, label, uiButtonOpts{Selected: g.customChaosSelected[spec.ID], Size: uiSizeHint,
+			InfoTitle: label, InfoBody: spec.hint()}) {
 			g.customLocalActivate(menuHitChaosEffectBase + spec.ID)
 		}
 	}
@@ -707,15 +717,15 @@ func (g *Game) buildCustomLocalChaos(ctx *uiCtx) {
 	if ctx.drawing() {
 		title, body := ctx.FocusInfo()
 		if body == "" {
-			title, body = "EVENT POOL", "Hover or focus an event for details. Selected events form the Chaos pool."
+			title, body = tr("cust.chaos.pool"), tr("cust.chaos.focus_help")
 		}
 		uiText(ctx.dst, title, true, uiSizeBody, uiTextDark, m.X+290, m.Y+m.H-54, uiAlignLeft)
 		uiParagraph(ctx.dst, body, false, uiSizeHint, uiTextMutedDk, m.X+290, m.Y+m.H-34, m.W-290-240, 16, 2)
 	}
-	if ctx.Button("cust.chaos.back", Rect{X: m.X + 20, Y: m.Y + m.H - 64, W: 250, H: 44}, "BACK TO MODIFIERS", uiButtonOpts{}) {
+	if ctx.Button("cust.chaos.back", Rect{X: m.X + 20, Y: m.Y + m.H - 64, W: 250, H: 44}, tr("cust.chaos.back"), uiButtonOpts{}) {
 		g.customLocalActivate(menuHitChaosBack)
 	}
-	if ctx.Button("cust.chaos.done", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, "DONE", uiButtonOpts{Kind: uiButtonPrimary}) {
+	if ctx.Button("cust.chaos.done", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, tr("common.done"), uiButtonOpts{Kind: uiButtonPrimary}) {
 		g.customLocalActivate(menuHitCustomModifiersClose)
 	}
 	ctx.EndModal()

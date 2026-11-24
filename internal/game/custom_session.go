@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -42,7 +41,7 @@ func (g *Game) returnToOnlineServerBrowser() {
 	// Invalidate discovery that may still contain the host being closed.
 	g.multiplayerDiscoveryCh = nil
 	g.multiplayerDiscoveryDone = false
-	g.multiplayerMessage = "CHOOSE A SESSION OR CREATE ONE"
+	g.multiplayerMessage = tr("cust.msg.choose_session")
 	g.beginMultiplayerServerBrowser()
 }
 
@@ -62,7 +61,7 @@ func (g *Game) leaveCustomNetworkPanel() {
 	g.multiplayerSelectedServer = -1
 	g.multiplayerDiscoveryCh = nil
 	g.multiplayerDiscoveryDone = false
-	g.multiplayerMessage = "ONLINE SETTINGS KEPT"
+	g.multiplayerMessage = tr("cust.msg.settings_kept")
 }
 
 func (g *Game) activateCustomNetworkHit(hit int) {
@@ -71,7 +70,7 @@ func (g *Game) activateCustomNetworkHit(hit int) {
 		g.customHostSetupOpen = true
 		g.multiplayerFocus = false
 		g.multiplayerNameFocus = false
-		g.multiplayerMessage = "CONFIGURE THE NEW SESSION"
+		g.multiplayerMessage = tr("cust.msg.configure_new")
 	case hit == menuHitCustomNetworkRefresh:
 		g.multiplayerSelectedServer = -1
 		g.refreshMultiplayerServers()
@@ -99,7 +98,7 @@ func (g *Game) activateCustomNetworkHit(hit int) {
 		g.multiplayerSelectedServer = index
 		g.multiplayerFocus = false
 		server := g.multiplayerServers[index]
-		g.multiplayerMessage = "SELECTED: " + server.Name
+		g.multiplayerMessage = trf("cust.msg.selected", "name", server.Name)
 	}
 }
 
@@ -109,11 +108,11 @@ func (g *Game) joinSelectedCustomServer() {
 	}
 	server := g.multiplayerServers[g.multiplayerSelectedServer]
 	if server.Full() {
-		g.multiplayerMessage = "SERVER FULL: " + server.Name
+		g.multiplayerMessage = trf("cust.msg.server_full", "name", server.Name)
 		return
 	}
 	if server.NeedsUpdate {
-		g.multiplayerMessage = "DIFFERENT GAME VERSION: " + server.Name + " - UPDATE THE GAME (OR ASK THE HOST TO) TO JOIN"
+		g.multiplayerMessage = trf("cust.msg.version_mismatch", "name", server.Name)
 		return
 	}
 	g.multiplayerAddress = server.Address
@@ -136,14 +135,14 @@ func (g *Game) enterOnlineCustomGameAsClient() {
 	g.setCustomV2Page(customPagePlayers)
 	g.onlineClientTab = onlineLobbyTabPlayers
 	g.onlineClientTabSet = true
-	g.multiplayerMessage = "CONNECTED - CHOOSE YOUR CHARACTER"
+	g.multiplayerMessage = tr("cust.msg.connected")
 	g.screen = screenCustomGame
 }
 
 func (g *Game) joinFromCustomSession() {
 	address := strings.TrimSpace(g.multiplayerAddress)
 	if address == "" {
-		g.multiplayerMessage = "ENTER A JOIN CODE OR IP:PORT"
+		g.multiplayerMessage = tr("cust.msg.enter_code")
 		return
 	}
 	g.beginAsyncNetJoin(address, func(scratch *Game) error {
@@ -173,23 +172,23 @@ func (g *Game) configuredOnlineHumanCapacity() int {
 
 func (g *Game) customSessionStatus() string {
 	if !g.customOnlineMode {
-		return "LOCAL"
+		return tr("cust.session.local")
 	}
 	if g.netplay == nil {
-		return "SERVER BROWSER - OFFLINE"
+		return tr("cust.session.offline")
 	}
 	bots := g.configuredOnlineBotCount()
 	capacity := g.configuredOnlineHumanCapacity()
 	if g.netplay.mode == netplayHost {
-		scope := "LAN"
+		scope := tr("cust.session.scope_lan")
 		if g.onlineSessionScope == onlineSessionScopeInternet {
-			scope = "WORLD"
+			scope = tr("cust.session.scope_world")
 		}
-		access := "OPEN"
+		access := tr("cust.session.access_open")
 		if g.onlineSessionVisibility == onlineSessionInviteOnly {
-			access = "INVITE"
+			access = tr("cust.session.access_invite")
 		}
-		return fmt.Sprintf("%s %s  H%d/%d  AI %d", scope, access, 1+g.netplay.connectedCount(), capacity, bots)
+		return trf("cust.session.host_status", "scope", scope, "access", access, "humans", 1+g.netplay.connectedCount(), "max", capacity, "bots", bots)
 	}
 	id := g.netplay.assignedPlayer()
 	if id > 0 {
@@ -202,16 +201,16 @@ func (g *Game) customSessionStatus() string {
 		if connected == 0 {
 			connected = 1
 		}
-		return fmt.Sprintf("P%d  H%d/%d  AI %d", id, connected, capacity, bots)
+		return trf("cust.session.guest_status", "id", id, "humans", connected, "max", capacity, "bots", bots)
 	}
-	return "ONLINE - CONNECTING"
+	return tr("cust.session.connecting")
 }
 
 func onOff(v bool) string {
 	if v {
-		return "ON"
+		return tr("common.on")
 	}
-	return "OFF"
+	return tr("common.off")
 }
 
 func customPlayerEditorHitSlot(hit int) (int, bool) {
@@ -278,10 +277,10 @@ func (g *Game) removeOnlineCustomSlot(slot int) {
 	g.onlinePlayerSlots[slot] = false
 	switch {
 	case kind == 2:
-		g.multiplayerMessage = fmt.Sprintf("BOT REMOVED FROM SLOT %d", slot+1)
+		g.multiplayerMessage = trf("cust.msg.bot_removed", "n", slot+1)
 	case wasConnected:
-		g.multiplayerMessage = fmt.Sprintf("PLAYER %d KICKED", slot+1)
+		g.multiplayerMessage = trf("cust.msg.player_kicked", "n", slot+1)
 	default:
-		g.multiplayerMessage = fmt.Sprintf("ONLINE SLOT %d CLOSED", slot+1)
+		g.multiplayerMessage = trf("cust.msg.slot_closed", "n", slot+1)
 	}
 }

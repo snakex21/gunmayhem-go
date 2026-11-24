@@ -249,7 +249,7 @@ func TestChaosSlowMoEveryone(t *testing.T) {
 	label := ""
 	for _, spec := range chaosEffectSpecs {
 		if spec.ID == chaosEffectSlowMo {
-			label = spec.Label
+			label = spec.label()
 		}
 	}
 	if label != "SLOW-MO EVERYONE" || chaosEffectLabel(chaosEffectSlowMo) != label {
