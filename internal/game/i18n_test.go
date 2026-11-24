@@ -546,3 +546,19 @@ func TestI18nEveryLanguageHasAFile(t *testing.T) {
 		}
 	}
 }
+
+// The runtime loader accepts every language file (a parse error would
+// silently fall back to English).
+func TestI18nRuntimeLoadsEveryLanguage(t *testing.T) {
+	for _, l := range i18nLanguages {
+		tbl := i18nLoad(l.Code)
+		if tbl == nil {
+			t.Errorf("%s: runtime load failed: %v", l.Code, i18nLoadErr[l.Code])
+		}
+	}
+	defer setLanguage("en")
+	setLanguage("pl")
+	if got := trn("zhud.zombies_left", 5); !strings.Contains(got, "5") || got == "5 ZOMBIES LEFT" {
+		t.Fatalf("pl plural = %q", got)
+	}
+}

@@ -104,7 +104,7 @@ func (g *Game) buildZombieSetup(ctx *uiCtx) {
 			if name == "" {
 				name = "Player " + strconv.Itoa(slot+1)
 			}
-			uiText(ctx.dst, uiFit(name, true, uiSizeButton, 160), true, uiSizeButton, uiTextLight, row.X+14, row.Y+18, uiAlignLeft)
+			uiTextFit(ctx.dst, name, true, uiSizeButton, 160, uiTextLight, row.X+14, row.Y+18, uiAlignLeft)
 			uiText(ctx.dst, trf("zs.slot.keys", "n", slot+1, "weapon", uiFit(weaponDisplayName(pc.Gun), false, uiSizeHint, 120)), false, uiSizeHint, uiTextMuted, row.X+14, row.Y+38, uiAlignLeft)
 		}
 		seg := Rect{X: row.X + row.W - 214, Y: row.Y + 9, W: 206, H: 34}
@@ -290,7 +290,7 @@ func (g *Game) buildZombieResults(ctx *uiCtx) {
 			}
 			uiFillRound(ctx.dst, Rect{X: table.X + 12, Y: y - 18, W: table.W - 24, H: 36}, 5, uiWithAlpha(uiInk600, 0.6))
 			uiFillRect(ctx.dst, Rect{X: table.X + 12, Y: y - 12, W: 5, H: 24}, col)
-			uiText(ctx.dst, uiFit(name, true, uiSizeButton, 240), true, uiSizeButton, uiTextLight, table.X+28, y, uiAlignLeft)
+			uiTextFit(ctx.dst, name, true, uiSizeButton, 240, uiTextLight, table.X+28, y, uiAlignLeft)
 			vals := []int{zp.Earned, zp.Kills, zp.Headshots, zp.Downs, zp.Revives}
 			for k, c := range cols {
 				uiText(ctx.dst, strconv.Itoa(vals[k]), true, uiSizeButton, uiTextLight, table.X+c.x, y, uiAlignCenter)

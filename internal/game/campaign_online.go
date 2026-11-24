@@ -671,7 +671,7 @@ func (g *Game) drawCampaignOnlineInfo(ctx *uiCtx, set, level int) {
 	y := art.Y + art.H + 20
 	uiText(ctx.dst, trf("camp.on.set_mission", "set", campaignSetLabel(set), "n", level), true, uiSizeHint, uiOrange, x, y, uiAlignLeft)
 	y += 22
-	uiText(ctx.dst, uiFit(info.title, true, uiSizeSection, w), true, uiSizeSection, uiTextLight, x, y, uiAlignLeft)
+	uiTextFit(ctx.dst, info.title, true, uiSizeSection, w, uiTextLight, x, y, uiAlignLeft)
 	y += 24
 	limit := campaignMissionPlayerLimit(set, level)
 	players := trf("camp.on.up_to", "n", limit)
@@ -681,7 +681,7 @@ func (g *Game) drawCampaignOnlineInfo(ctx *uiCtx, set, level int) {
 	rows := [][2]string{{tr("camp.row.map"), strings.ToUpper(info.mapName)}, {tr("camp.row.mode"), info.mode}, {tr("camp.row.lives"), info.lives}, {tr("camp.row.players"), players}}
 	for _, row := range rows {
 		uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMuted, x, y, uiAlignLeft)
-		uiText(ctx.dst, uiFit(row[1], true, uiSizeHint, w-70), true, uiSizeHint, uiTextLight, x+70, y, uiAlignLeft)
+		uiTextFit(ctx.dst, row[1], true, uiSizeHint, w-70, uiTextLight, x+70, y, uiAlignLeft)
 		y += 19
 	}
 	y += 4
@@ -691,7 +691,7 @@ func (g *Game) drawCampaignOnlineInfo(ctx *uiCtx, set, level int) {
 		if i >= 3 {
 			break
 		}
-		uiText(ctx.dst, uiFit(line, false, uiSizeHint, w), false, uiSizeHint, uiTextLight, x, y, uiAlignLeft)
+		uiTextFit(ctx.dst, line, false, uiSizeHint, w, uiTextLight, x, y, uiAlignLeft)
 		y += 17
 	}
 	note := tr("camp.on.note")

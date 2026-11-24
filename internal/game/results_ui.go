@@ -188,7 +188,7 @@ func (g *Game) drawPostGameTable(ctx *uiCtx) {
 		if i == len(postGameRowLabels)-1 {
 			clr = uiOrange
 		}
-		uiText(ctx.dst, uiFit(tr(labelID), true, uiSizeBody, resultsLabelW-20), true, uiSizeBody, clr, uiMargin+14, mid, uiAlignLeft)
+		uiTextFit(ctx.dst, tr(labelID), true, uiSizeBody, resultsLabelW-20, clr, uiMargin+14, mid, uiAlignLeft)
 	}
 	best := g.postGameWinnerSlots()
 	for slot := 0; slot < 4; slot++ {
@@ -206,7 +206,7 @@ func (g *Game) drawPostGameTable(ctx *uiCtx) {
 		if name == "" {
 			name = trf("res.player_name", "n", slot+1)
 		}
-		uiText(ctx.dst, uiFit(strings.ToUpper(name), true, uiSizeButton, r.W-60), true, uiSizeButton, uiTextDark, r.X+50, r.Y+27, uiAlignLeft)
+		uiTextFit(ctx.dst, strings.ToUpper(name), true, uiSizeButton, r.W-60, uiTextDark, r.X+50, r.Y+27, uiAlignLeft)
 		stage := Rect{X: r.X + 10, Y: r.Y + 44, W: r.W - 20, H: 52}
 		uiFillRound(ctx.dst, stage, 5, uiPaperShade)
 		cfg := CustomPlayerConfig{Color: p.PlayerColor, Shirt: p.ShirtNumber, Hat: p.HatNumber, Eyes: p.EyeNumber, Gun: p.DefaultWeapon, Ability: p.AbilityNumber}
@@ -313,7 +313,7 @@ func (g *Game) buildSeriesSummary(ctx *uiCtx) {
 			s := rows[0].stat
 			uiText(ctx.dst, trn("res.stat.map_wins", s.MapWins)+"  /  "+trn("res.stat.kills", s.Kills)+"  /  "+trn("res.stat.points", s.Score), true, uiSizeBody, uiTextMutedDk, win.X+win.W-20, win.Y+win.H/2, uiAlignRight)
 		}
-		uiText(ctx.dst, uiFit(winner, true, uiSizeTitle, 480), true, uiSizeTitle, uiTextDark, win.X+28, win.Y+58, uiAlignLeft)
+		uiTextFit(ctx.dst, winner, true, uiSizeTitle, 480, uiTextDark, win.X+28, win.Y+58, uiAlignLeft)
 
 		head := Rect{X: uiMargin, Y: 200, W: ScreenWidth - 2*uiMargin, H: 30}
 		uiFillRound(ctx.dst, head, 4, uiInk700)
@@ -331,7 +331,7 @@ func (g *Game) buildSeriesSummary(ctx *uiCtx) {
 			badge := Rect{X: r.X + 12, Y: r.Y + 13, W: 32, H: 28}
 			uiFillRound(ctx.dst, badge, 4, uiInk900)
 			uiTextIn(ctx.dst, fmt.Sprint(i+1), true, uiSizeButton, uiTextLight, badge, uiAlignCenter, 2)
-			uiText(ctx.dst, uiFit(strings.ToUpper(seriesRowName(row)), true, uiSizeSection, 280), true, uiSizeSection, text, r.X+60, r.Y+r.H/2, uiAlignLeft)
+			uiTextFit(ctx.dst, strings.ToUpper(seriesRowName(row)), true, uiSizeSection, 280, text, r.X+60, r.Y+r.H/2, uiAlignLeft)
 			s := row.stat
 			values := []string{fmt.Sprint(s.MapWins), fmt.Sprint(s.Kills), fmt.Sprint(s.Deaths), seriesKD(s), fmt.Sprintf("%d%%", seriesAccuracy(s)), fmt.Sprint(s.Score)}
 			for j, c := range seriesColumns {

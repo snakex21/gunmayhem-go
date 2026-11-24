@@ -185,8 +185,8 @@ func drawHostPauseBanner(dst *ebiten.Image) {
 	r := Rect{X: 300, Y: 250, W: 300, H: 100}
 	uiFillRound(dst, r, 8, uiPaper)
 	uiFillRect(dst, Rect{X: r.X, Y: r.Y + 46, W: r.W, H: 4}, uiOrange)
-	uiText(dst, uiFit(tr("pause.host_paused"), true, uiSizeSection, r.W-16), true, uiSizeSection, uiTextDark, r.X+r.W/2, r.Y+26, uiAlignCenter)
-	uiText(dst, uiFit(tr("pause.host_paused.info"), false, uiSizeBody, r.W-16), false, uiSizeBody, uiTextMutedDk, r.X+r.W/2, r.Y+74, uiAlignCenter)
+	uiTextFit(dst, tr("pause.host_paused"), true, uiSizeSection, r.W-16, uiTextDark, r.X+r.W/2, r.Y+26, uiAlignCenter)
+	uiTextFit(dst, tr("pause.host_paused.info"), false, uiSizeBody, r.W-16, uiTextMutedDk, r.X+r.W/2, r.Y+74, uiAlignCenter)
 }
 
 // buildPauseFrame draws the dimmed match and the menu card: paper for the
@@ -205,7 +205,7 @@ func (g *Game) buildPauseFrame(ctx *uiCtx, r Rect, title, sub string, dark bool)
 		ctx.Card(r, "")
 	}
 	uiText(ctx.dst, title, true, uiSizeTitle, titleClr, r.X+20, r.Y+34, uiAlignLeft)
-	uiText(ctx.dst, uiFit(sub, true, uiSizeHint, r.W-40), true, uiSizeHint, subClr, r.X+21, r.Y+64, uiAlignLeft)
+	uiTextFit(ctx.dst, sub, true, uiSizeHint, r.W-40, subClr, r.X+21, r.Y+64, uiAlignLeft)
 	uiFillRect(ctx.dst, Rect{X: r.X + 20, Y: r.Y + 78, W: r.W - 40, H: 3}, uiOrange)
 }
 
@@ -309,7 +309,7 @@ func (g *Game) buildPauseOptions(ctx *uiCtx, prefix string) {
 	rowY := func(i int) float64 { return r.Y + 100 + float64(i)*52 }
 	label := func(i int, s string) {
 		if ctx.drawing() {
-			uiText(ctx.dst, uiFit(s, true, uiSizeButton, labelW-8), true, uiSizeButton, uiTextLight, x, rowY(i)+20, uiAlignLeft)
+			uiTextFit(ctx.dst, s, true, uiSizeButton, labelW-8, uiTextLight, x, rowY(i)+20, uiAlignLeft)
 		}
 	}
 	control := func(i int) Rect { return Rect{X: x + labelW, Y: rowY(i), W: w - labelW, H: 40} }

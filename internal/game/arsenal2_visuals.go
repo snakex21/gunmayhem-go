@@ -533,12 +533,24 @@ func arsenal2PowerupNameRaster(kind int) *SourceRaster {
 	}
 	w := font.MeasureString(face, label).Ceil() + 8
 	h := face.Metrics().Height.Ceil() + 8
+	// Scripts the HUD font lacks go through the localized UI font chain.
+	localized := !sourceFaceCoversText(face, label)
+	if localized {
+		w = int(math.Ceil(i18nTextAdvance(true, 22, label))) + 8
+	}
 	img := ebiten.NewImage(w, h)
 	base := 4 + face.Metrics().Ascent.Ceil()
-	for _, o := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}} {
-		ebitentext.Draw(img, label, face, 4+o[0], base+o[1], color.NRGBA{A: 0xff})
+	draw := func(x, y int, clr color.NRGBA) {
+		if localized {
+			i18nDrawText(img, label, true, 22, clr, float64(x), float64(y))
+			return
+		}
+		ebitentext.Draw(img, label, face, x, y, clr)
 	}
-	ebitentext.Draw(img, label, face, 4, base, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff})
+	for _, o := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {1, 1}} {
+		draw(4+o[0], base+o[1], color.NRGBA{A: 0xff})
+	}
+	draw(4, base, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff})
 	r := &SourceRaster{Image: img, Bounds: Rect{X: -float64(w) / 2, Y: -float64(h) / 2, W: float64(w), H: float64(h)}}
 	arsenal2NameArt[label] = r
 	return r

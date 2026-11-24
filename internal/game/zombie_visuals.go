@@ -589,7 +589,7 @@ func (g *Game) drawZombieBox(screen *ebiten.Image) {
 		r := Rect{X: x - 40, Y: by - 64 + float, W: 80, H: 40}
 		drawSetupThumbFit(screen, g.assets.WeaponFrame(b.Weapon, 0), r, 1)
 		if b.State == zombieBoxOffer {
-			uiText(screen, uiFit(weaponDisplayName(b.Weapon), true, 13, 180), true, 13, uiTextLight, x, by-74+float, uiAlignCenter)
+			uiTextFit(screen, weaponDisplayName(b.Weapon), true, 13, 180, uiTextLight, x, by-74+float, uiAlignCenter)
 		}
 	}
 	if b.State == zombieBoxLeaving {

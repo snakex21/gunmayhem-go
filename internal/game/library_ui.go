@@ -310,7 +310,7 @@ func (g *Game) drawGunLibraryWeaponInfo(ctx *uiCtx, gun int) {
 	uiFillRound(ctx.dst, art, 4, uiPaper)
 	drawSetupThumbFit(ctx.dst, g.gunLibraryRaster(gun), uiInset(art, 6), 1)
 	y := art.Y + art.H + 22
-	uiText(ctx.dst, uiFit(strings.ToUpper(weaponDisplayName(gun)), true, uiSizeSection, r.W-28), true, uiSizeSection, uiTextLight, r.X+14, y, uiAlignLeft)
+	uiTextFit(ctx.dst, strings.ToUpper(weaponDisplayName(gun)), true, uiSizeSection, r.W-28, uiTextLight, r.X+14, y, uiAlignLeft)
 	y += 22
 	sub := gunLibraryCategoryLabel(gun)
 	if !g.gunUnlocked(gun) {
@@ -377,7 +377,7 @@ func (g *Game) buildGunLibraryThrowables(ctx *uiCtx) {
 	g.drawThrowableArt(ctx.dst, shown, uiInset(art, 8))
 	p := throwableProfileFor(shown)
 	y := art.Y + art.H + 22
-	uiText(ctx.dst, uiFit(strings.ToUpper(throwableDisplayName(shown)), true, uiSizeSection, r.W-28), true, uiSizeSection, uiTextLight, r.X+14, y, uiAlignLeft)
+	uiTextFit(ctx.dst, strings.ToUpper(throwableDisplayName(shown)), true, uiSizeSection, r.W-28, uiTextLight, r.X+14, y, uiAlignLeft)
 	y += 22
 	uiText(ctx.dst, throwableBehaviorDisplay(shown), true, uiSizeHint, uiOrange, r.X+14, y, uiAlignLeft)
 	y += 26
@@ -483,7 +483,7 @@ func (g *Game) drawGunLibraryIconInfo(ctx *uiCtx, title, sub, body string, art f
 	uiFillRound(ctx.dst, box, 4, uiPaper)
 	art(ctx.dst, uiInset(box, 8))
 	y := box.Y + box.H + 22
-	uiText(ctx.dst, uiFit(strings.ToUpper(title), true, uiSizeSection, r.W-28), true, uiSizeSection, uiTextLight, r.X+14, y, uiAlignLeft)
+	uiTextFit(ctx.dst, strings.ToUpper(title), true, uiSizeSection, r.W-28, uiTextLight, r.X+14, y, uiAlignLeft)
 	y += 22
 	uiText(ctx.dst, sub, true, uiSizeHint, uiOrange, r.X+14, y, uiAlignLeft)
 	left := int((r.Y + r.H - 8 - y - 16) / 19)

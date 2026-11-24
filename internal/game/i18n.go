@@ -44,11 +44,19 @@ func (m *i18nMessage) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &forms); err != nil {
 		return fmt.Errorf("i18n value must be a string or plural object: %w", err)
 	}
-	if forms["other"] == "" {
-		return fmt.Errorf("i18n plural object needs an \"other\" form")
+	// Languages give only the CLDR categories they use (Polish and Russian
+	// have one/few/many and no "other"); the plain text is the most general
+	// form present.
+	for _, c := range []string{"other", "many", "few", "one"} {
+		if forms[c] != "" {
+			m.text = forms[c]
+			break
+		}
+	}
+	if m.text == "" {
+		return fmt.Errorf("i18n plural object has no forms")
 	}
 	m.plural = forms
-	m.text = forms["other"]
 	return nil
 }
 

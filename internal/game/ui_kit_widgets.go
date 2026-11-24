@@ -571,9 +571,12 @@ func (ctx *uiCtx) ModeTile(id string, r Rect, title string, o uiModeTileOpts) bo
 		if o.Primary {
 			sub = color.NRGBA{R: 0x2a, G: 0x1a, B: 0x00, A: 0xff}
 		}
-		uiText(ctx.dst, uiFit(title, true, size, draw.W-2*pad), true, size, uiWithAlpha(uiTextDark, alpha), draw.X+pad, titleMid, uiAlignLeft)
+		// Longer translations shrink before they are shortened.
+		size = uiShrinkToFit(title, true, size, draw.W-2*pad)
+		uiTextFit(ctx.dst, title, true, size, draw.W-2*pad, uiWithAlpha(uiTextDark, alpha), draw.X+pad, titleMid, uiAlignLeft)
 		if o.Subtitle != "" {
-			uiText(ctx.dst, uiFit(o.Subtitle, false, uiSizeBody, draw.W-2*pad), false, uiSizeBody, uiWithAlpha(sub, alpha), draw.X+pad, subMid, uiAlignLeft)
+			subSize := uiShrinkToFit(o.Subtitle, false, uiSizeBody, draw.W-2*pad)
+			uiTextFit(ctx.dst, o.Subtitle, false, subSize, draw.W-2*pad, uiWithAlpha(sub, alpha), draw.X+pad, subMid, uiAlignLeft)
 		}
 		if o.Tag != "" {
 			tagFill := o.TagFill

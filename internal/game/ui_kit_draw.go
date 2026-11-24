@@ -530,3 +530,10 @@ func (ctx *uiCtx) PlayerCard(r Rect, slot, colour int, noColour bool, kind strin
 		uiText(ctx.dst, kind, true, uiSizeHint, uiTextMutedDk, r.X+r.W-12, r.Y+28, uiAlignRight)
 	}
 }
+
+// uiTextFit draws s like uiText, first shrinking it (down to uiMinShrink)
+// and then shortening it with "..." so it fits width.
+func uiTextFit(dst *ebiten.Image, s string, bold bool, size, width float64, clr color.NRGBA, x, midY float64, align uiTextAlign) {
+	size = uiShrinkToFit(s, bold, size, width)
+	uiText(dst, uiFit(s, bold, size, width), bold, size, clr, x, midY, align)
+}

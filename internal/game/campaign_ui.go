@@ -616,7 +616,7 @@ func (g *Game) drawCampaignMissionTile(dst *ebiten.Image, r Rect, set, level int
 		sub = info.mode
 	}
 	if r.Y+r.H-y > 30 {
-		uiText(dst, uiFit(sub, false, uiSizeHint, r.W-8), false, uiSizeHint, uiTextMutedDk, r.X+4, y, uiAlignLeft)
+		uiTextFit(dst, sub, false, uiSizeHint, r.W-8, uiTextMutedDk, r.X+4, y, uiAlignLeft)
 	}
 	drawCampaignStateChip(dst, r.X+4, r.Y+r.H-20, 18, state, false)
 }
@@ -686,14 +686,14 @@ func (g *Game) drawCampaignListInfo(ctx *uiCtx, set, level int) {
 	uiText(ctx.dst, trf("camp.mission_n", "n", level), true, uiSizeHint, uiOrange, r.X+14, y, uiAlignLeft)
 	drawCampaignStateChip(ctx.dst, r.X+r.W-14, y-10, 20, state, true)
 	y += 24
-	uiText(ctx.dst, uiFit(info.title, true, uiSizeSection, r.W-28), true, uiSizeSection, uiTextLight, r.X+14, y, uiAlignLeft)
+	uiTextFit(ctx.dst, info.title, true, uiSizeSection, r.W-28, uiTextLight, r.X+14, y, uiAlignLeft)
 	y += 24
-	uiText(ctx.dst, uiFit(strings.ToUpper(info.mapName), true, uiSizeHint, r.W-28), true, uiSizeHint, uiTextMuted, r.X+14, y, uiAlignLeft)
+	uiTextFit(ctx.dst, strings.ToUpper(info.mapName), true, uiSizeHint, r.W-28, uiTextMuted, r.X+14, y, uiAlignLeft)
 	y += 24
 	rows := [][2]string{{tr("camp.row.mode"), info.mode}, {tr("camp.row.lives"), info.lives}}
 	for _, row := range rows {
 		uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMuted, r.X+14, y, uiAlignLeft)
-		uiText(ctx.dst, uiFit(row[1], true, uiSizeHint, r.W-90), true, uiSizeHint, uiTextLight, r.X+76, y, uiAlignLeft)
+		uiTextFit(ctx.dst, row[1], true, uiSizeHint, r.W-90, uiTextLight, r.X+76, y, uiAlignLeft)
 		y += 19
 	}
 	y += 6
@@ -703,7 +703,7 @@ func (g *Game) drawCampaignListInfo(ctx *uiCtx, set, level int) {
 		if i >= 4 {
 			break
 		}
-		uiText(ctx.dst, uiFit(line, false, uiSizeHint, r.W-28), false, uiSizeHint, uiTextLight, r.X+14, y, uiAlignLeft)
+		uiTextFit(ctx.dst, line, false, uiSizeHint, r.W-28, uiTextLight, r.X+14, y, uiAlignLeft)
 		y += 18
 	}
 	if state == 0 {
@@ -819,12 +819,12 @@ func (g *Game) buildCampaignPlayerCard(ctx *uiCtx, slot int) {
 		if name == "" {
 			name = trf("common.player_n", "n", slot+1)
 		}
-		uiText(ctx.dst, uiFit(strings.ToUpper(name), true, uiSizeButton, w), true, uiSizeButton, uiTextDark, x, r.Y+62, uiAlignLeft)
+		uiTextFit(ctx.dst, strings.ToUpper(name), true, uiSizeButton, w, uiTextDark, x, r.Y+62, uiAlignLeft)
 		preview := Rect{X: x, Y: r.Y + 80, W: w, H: 120}
 		uiFillRound(ctx.dst, preview, 6, uiPaperShade)
 		g.drawLoadoutCharacterIn(ctx.dst, cfg, uiInset(preview, 4))
 		drawLoadoutGearRows(ctx.dst, cfg, x, r.Y+220, w, 20, uiTextMutedDk, uiTextDark)
-		uiText(ctx.dst, uiFit(customLocalControlsHint(g.controlConfigs[slot]), false, uiSizeHint, w), false, uiSizeHint, uiTextMutedDk, x, r.Y+306, uiAlignLeft)
+		uiTextFit(ctx.dst, customLocalControlsHint(g.controlConfigs[slot]), false, uiSizeHint, w, uiTextMutedDk, x, r.Y+306, uiAlignLeft)
 	}
 	editY := r.Y + r.H - 56
 	if slot == 1 {
@@ -866,14 +866,14 @@ func (g *Game) drawCampaignBriefingCard(ctx *uiCtx, set, level int, info campaig
 	}
 	for _, row := range rows {
 		uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMutedDk, x, y, uiAlignLeft)
-		uiText(ctx.dst, uiFit(row[1], true, uiSizeHint, w-96), true, uiSizeHint, uiTextDark, x+96, y, uiAlignLeft)
+		uiTextFit(ctx.dst, row[1], true, uiSizeHint, w-96, uiTextDark, x+96, y, uiAlignLeft)
 		y += 19
 	}
 	y += 6
 	uiText(ctx.dst, tr("camp.row.opponents"), true, uiSizeHint, uiOrangePress, x, y, uiAlignLeft)
 	y += 19
 	for _, line := range info.opponents {
-		uiText(ctx.dst, uiFit(line, true, uiSizeHint, w), true, uiSizeHint, uiTextDark, x, y, uiAlignLeft)
+		uiTextFit(ctx.dst, line, true, uiSizeHint, w, uiTextDark, x, y, uiAlignLeft)
 		y += 18
 	}
 	if len(info.rewards) > 0 {
@@ -883,7 +883,7 @@ func (g *Game) drawCampaignBriefingCard(ctx *uiCtx, set, level int, info campaig
 		}
 		y += 4
 		uiText(ctx.dst, tr("camp.row.reward"), true, uiSizeHint, uiOrangePress, x, y, uiAlignLeft)
-		uiText(ctx.dst, uiFit(strings.ToUpper(strings.Join(names, " + ")), true, uiSizeHint, w-96), true, uiSizeHint, uiTextDark, x+96, y, uiAlignLeft)
+		uiTextFit(ctx.dst, strings.ToUpper(strings.Join(names, " + ")), true, uiSizeHint, w-96, uiTextDark, x+96, y, uiAlignLeft)
 		y += 18
 	}
 	left := int((r.Y + r.H - 10 - y) / 18)
@@ -1040,7 +1040,7 @@ func (g *Game) drawCampaignResultBody(ctx *uiCtx, r Rect, res campaignResultInfo
 		uiText(ctx.dst, trf("camp.res.mission", "set", campaignSetName(res.set), "n", res.level, "title", info.title), true, uiSizeBody, uiTextMutedDk, r.X+16, r.Y+68, uiAlignLeft)
 		y := r.Y + 100
 		for _, line := range res.lines {
-			uiText(ctx.dst, uiFit(campaignResultLineText(line), true, uiSizeBody, r.W-32), true, uiSizeBody, uiTextDark, r.X+16, y, uiAlignLeft)
+			uiTextFit(ctx.dst, campaignResultLineText(line), true, uiSizeBody, r.W-32, uiTextDark, r.X+16, y, uiAlignLeft)
 			y += 22
 		}
 		if res.unlock[0] != 0 {

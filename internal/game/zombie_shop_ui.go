@@ -278,7 +278,7 @@ func (g *Game) buildZombieShopPanel(ctx *uiCtx, p *Player, zp *ZombiePlayerState
 		uiFillRound(ctx.dst, r, 8, uiWithAlpha(uiInk900, 0.97))
 		uiFillRound(ctx.dst, Rect{X: r.X, Y: r.Y, W: r.W, H: 34}, 8, uiInk700)
 		uiFillRect(ctx.dst, Rect{X: r.X + 10, Y: r.Y + 8, W: 5, H: 18}, col)
-		uiText(ctx.dst, uiFit(trf("zshop.title", "name", p.Name), true, uiSizeButton, r.W-170), true, uiSizeButton, uiTextLight, r.X+22, r.Y+17, uiAlignLeft)
+		uiTextFit(ctx.dst, trf("zshop.title", "name", p.Name), true, uiSizeButton, r.W-170, uiTextLight, r.X+22, r.Y+17, uiAlignLeft)
 		uiText(ctx.dst, strconv.Itoa(zp.Points), true, 20, color.NRGBA{R: 0xff, G: 0xd8, B: 0x40, A: 0xff}, r.X+r.W-44, r.Y+17, uiAlignRight)
 		uiText(ctx.dst, tr("zombie.pts"), false, uiSizeHint, uiTextMuted, r.X+r.W-12, r.Y+18, uiAlignRight)
 	}
@@ -320,7 +320,7 @@ func (g *Game) buildZombieShopPanel(ctx *uiCtx, p *Player, zp *ZombiePlayerState
 		name := it.displayName()
 		if ctx.Row(id, rr, uiRowOpts{Selected: selected, InfoTitle: name, InfoBody: it.displayInfo(),
 			Draw: func(dst *ebiten.Image, r Rect, fg color.NRGBA, alpha float64) {
-				uiText(dst, uiFit(name, true, uiSizeBody, r.W-150), true, uiSizeBody, uiWithAlpha(fg, alpha), r.X+10, r.Y+r.H/2, uiAlignLeft)
+				uiTextFit(dst, name, true, uiSizeBody, r.W-150, uiWithAlpha(fg, alpha), r.X+10, r.Y+r.H/2, uiAlignLeft)
 				priceText := strconv.Itoa(price)
 				priceCol := color.NRGBA{R: 0xff, G: 0xd8, B: 0x40, A: 0xff}
 				if selected {
@@ -372,14 +372,14 @@ func (g *Game) buildZombieShopPanel(ctx *uiCtx, p *Player, zp *ZombiePlayerState
 			info = items[ui.sel].displayInfo()
 		}
 		if small {
-			uiText(ctx.dst, uiFit(info, false, uiSizeHint, r.W-150), false, uiSizeHint, infoCol, r.X+12, footY+16, uiAlignLeft)
+			uiTextFit(ctx.dst, info, false, uiSizeHint, r.W-150, infoCol, r.X+12, footY+16, uiAlignLeft)
 		} else {
-			uiText(ctx.dst, uiFit(info, false, uiSizeHint, r.W-150), false, uiSizeHint, infoCol, r.X+12, footY+10, uiAlignLeft)
+			uiTextFit(ctx.dst, info, false, uiSizeHint, r.W-150, infoCol, r.X+12, footY+10, uiAlignLeft)
 			hint := tr("zshop.hint")
 			if !g.zombie.host {
 				hint = tr("zshop.hint.guest")
 			}
-			uiText(ctx.dst, uiFit(hint, false, uiSizeHint, r.W-150), false, uiSizeHint, uiTextMuted, r.X+12, footY+34, uiAlignLeft)
+			uiTextFit(ctx.dst, hint, false, uiSizeHint, r.W-150, uiTextMuted, r.X+12, footY+34, uiAlignLeft)
 		}
 	}
 	if ctx.Button(prefix+".ready", readyRect, trf("zshop.ready_timer", "s", secs), uiButtonOpts{Kind: uiButtonPrimary,

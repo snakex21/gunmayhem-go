@@ -38,7 +38,15 @@ type target struct {
 	axes   []string // instancer axis settings
 	langs  []string // languages whose characters this font draws
 	native []string // native names (from i18n_langs.go) drawn by this font
+	// blocks are whole Unicode ranges always kept: the shaper may decompose
+	// a character into others (Thai SARA AM -> NIKHAHIT + SARA AA).
+	blocks [][2]rune
 }
+
+var (
+	thaiBlock   = [][2]rune{{0x0E01, 0x0E5B}}
+	arabicBlock = [][2]rune{{0x0600, 0x06FF}}
+)
 
 var targets = []target{
 	{out: "RobotoCondensed-Bold.ttf", src: "RobotoCondensed[wght].ttf", axes: []string{"wght=700"}, langs: []string{"ru", "uk", "bg", "el"}},
@@ -47,10 +55,10 @@ var targets = []target{
 	{out: "NotoSansKR.ttf", src: "NotoSansKR[wght].ttf", axes: []string{"wght=650"}, langs: []string{"ko"}},
 	{out: "NotoSansSC.ttf", src: "NotoSansSC[wght].ttf", axes: []string{"wght=650"}, langs: []string{"zh-Hans"}},
 	{out: "NotoSansTC.ttf", src: "NotoSansTC[wght].ttf", axes: []string{"wght=650"}, langs: []string{"zh-Hant"}},
-	{out: "NotoSansThai-Bold.ttf", src: "NotoSansThai[wdth,wght].ttf", axes: []string{"wght=700", "wdth=80"}, langs: []string{"th"}},
-	{out: "NotoSansThai-SemiBold.ttf", src: "NotoSansThai[wdth,wght].ttf", axes: []string{"wght=600", "wdth=80"}, langs: []string{"th"}},
-	{out: "NotoSansArabic-Bold.ttf", src: "NotoSansArabic[wdth,wght].ttf", axes: []string{"wght=700", "wdth=80"}, langs: []string{"ar"}},
-	{out: "NotoSansArabic-SemiBold.ttf", src: "NotoSansArabic[wdth,wght].ttf", axes: []string{"wght=600", "wdth=80"}, langs: []string{"ar"}},
+	{out: "NotoSansThai-Bold.ttf", blocks: thaiBlock, src: "NotoSansThai[wdth,wght].ttf", axes: []string{"wght=700", "wdth=80"}, langs: []string{"th"}},
+	{out: "NotoSansThai-SemiBold.ttf", blocks: thaiBlock, src: "NotoSansThai[wdth,wght].ttf", axes: []string{"wght=600", "wdth=80"}, langs: []string{"th"}},
+	{out: "NotoSansArabic-Bold.ttf", blocks: arabicBlock, src: "NotoSansArabic[wdth,wght].ttf", axes: []string{"wght=700", "wdth=80"}, langs: []string{"ar"}},
+	{out: "NotoSansArabic-SemiBold.ttf", blocks: arabicBlock, src: "NotoSansArabic[wdth,wght].ttf", axes: []string{"wght=600", "wdth=80"}, langs: []string{"ar"}},
 }
 
 // Characters every subset keeps (ASCII and common UI punctuation), so mixed
@@ -96,6 +104,11 @@ func main() {
 		}
 		for _, l := range t.langs {
 			for r := range chars[l] {
+				set[r] = true
+			}
+		}
+		for _, b := range t.blocks {
+			for r := b[0]; r <= b[1]; r++ {
 				set[r] = true
 			}
 		}

@@ -475,7 +475,7 @@
   "cust.p.add_ai": "PŘIDAT AI BOTA",
   "cust.p.add_human": "PŘIDAT ČLOVĚKA",
   "cust.p.controlled_ai": "OVLÁDÁ AI",
-  "cust.p.controls": "{keys}  /  STŘELBA {fire}",
+  "cust.p.controls": "{keys} / STŘELBA {fire}",
   "cust.p.edit": "UPRAVIT VÝBAVU",
   "cust.p.edit.info": "Postava, barva, startovní zbraň, výhoda, schopnost / vybavení a vrhací zbraň.",
   "cust.p.grenade": "GRANÁT",

@@ -129,9 +129,9 @@ func drawCreditsLines(dst *ebiten.Image, lines []creditsLine, x, y, w, step floa
 			quote = tr(l.quoteID)
 		}
 		uiText(dst, tr(l.role), true, uiSizeHint, uiOrangePress, x, top, uiAlignLeft)
-		uiText(dst, uiFit(name, true, uiSizeSection, w), true, uiSizeSection, uiTextDark, x, top+20, uiAlignLeft)
+		uiTextFit(dst, name, true, uiSizeSection, w, uiTextDark, x, top+20, uiAlignLeft)
 		if quote != "" {
-			uiText(dst, uiFit(quote, false, uiSizeHint, w), false, uiSizeHint, uiTextMutedDk, x, top+40, uiAlignLeft)
+			uiTextFit(dst, quote, false, uiSizeHint, w, uiTextMutedDk, x, top+40, uiAlignLeft)
 		}
 	}
 }

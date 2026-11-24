@@ -615,7 +615,7 @@ func (g *Game) drawLoadoutPreview(ctx *uiCtx, slot int, cfg CustomPlayerConfig) 
 		name = trf("lo.name.placeholder", "n", slot+1)
 	}
 	ctx.PlayerCard(r, slot, cfg.Color, false, kind)
-	uiText(ctx.dst, uiFit(strings.ToUpper(name), true, uiSizeButton, r.W-120), true, uiSizeButton, uiTextDark, r.X+54, r.Y+28, uiAlignLeft)
+	uiTextFit(ctx.dst, strings.ToUpper(name), true, uiSizeButton, r.W-120, uiTextDark, r.X+54, r.Y+28, uiAlignLeft)
 
 	stage := Rect{X: r.X + 12, Y: r.Y + 48, W: r.W - 24, H: 132}
 	uiFillRound(ctx.dst, stage, 6, uiPaperShade)
@@ -636,7 +636,7 @@ func drawLoadoutGearRows(dst *ebiten.Image, cfg CustomPlayerConfig, x, firstMid,
 	for i, row := range rows {
 		mid := firstMid + float64(i)*step
 		uiText(dst, row[0], true, uiSizeHint, labelClr, x, mid, uiAlignLeft)
-		uiText(dst, uiFit(strings.ToUpper(row[1]), true, uiSizeHint, w-86), true, uiSizeHint, valueClr, x+84, mid, uiAlignLeft)
+		uiTextFit(dst, strings.ToUpper(row[1]), true, uiSizeHint, w-86, valueClr, x+84, mid, uiAlignLeft)
 	}
 }
 

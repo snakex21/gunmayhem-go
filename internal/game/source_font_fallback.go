@@ -39,6 +39,12 @@ func sourceFaceCoversText(face font.Face, value string) bool {
 		if r == '\n' { // Ebitengine draws this as a line break, not a glyph.
 			continue
 		}
+		// The legacy faces are Latin fonts; FFDec exports carry bogus cmap
+		// entries for other scripts (Thai drew as Latin letters), so text in
+		// other scripts always goes to the localized UI font chain.
+		if r >= 0x0370 && !(r >= 0x2000 && r <= 0x206F) && !(r >= 0x20A0 && r <= 0x20CF) {
+			return false
+		}
 		if _, ok := face.GlyphAdvance(r); !ok {
 			return false
 		}

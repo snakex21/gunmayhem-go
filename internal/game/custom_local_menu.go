@@ -551,7 +551,7 @@ func (g *Game) buildCustomLocalPlayerCard(ctx *uiCtx, slot int) {
 		for i, row := range rows {
 			mid := r.Y + 268 + float64(i)*20
 			uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMutedDk, x, mid, uiAlignLeft)
-			uiText(ctx.dst, uiFit(strings.ToUpper(row[1]), true, uiSizeHint, w-62), true, uiSizeHint, uiTextDark, x+62, mid, uiAlignLeft)
+			uiTextFit(ctx.dst, strings.ToUpper(row[1]), true, uiSizeHint, w-62, uiTextDark, x+62, mid, uiAlignLeft)
 		}
 	}
 
@@ -569,7 +569,7 @@ func (g *Game) buildCustomLocalPlayerCard(ctx *uiCtx, slot int) {
 		if cfg.Type == 1 {
 			hint = customLocalControlsHint(g.controlConfigs[slot])
 		}
-		uiText(ctx.dst, uiFit(hint, false, uiSizeHint, w), false, uiSizeHint, uiTextMutedDk, x, r.Y+358, uiAlignLeft)
+		uiTextFit(ctx.dst, hint, false, uiSizeHint, w, uiTextMutedDk, x, r.Y+358, uiAlignLeft)
 	}
 
 	if ctx.Button(fmt.Sprintf("cust.p%d.edit", slot), Rect{X: x, Y: r.Y + 378, W: w, H: 36}, tr("cust.p.edit"), uiButtonOpts{Size: uiSizeBody,

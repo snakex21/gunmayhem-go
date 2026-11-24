@@ -548,7 +548,7 @@ func drawOnlineStep(ctx *uiCtx, r Rect, number int, step onlineHostStep) {
 		titleClr = uiTextMuted
 	}
 	uiText(ctx.dst, step.title, true, uiSizeButton, titleClr, r.X+54, r.Y+17, uiAlignLeft)
-	uiText(ctx.dst, uiFit(step.detail, false, uiSizeHint, r.W-66), false, uiSizeHint, uiTextMuted, r.X+54, r.Y+37, uiAlignLeft)
+	uiTextFit(ctx.dst, step.detail, false, uiSizeHint, r.W-66, uiTextMuted, r.X+54, r.Y+37, uiAlignLeft)
 }
 
 func (g *Game) buildOnlineSessionTab(ctx *uiCtx) {
@@ -595,10 +595,10 @@ func (g *Game) buildOnlineHostSessionTab(ctx *uiCtx) {
 			if !ready || code == "" {
 				shown, clr = trEnglish(strings.TrimPrefix(g.currentHostDisplayJoinCodeLabel(), "INVITE CODE: ")), uiTextMuted
 			}
-			uiText(ctx.dst, uiFit(shown, true, uiSizeButton, box.W-28), true, uiSizeButton, clr, box.X+14, box.Y+42, uiAlignLeft)
+			uiTextFit(ctx.dst, shown, true, uiSizeButton, box.W-28, clr, box.X+14, box.Y+42, uiAlignLeft)
 		default:
 			uiText(ctx.dst, tr("lobby.code.open_session"), true, uiSizeHint, uiTextMuted, box.X+14, box.Y+16, uiAlignLeft)
-			uiText(ctx.dst, uiFit(trEnglish(g.currentHostDisplayJoinCodeLabel()), true, uiSizeBody, box.W-28), true, uiSizeBody, uiTextLight, box.X+14, box.Y+42, uiAlignLeft)
+			uiTextFit(ctx.dst, trEnglish(g.currentHostDisplayJoinCodeLabel()), true, uiSizeBody, box.W-28, uiTextLight, box.X+14, box.Y+42, uiAlignLeft)
 		}
 	}
 
@@ -742,7 +742,7 @@ func (g *Game) buildOnlineSessionPlayers(ctx *uiCtx) {
 			if localID == slot+1 {
 				name = trf("lobby.name_you", "name", name)
 			}
-			uiText(ctx.dst, uiFit(name, true, uiSizeBody, r.W-120), true, uiSizeBody, uiTextLight, r.X+50, r.Y+17, uiAlignLeft)
+			uiTextFit(ctx.dst, name, true, uiSizeBody, r.W-120, uiTextLight, r.X+50, r.Y+17, uiAlignLeft)
 			uiFillRound(ctx.dst, Rect{X: r.X + 50, Y: r.Y + 31, W: 8, H: 8}, 4, clr)
 			uiText(ctx.dst, status, true, uiSizeHint, uiTextMuted, r.X+64, r.Y+36, uiAlignLeft)
 			if ping != "" {
@@ -882,7 +882,7 @@ func (g *Game) buildOnlinePlayerCard(ctx *uiCtx, slot int) {
 			for i, row := range rows {
 				mid := r.Y + 240 + float64(i)*18
 				uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMutedDk, x, mid, uiAlignLeft)
-				uiText(ctx.dst, uiFit(strings.ToUpper(row[1]), true, uiSizeHint, w-62), true, uiSizeHint, uiTextDark, x+62, mid, uiAlignLeft)
+				uiTextFit(ctx.dst, strings.ToUpper(row[1]), true, uiSizeHint, w-62, uiTextDark, x+62, mid, uiAlignLeft)
 			}
 		}
 	}

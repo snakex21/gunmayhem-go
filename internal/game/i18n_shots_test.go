@@ -99,7 +99,7 @@ func i18nShots() []i18nShot {
 		{"hud", func(t *testing.T, screen *ebiten.Image) {
 			g, _ := newPausedMatch(t)
 			g.paused = false
-			for i := 0; i < 20; i++ {
+			for i := 0; i < 3; i++ {
 				_ = g.Update()
 			}
 			g.Draw(screen)
@@ -109,6 +109,7 @@ func i18nShots() []i18nShot {
 			g.zombie.hud.Phase = zombiePhaseBreak
 			g.zombieSetShopOpen(g.players[0], true)
 			g.Draw(screen)
+			g.drawZombieShops(screen)
 		}},
 		{"post_game", func(t *testing.T, screen *ebiten.Image) {
 			g, _ := newPostGame(t, 3)

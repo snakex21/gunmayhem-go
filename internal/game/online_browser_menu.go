@@ -508,7 +508,7 @@ func (g *Game) buildOnlineBrowserPreview(ctx *uiCtx) {
 	}
 	if ctx.drawing() {
 		x, w := p.X+14, p.W-28
-		uiText(ctx.dst, uiFit(server.Name, true, uiSizeButton, w), true, uiSizeButton, uiTextLight, x, p.Y+60, uiAlignLeft)
+		uiTextFit(ctx.dst, server.Name, true, uiSizeButton, w, uiTextLight, x, p.Y+60, uiAlignLeft)
 		uiText(ctx.dst, trf("ob.preview.source_players", "source", onlineServerSourceLabel(server), "players", onlineServerPlayers(server)), true, uiSizeHint, uiNetBlue, x, p.Y+82, uiAlignLeft)
 		if !server.HasRulePreview() {
 			key := "ob.preview.unavailable"
@@ -532,12 +532,12 @@ func (g *Game) buildOnlineBrowserPreview(ctx *uiCtx) {
 				drawCampaignSessionBadge(ctx.dst, Rect{X: x + w - 82, Y: p.Y + 98, W: 82, H: 24}, 1)
 			}
 			uiText(ctx.dst, title, true, uiSizeButton, uiTextLight, x, p.Y+110, uiAlignLeft)
-			uiText(ctx.dst, uiFit(stats, false, uiSizeHint, w), false, uiSizeHint, uiTextMuted, x, p.Y+132, uiAlignLeft)
+			uiTextFit(ctx.dst, stats, false, uiSizeHint, w, uiTextMuted, x, p.Y+132, uiAlignLeft)
 			rules := strings.TrimSpace(server.RuleSummary)
 			if rules == "" {
 				rules = tr("ob.preview.no_modifiers")
 			}
-			uiText(ctx.dst, uiFit(strings.ToUpper(rules), true, uiSizeHint, w), true, uiSizeHint, uiOrange, x, p.Y+152, uiAlignLeft)
+			uiTextFit(ctx.dst, strings.ToUpper(rules), true, uiSizeHint, w, uiOrange, x, p.Y+152, uiAlignLeft)
 			shown := server.Rounds
 			if shown > 3 {
 				shown = 3
@@ -618,7 +618,7 @@ func (g *Game) buildOnlineConnectingModal(ctx *uiCtx) {
 			target = job.target
 			elapsed = int(time.Since(job.started).Seconds())
 		}
-		uiText(ctx.dst, uiFit(strings.ToUpper(target), true, uiSizeButton, m.W-28), true, uiSizeButton, uiTextDark, m.X+14, m.Y+60, uiAlignLeft)
+		uiTextFit(ctx.dst, strings.ToUpper(target), true, uiSizeButton, m.W-28, uiTextDark, m.X+14, m.Y+60, uiAlignLeft)
 		dots := strings.Repeat(".", 1+(ctx.st.frame/20)%3)
 		uiText(ctx.dst, trf("ob.connecting.body", "dots", dots, "s", elapsed), false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+90, uiAlignLeft)
 		uiText(ctx.dst, tr("ob.connecting.cancel"), true, uiSizeBody, uiTextDark, m.X+14, m.Y+130, uiAlignLeft)

@@ -126,7 +126,7 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 	}
 	uiFillRound(screen, r, 6, color.NRGBA{R: 0x14, G: 0x17, B: 0x1c, A: 0xe0})
 	uiFillRect(screen, Rect{X: r.X, Y: r.Y + 6, W: 5, H: r.H - 12}, col)
-	uiText(screen, uiFit(name, true, uiSizeBody, 112), true, uiSizeBody, uiTextLight, r.X+12, r.Y+12, uiAlignLeft)
+	uiTextFit(screen, name, true, uiSizeBody, 112, uiTextLight, r.X+12, r.Y+12, uiAlignLeft)
 	pts := strconv.Itoa(zp.Points)
 	uiText(screen, pts, true, 18, color.NRGBA{R: 0xff, G: 0xd8, B: 0x40, A: 0xff}, r.X+r.W-30, r.Y+12, uiAlignRight)
 	uiText(screen, tr("zombie.pts"), false, uiSizeHint, uiTextMuted, r.X+r.W-8, r.Y+13, uiAlignRight)
@@ -174,7 +174,7 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 				ammo += " +" + strconv.Itoa(zp.Reserve)
 			}
 		}
-		uiText(screen, uiFit(gun, false, uiSizeHint, 130), false, uiSizeHint, uiTextMuted, r.X+12, r.Y+46, uiAlignLeft)
+		uiTextFit(screen, gun, false, uiSizeHint, 130, uiTextMuted, r.X+12, r.Y+46, uiAlignLeft)
 		uiText(screen, ammo, true, uiSizeHint, uiTextLight, r.X+r.W-8, r.Y+46, uiAlignRight)
 	}
 
