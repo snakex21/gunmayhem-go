@@ -32,7 +32,10 @@ const (
 )
 
 var (
+	// onlineLobbyTabLabels are the language-independent tab keys (widget ids
+	// "on.tabs/SESSION", ...); onlineLobbyTabIDs their display text.
 	onlineLobbyTabLabels  = []string{"SESSION", "MATCH", "MAPS", "PLAYERS"}
+	onlineLobbyTabIDs     = []string{"lobby.tab.session", "lobby.tab.match", "lobby.tab.maps", "lobby.tab.players"}
 	onlineLobbyTabBarRect = Rect{X: 380, Y: 30, W: 500, H: 40}
 
 	onlineSessionStatusPanel  = Rect{X: uiMargin, Y: uiContentTop, W: 540, H: uiContentBottom - uiContentTop}
@@ -170,7 +173,7 @@ func (g *Game) runOnlineLobbyUpdate(in uiInput) {
 	if msg := g.multiplayerMessage; msg != g.onlineLastMessage {
 		g.onlineLastMessage = msg
 		if strings.TrimSpace(msg) != "" && g.onlineScreenKind() == onlineScreenLobby {
-			g.customUI.pushToast(msg, onlineMessageKind(msg))
+			g.customUI.pushToast(trEnglish(msg), onlineMessageKind(msg))
 		}
 	}
 }
@@ -217,7 +220,7 @@ func (g *Game) onlineLobbyStart() {
 		g.playCustomWarning(1)
 		g.onlineSessionTab = false
 		g.setCustomV2Page(customPageGame)
-		g.customUI.pushToast("LIVES MUST BE AT LEAST 1", uiToastWarning)
+		g.customUI.pushToast(tr("lobby.toast.lives_min"), uiToastWarning)
 		return
 	}
 	g.startCustomGame()
@@ -225,10 +228,10 @@ func (g *Game) onlineLobbyStart() {
 
 func (g *Game) onlineCopyLink() {
 	if g.copyHostInviteCode() {
-		g.customUI.pushToast("LINK COPIED - SEND IT TO YOUR FRIENDS", uiToastOK)
+		g.customUI.pushToast(tr("lobby.toast.link_copied"), uiToastOK)
 		return
 	}
-	g.customUI.pushToast(g.inviteCopyFeedback, uiToastWarning)
+	g.customUI.pushToast(trEnglish(g.inviteCopyFeedback), uiToastWarning)
 }
 
 // ---------------------------------------------------------------------------
@@ -236,14 +239,14 @@ func (g *Game) onlineCopyLink() {
 
 func (g *Game) onlineLobbyBreadcrumb() string {
 	name := strings.TrimSpace(g.multiplayerSessionName)
-	parts := []string{"ONLINE"}
+	parts := []string{tr("lobby.crumb.online")}
 	if g.onlineLobbyIsHost() {
 		if name == "" {
 			name = defaultPublicServerName()
 		}
-		parts = append(parts, strings.ToUpper(name), "HOST")
+		parts = append(parts, strings.ToUpper(name), tr("lobby.crumb.host"))
 	} else {
-		parts = append(parts, fmt.Sprintf("GUEST P%d", g.onlineLocalPlayerID()))
+		parts = append(parts, trf("lobby.crumb.guest", "n", g.onlineLocalPlayerID()))
 	}
 	// The tab bar starts at x=380: keep the trail short enough to fit.
 	return uiFit(strings.Join(parts, "  /  "), false, uiSizeHint, onlineLobbyTabBarRect.X-uiMargin-16)
@@ -267,17 +270,23 @@ func (g *Game) buildOnlineLobby(ctx *uiCtx) {
 	}
 	host := g.onlineLobbyIsHost()
 	client := g.onlineLobbyIsClient()
-	ctx.Header("LOBBY", g.onlineLobbyBreadcrumb())
-	ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, "LOBBY") + 14, Y: 31, W: 44, H: 22}, "NET", uiNetBlue)
+	title := tr("lobby.title")
+	ctx.Header(title, g.onlineLobbyBreadcrumb())
+	titleW := uiMeasure(true, uiSizeTitle, title)
+	ctx.Badge(Rect{X: uiMargin + titleW + 14, Y: 31, W: 44, H: 22}, tr("lobby.badge.net"), uiNetBlue)
 	if g.onlineZombie {
-		ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, "LOBBY") + 64, Y: 31, W: 70, H: 22}, "ZOMBIE", zombieTagColor)
+		ctx.Badge(Rect{X: uiMargin + titleW + 64, Y: 31, W: 70, H: 22}, tr("lobby.badge.zombie"), zombieTagColor)
 	}
 	if g.onlineCampaign {
-		ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, "LOBBY") + 64, Y: 31, W: 84, H: 22}, "CAMPAIGN", campaignTagColor)
+		ctx.Badge(Rect{X: uiMargin + titleW + 64, Y: 31, W: 84, H: 22}, tr("lobby.badge.campaign"), campaignTagColor)
 	}
 
 	tab := g.onlineLobbyTab()
-	if t := ctx.TabBar("on.tabs", onlineLobbyTabBarRect, onlineLobbyTabLabels, tab); t != tab {
+	tabLabels := make([]string, len(onlineLobbyTabIDs))
+	for i, id := range onlineLobbyTabIDs {
+		tabLabels[i] = tr(id)
+	}
+	if t := ctx.TabBarIDs("on.tabs", onlineLobbyTabBarRect, onlineLobbyTabLabels, tabLabels, tab); t != tab {
 		g.setOnlineLobbyTab(t)
 		tab = g.onlineLobbyTab()
 	}
@@ -303,10 +312,10 @@ func (g *Game) buildOnlineLobby(ctx *uiCtx) {
 		g.buildOnlinePlayers(ctx)
 	}
 
-	leaveLabel := "LEAVE SESSION"
-	leaveInfo := "Close the session for every player and return to the server browser."
+	leaveLabel := tr("lobby.leave_session")
+	leaveInfo := tr("lobby.leave_session.info")
 	if client {
-		leaveLabel, leaveInfo = "LEAVE", "Disconnect from the host and return to the server browser."
+		leaveLabel, leaveInfo = tr("common.leave"), tr("lobby.leave.info")
 	}
 	if ctx.Button("on.leave", uiActionBackRect(), leaveLabel, uiButtonOpts{Kind: uiButtonDanger, InfoTitle: leaveLabel, InfoBody: leaveInfo}) {
 		g.onlineLeaveConfirm = true
@@ -314,15 +323,15 @@ func (g *Game) buildOnlineLobby(ctx *uiCtx) {
 	if host && tab != onlineLobbyTabSession {
 		code, ready := g.currentHostDisplayJoinCode()
 		invite := g.onlineSessionVisibility == onlineSessionInviteOnly
-		copyInfo := "Copy the invite link to the clipboard (also CTRL+C)."
+		copyInfo := tr("lobby.copy.info")
 		if !invite && ready && code != "" {
-			copyInfo = "Copy the direct link for friends who do not see this session in their browser (also CTRL+C)."
+			copyInfo = tr("lobby.copy.info_direct")
 		} else if !invite {
-			copyInfo = "Open sessions are listed in the server browser; there is no link to copy."
+			copyInfo = tr("lobby.copy.info_open")
 		} else if !ready {
-			copyInfo = "The invite link is not ready yet."
+			copyInfo = tr("lobby.copy.info_not_ready")
 		}
-		if ctx.Button("on.copy", onlineLobbyCopyRect, "COPY LINK", uiButtonOpts{Disabled: !ready || code == "", InfoTitle: "COPY LINK", InfoBody: copyInfo}) {
+		if ctx.Button("on.copy", onlineLobbyCopyRect, tr("lobby.copy_link"), uiButtonOpts{Disabled: !ready || code == "", InfoTitle: tr("lobby.copy_link"), InfoBody: copyInfo}) {
 			g.onlineCopyLink()
 		}
 	}
@@ -334,27 +343,28 @@ func (g *Game) buildOnlineLobby(ctx *uiCtx) {
 			g.drawOnlineGuestNote(ctx, readOnly && (tab == onlineLobbyTabMatch || tab == onlineLobbyTabMaps))
 		}
 	} else if host {
-		startInfo := "Start the match with everyone in the lobby."
+		startInfo := tr("lobby.start.info")
 		waiting := g.onlineActiveParticipantCount() < 2 && !g.onlineZombie
 		if waiting {
-			startInfo = "Waiting for another player or an AI bot."
+			startInfo = tr("lobby.start.info_waiting")
 		}
-		if ctx.Button("on.start", uiActionPrimaryRect(220), "START MATCH", uiButtonOpts{Kind: uiButtonPrimary, Disabled: waiting, InfoTitle: "START MATCH", InfoBody: startInfo}) {
+		if ctx.Button("on.start", uiActionPrimaryRect(220), tr("lobby.start_match"), uiButtonOpts{Kind: uiButtonPrimary, Disabled: waiting, InfoTitle: tr("lobby.start_match"), InfoBody: startInfo}) {
 			g.onlineLobbyStart()
 			return
 		}
 		if waiting && ctx.drawing() && tab != onlineLobbyTabSession {
-			uiText(ctx.dst, "WAITING FOR A PLAYER / AI BOT", true, uiSizeHint, uiTextMuted, uiActionPrimaryRect(220).X-12, uiActionTop+uiButtonH/2, uiAlignRight)
+			uiText(ctx.dst, tr("lobby.start.waiting"), true, uiSizeHint, uiTextMuted, uiActionPrimaryRect(220).X-12, uiActionTop+uiButtonH/2, uiAlignRight)
 		}
 	} else {
-		ctx.Button("on.start", uiActionPrimaryRect(220), "WAITING FOR HOST", uiButtonOpts{Kind: uiButtonPrimary, Disabled: true,
-			InfoTitle: "WAITING FOR HOST", InfoBody: "The host starts the match."})
+		ctx.Button("on.start", uiActionPrimaryRect(220), tr("lobby.waiting_host"), uiButtonOpts{Kind: uiButtonPrimary, Disabled: true,
+			InfoTitle: tr("lobby.waiting_host"), InfoBody: tr("lobby.waiting_host.info")})
 		g.drawOnlineGuestNote(ctx, readOnly && (tab == onlineLobbyTabMatch || tab == onlineLobbyTabMaps))
 	}
 
-	hints := []uiKeyHint{{"ESC", "Leave"}, {"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Change"}, {"ENTER", "Select"}, {"Q", "Prev tab"}, {"E", "Next tab"}}
+	hints := []uiKeyHint{{"ESC", tr("lobby.hint.leave")}, {"UP/DOWN", tr("lobby.hint.move")}, {"LEFT/RIGHT", tr("lobby.hint.change")},
+		{"ENTER", tr("lobby.hint.select")}, {"Q", tr("lobby.hint.prev_tab")}, {"E", tr("lobby.hint.next_tab")}}
 	if host {
-		hints = append(hints, uiKeyHint{"CTRL+C", "Copy link"})
+		hints = append(hints, uiKeyHint{"CTRL+C", tr("lobby.hint.copy_link")})
 	}
 	ctx.KeyHintBar(hints)
 	ctx.Toasts()
@@ -397,9 +407,9 @@ func (g *Game) drawOnlineGuestNote(ctx *uiCtx, readOnlyTab bool) {
 	if !ctx.drawing() {
 		return
 	}
-	text, fill := "THE HOST STARTS THE MATCH", uiInk700
+	text, fill := tr("lobby.guest_note.host_starts"), uiInk700
 	if readOnlyTab {
-		text, fill = "READ ONLY - THE HOST SETS THE MATCH", uiNetBlue
+		text, fill = tr("lobby.guest_note.read_only"), uiNetBlue
 	}
 	w := uiMeasure(true, uiSizeHint, text) + 24
 	r := Rect{X: 232, Y: uiActionTop + 11, W: w, H: 22}
@@ -410,18 +420,18 @@ func (g *Game) drawOnlineGuestNote(ctx *uiCtx, readOnlyTab bool) {
 func (g *Game) buildOnlineLeaveConfirm(ctx *uiCtx) {
 	m := onlineLobbyConfirmRect
 	host := g.onlineLobbyIsHost()
-	title, body, action := "LEAVE?", "You will be disconnected from the host.", "LEAVE"
+	title, body, action := tr("lobby.confirm.leave.title"), tr("lobby.confirm.leave.body"), tr("common.leave")
 	if host {
-		title, body, action = "CLOSE SESSION?", "Every connected player is disconnected and the invite link stops working.", "CLOSE SESSION"
+		title, body, action = tr("lobby.confirm.close.title"), tr("lobby.confirm.close.body"), tr("lobby.confirm.close")
 		if g.netplay != nil && g.netplay.connectedCount() == 0 {
-			body = "Nobody has joined yet. The invite link stops working."
+			body = tr("lobby.confirm.close.body_empty")
 		}
 	}
 	ctx.BeginModal(m, title)
 	if ctx.drawing() {
 		uiParagraph(ctx.dst, body, false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+60, m.W-28, 20, 3)
 	}
-	if ctx.Button("on.confirm.stay", Rect{X: m.X + 14, Y: m.Y + m.H - 58, W: 170, H: 44}, "STAY", uiButtonOpts{Kind: uiButtonPaper}) {
+	if ctx.Button("on.confirm.stay", Rect{X: m.X + 14, Y: m.Y + m.H - 58, W: 170, H: 44}, tr("lobby.confirm.stay"), uiButtonOpts{Kind: uiButtonPaper}) {
 		g.onlineLeaveConfirm = false
 	}
 	if ctx.Button("on.confirm.leave", Rect{X: m.X + m.W - 14 - 200, Y: m.Y + m.H - 58, W: 200, H: 44}, action, uiButtonOpts{Kind: uiButtonDanger}) {
@@ -454,15 +464,15 @@ type onlineHostStep struct {
 }
 
 func (g *Game) onlineSessionScopeText() string {
-	scope := "LAN"
+	scope := tr("lobby.scope.lan")
 	if g.onlineSessionScope == onlineSessionScopeInternet {
-		scope = "INTERNET + LAN"
+		scope = tr("lobby.scope.internet")
 	}
-	access := "OPEN"
+	access := tr("lobby.access.open")
 	if g.onlineSessionVisibility == onlineSessionInviteOnly {
-		access = "INVITE CODE"
+		access = tr("lobby.access.invite")
 	}
-	return scope + " / " + access
+	return trf("lobby.scope_access", "scope", scope, "access", access)
 }
 
 // onlineHostTunnelError is the tunnel's user-visible error, if any.
@@ -478,40 +488,39 @@ func (g *Game) onlineHostTunnelError() error {
 // 1 host started, 2 invite link (tunnel) or browser visibility, 3 players.
 func (g *Game) onlineHostSteps() [3]onlineHostStep {
 	var steps [3]onlineHostStep
-	steps[0] = onlineHostStep{title: "HOST STARTED", detail: g.onlineSessionScopeText() + " SESSION", state: onlineStepDone}
+	steps[0] = onlineHostStep{title: tr("lobby.step.host_started"), detail: trf("lobby.step.host_started.detail", "scope", g.onlineSessionScopeText()), state: onlineStepDone}
 	label := g.currentHostDisplayJoinCodeLabel()
+	codeStatus := trEnglish(strings.TrimPrefix(label, "INVITE CODE: "))
 	if g.onlineSessionVisibility == onlineSessionInviteOnly {
 		code, ready := g.currentHostDisplayJoinCode()
 		switch {
 		case ready && code != "":
-			steps[1] = onlineHostStep{title: "INVITE LINK READY", detail: "Copy the link and send it to your friends.", state: onlineStepDone}
+			steps[1] = onlineHostStep{title: tr("lobby.step.invite_ready"), detail: tr("lobby.step.invite_ready.detail"), state: onlineStepDone}
 		case g.onlineHostTunnelError() != nil:
-			steps[1] = onlineHostStep{title: "TUNNEL ERROR", detail: strings.TrimPrefix(label, "INVITE CODE: "), state: onlineStepError}
+			steps[1] = onlineHostStep{title: tr("lobby.step.tunnel_error"), detail: codeStatus, state: onlineStepError}
 		case g.onlineSessionScope == onlineSessionScopeInternet:
-			steps[1] = onlineHostStep{title: "STARTING TUNNEL", detail: strings.TrimPrefix(label, "INVITE CODE: "), state: onlineStepActive}
+			steps[1] = onlineHostStep{title: tr("lobby.step.starting_tunnel"), detail: codeStatus, state: onlineStepActive}
 		default:
-			steps[1] = onlineHostStep{title: "PREPARING INVITE CODE", detail: strings.TrimPrefix(label, "INVITE CODE: "), state: onlineStepActive}
+			steps[1] = onlineHostStep{title: tr("lobby.step.preparing_code"), detail: codeStatus, state: onlineStepActive}
 		}
 	} else if g.currentHostOpenListingFailed() {
-		steps[1] = onlineHostStep{title: "OPEN LISTING FAILED", detail: "Your network or VPN may block P2P (UDP). Share the invite link below instead - it still works.", state: onlineStepError}
+		steps[1] = onlineHostStep{title: tr("lobby.step.listing_failed"), detail: tr("lobby.step.listing_failed.detail"), state: onlineStepError}
 	} else {
-		steps[1] = onlineHostStep{title: "LISTED IN THE SERVER BROWSER", detail: label, state: onlineStepDone}
+		steps[1] = onlineHostStep{title: tr("lobby.step.listed"), detail: trEnglish(label), state: onlineStepDone}
 	}
 	joined := 0
 	if g.netplay != nil {
 		joined = g.netplay.connectedCount()
 	}
 	switch {
-	case joined == 1:
-		steps[2] = onlineHostStep{title: "1 PLAYER JOINED", detail: "Add AI bots or start the match when you are ready.", state: onlineStepDone}
-	case joined > 1:
-		steps[2] = onlineHostStep{title: fmt.Sprintf("%d PLAYERS JOINED", joined), detail: "Add AI bots or start the match when you are ready.", state: onlineStepDone}
+	case joined >= 1:
+		steps[2] = onlineHostStep{title: trn("lobby.step.players_joined", joined), detail: tr("lobby.step.players_joined.detail"), state: onlineStepDone}
 	case steps[1].state == onlineStepDone:
-		steps[2] = onlineHostStep{title: "WAITING FOR PLAYERS", detail: "Players appear here as soon as they join. Open slots on the PLAYERS tab.", state: onlineStepActive}
+		steps[2] = onlineHostStep{title: tr("lobby.step.waiting_players"), detail: tr("lobby.step.waiting_players.detail_listed"), state: onlineStepActive}
 	case g.currentHostOpenListingFailed():
-		steps[2] = onlineHostStep{title: "WAITING FOR PLAYERS", detail: "Players join with the invite link you send them.", state: onlineStepActive}
+		steps[2] = onlineHostStep{title: tr("lobby.step.waiting_players"), detail: tr("lobby.step.waiting_players.detail_link"), state: onlineStepActive}
 	default:
-		steps[2] = onlineHostStep{title: "WAITING FOR PLAYERS", detail: "Players can join once the link is ready.", state: onlineStepPending}
+		steps[2] = onlineHostStep{title: tr("lobby.step.waiting_players"), detail: tr("lobby.step.waiting_players.detail_pending"), state: onlineStepPending}
 	}
 	return steps
 }
@@ -528,7 +537,7 @@ func drawOnlineStep(ctx *uiCtx, r Rect, number int, step onlineHostStep) {
 		fill, text = uiOrange, uiTextDark
 		mark = []string{".", "..", "..."}[(ctx.st.frame/15)%3]
 	case onlineStepDone:
-		fill, text, mark = uiOK, uiTextLight, "OK"
+		fill, text, mark = uiOK, uiTextLight, tr("common.ok")
 	case onlineStepError:
 		fill, text, mark = uiDanger, uiTextLight, "!"
 	}
@@ -553,7 +562,7 @@ func (g *Game) buildOnlineSessionTab(ctx *uiCtx) {
 
 func (g *Game) buildOnlineHostSessionTab(ctx *uiCtx) {
 	p := onlineSessionStatusPanel
-	ctx.Panel(p, "HOST STATUS")
+	ctx.Panel(p, tr("lobby.panel.host_status"))
 	steps := g.onlineHostSteps()
 	for i, step := range steps {
 		drawOnlineStep(ctx, Rect{X: p.X + 14, Y: p.Y + 48 + float64(i)*58, W: p.W - 28, H: 50}, i+1, step)
@@ -572,60 +581,60 @@ func (g *Game) buildOnlineHostSessionTab(ctx *uiCtx) {
 		switch {
 		case tunnelErr != nil && !ready:
 			uiFillRect(ctx.dst, Rect{X: box.X, Y: box.Y + 6, W: 4, H: box.H - 12}, uiDanger)
-			uiParagraph(ctx.dst, "TUNNEL ERROR: "+tunnelErr.Error(), false, uiSizeHint, uiTextLight, box.X+14, box.Y+16, box.W-26, 15, 3)
+			uiParagraph(ctx.dst, trf("lobby.code.tunnel_error", "error", tunnelErr.Error()), false, uiSizeHint, uiTextLight, box.X+14, box.Y+16, box.W-26, 15, 3)
 		case invite:
-			title := "INVITE LINK"
+			title := tr("lobby.code.invite_link")
 			if listingFailed {
 				uiFillRect(ctx.dst, Rect{X: box.X, Y: box.Y + 6, W: 4, H: box.H - 12}, uiOrange)
-				title = "INVITE LINK  -  OPEN LISTING FAILED, SEND THIS INSTEAD"
+				title = tr("lobby.code.invite_link_failed")
 			} else if openLink {
-				title = "DIRECT LINK  -  FOR FRIENDS WHO DO NOT SEE YOU IN THE BROWSER"
+				title = tr("lobby.code.direct_link")
 			}
 			uiText(ctx.dst, title, true, uiSizeHint, uiTextMuted, box.X+14, box.Y+16, uiAlignLeft)
 			shown, clr := code, uiTextLight
 			if !ready || code == "" {
-				shown, clr = strings.TrimPrefix(g.currentHostDisplayJoinCodeLabel(), "INVITE CODE: "), uiTextMuted
+				shown, clr = trEnglish(strings.TrimPrefix(g.currentHostDisplayJoinCodeLabel(), "INVITE CODE: ")), uiTextMuted
 			}
 			uiText(ctx.dst, uiFit(shown, true, uiSizeButton, box.W-28), true, uiSizeButton, clr, box.X+14, box.Y+42, uiAlignLeft)
 		default:
-			uiText(ctx.dst, "OPEN SESSION", true, uiSizeHint, uiTextMuted, box.X+14, box.Y+16, uiAlignLeft)
-			uiText(ctx.dst, uiFit(g.currentHostDisplayJoinCodeLabel(), true, uiSizeBody, box.W-28), true, uiSizeBody, uiTextLight, box.X+14, box.Y+42, uiAlignLeft)
+			uiText(ctx.dst, tr("lobby.code.open_session"), true, uiSizeHint, uiTextMuted, box.X+14, box.Y+16, uiAlignLeft)
+			uiText(ctx.dst, uiFit(trEnglish(g.currentHostDisplayJoinCodeLabel()), true, uiSizeBody, box.W-28), true, uiSizeBody, uiTextLight, box.X+14, box.Y+42, uiAlignLeft)
 		}
 	}
 
 	if tunnelErr != nil && !ready {
-		if ctx.Button("on.restart", onlineSessionCopyRect, "RESTART SESSION", uiButtonOpts{Kind: uiButtonPrimary, Size: 22,
-			InfoTitle: "RESTART SESSION", InfoBody: "Start the host and the tunnel again with the same settings."}) {
+		if ctx.Button("on.restart", onlineSessionCopyRect, tr("lobby.restart"), uiButtonOpts{Kind: uiButtonPrimary, Size: 22,
+			InfoTitle: tr("lobby.restart"), InfoBody: tr("lobby.restart.info")}) {
 			g.createConfiguredOnlineSession()
 			g.onlineSessionTab = true
 		}
 	} else {
-		info := "Copy the invite link to the clipboard (also CTRL+C)."
+		info := tr("lobby.copy.info")
 		if !invite {
-			info = "Open sessions are listed in the server browser; there is no link to copy."
+			info = tr("lobby.copy.info_open")
 		} else if !ready {
-			info = "The link appears as soon as the tunnel is ready."
+			info = tr("lobby.copy.info_tunnel")
 		}
-		if ctx.Button("on.copybig", onlineSessionCopyRect, "COPY LINK", uiButtonOpts{Kind: uiButtonPrimary, Size: 24, Disabled: !ready || code == "",
-			InfoTitle: "COPY LINK", InfoBody: info}) {
+		if ctx.Button("on.copybig", onlineSessionCopyRect, tr("lobby.copy_link"), uiButtonOpts{Kind: uiButtonPrimary, Size: 24, Disabled: !ready || code == "",
+			InfoTitle: tr("lobby.copy_link"), InfoBody: info}) {
 			g.onlineCopyLink()
 		}
 	}
 	if ctx.drawing() {
-		hint := "Friends paste the link in ONLINE > JOIN WITH AN INVITE CODE and press JOIN."
+		hint := tr("lobby.session_hint.invite")
 		clr := uiTextMuted
 		switch {
 		case tunnelErr != nil && !ready:
-			hint = "Cloudflare could not open the tunnel. RESTART SESSION tries again (the full error is in network.log)."
+			hint = tr("lobby.session_hint.tunnel_error")
 		case listingFailed:
-			hint = "This session could not be listed (P2P blocked?). Friends paste the link in ONLINE > JOIN; listing keeps retrying."
+			hint = tr("lobby.session_hint.listing_failed")
 		case openLink:
-			hint = "Listed in the server browser. Mobile hotspots and VPNs often hide it - then friends paste this link in ONLINE > JOIN."
+			hint = tr("lobby.session_hint.open_link")
 		case !invite:
-			hint = "Players on your network see this session in their server browser."
+			hint = tr("lobby.session_hint.open")
 		}
 		if g.inviteCopyFeedback != "" && time.Now().Before(g.inviteCopyFeedbackUntil) {
-			hint, clr = g.inviteCopyFeedback, uiOK
+			hint, clr = trEnglish(g.inviteCopyFeedback), uiOK
 		}
 		uiParagraph(ctx.dst, hint, true, uiSizeBody, clr, p.X+16, 462, p.W-32, 19, 2)
 	}
@@ -633,30 +642,30 @@ func (g *Game) buildOnlineHostSessionTab(ctx *uiCtx) {
 
 func (g *Game) buildOnlineClientSessionTab(ctx *uiCtx) {
 	p := onlineSessionStatusPanel
-	ctx.Panel(p, "CONNECTION")
+	ctx.Panel(p, tr("lobby.panel.connection"))
 	id := g.onlineLocalPlayerID()
-	ping := "MEASURING..."
+	ping := tr("lobby.ping.measuring")
 	if g.netplay != nil {
 		if rtt, ok := g.netplay.hostRTTMillis(); ok {
 			ping = fmt.Sprintf("%d ms", rtt)
 		}
 	}
 	steps := []onlineHostStep{
-		{title: "CONNECTED TO THE HOST", detail: fmt.Sprintf("You are PLAYER %d.  %s", id, g.customSessionStatus()), state: onlineStepDone},
-		{title: "PING " + ping, detail: "Round trip to the host.", state: onlineStepDone},
-		{title: "WAITING FOR THE HOST", detail: "The host picks the mode and maps and starts the match.", state: onlineStepActive},
+		{title: tr("lobby.client.connected"), detail: trf("lobby.client.connected.detail", "n", id, "status", trEnglish(g.customSessionStatus())), state: onlineStepDone},
+		{title: trf("lobby.client.ping", "ping", ping), detail: tr("lobby.client.ping.detail"), state: onlineStepDone},
+		{title: tr("lobby.client.waiting_host"), detail: tr("lobby.client.waiting_host.detail"), state: onlineStepActive},
 	}
 	for i, step := range steps {
 		drawOnlineStep(ctx, Rect{X: p.X + 14, Y: p.Y + 48 + float64(i)*58, W: p.W - 28, H: 50}, i+1, step)
 	}
 	if ctx.drawing() {
-		uiParagraph(ctx.dst, "Set up your character, weapon, perk, gear and throwable while you wait. MATCH and MAPS show the host's settings.",
+		uiParagraph(ctx.dst, tr("lobby.client.setup_note"),
 			false, uiSizeBody, uiTextMuted, p.X+16, 336, p.W-32, 20, 3)
 	}
 	slot := id - 1
-	if ctx.Button("on.myloadout", onlineSessionCopyRect, "EDIT MY LOADOUT", uiButtonOpts{Kind: uiButtonPrimary, Size: 22,
+	if ctx.Button("on.myloadout", onlineSessionCopyRect, tr("lobby.edit_my_loadout"), uiButtonOpts{Kind: uiButtonPrimary, Size: 22,
 		Disabled:  slot < 1 || slot >= len(g.customPlayers) || g.customPlayers[slot].Type == 0,
-		InfoTitle: "EDIT MY LOADOUT", InfoBody: "Open your loadout screen."}) {
+		InfoTitle: tr("lobby.edit_my_loadout"), InfoBody: tr("lobby.edit_my_loadout.info")}) {
 		g.onlineClientTab = onlineLobbyTabPlayers
 		g.onlineClientTabSet = true
 		g.openCustomLoadout(slot)
@@ -675,9 +684,9 @@ func (g *Game) onlineSlotStatus(slot int) (string, color.NRGBA, string) {
 				ping = fmt.Sprintf("%d ms", rtt)
 			}
 		}
-		return "HOST", uiNetBlue, ping
+		return tr("lobby.slot.host"), uiNetBlue, ping
 	case cfg.Type == 2:
-		return "AI BOT", uiInk500, ""
+		return tr("lobby.slot.ai_bot"), uiInk500, ""
 	case cfg.Type == 1 && g.onlinePlayerSlots[slot]:
 		if host && g.netplay != nil {
 			if rtt, ok := g.netplay.peerRTTMillis(slot + 1); ok {
@@ -686,11 +695,11 @@ func (g *Game) onlineSlotStatus(slot int) (string, color.NRGBA, string) {
 				ping = "..."
 			}
 		}
-		return "CONNECTED", uiOK, ping
+		return tr("lobby.slot.connected"), uiOK, ping
 	case cfg.Type == 1:
-		return "WAITING FOR PLAYER", uiOrangePress, ""
+		return tr("lobby.slot.waiting"), uiOrangePress, ""
 	}
-	return "EMPTY", uiInk500, ""
+	return tr("lobby.slot.empty"), uiInk500, ""
 }
 
 func onlinePingColor(ping string) color.NRGBA {
@@ -710,27 +719,28 @@ func onlinePingColor(ping string) color.NRGBA {
 func (g *Game) onlineSlotName(slot int) string {
 	name := strings.TrimSpace(g.customPlayers[slot].Name)
 	if name == "" {
-		name = fmt.Sprintf("Player %d", slot+1)
+		name = trf("common.player_n", "n", slot+1)
 	}
 	return strings.ToUpper(name)
 }
 
 func (g *Game) buildOnlineSessionPlayers(ctx *uiCtx) {
 	p := onlineSessionPlayersPanel
-	ctx.Panel(p, "PLAYERS")
+	ctx.Panel(p, tr("lobby.panel.players"))
 	if ctx.drawing() {
 		localID := g.onlineLocalPlayerID()
 		for slot := range g.customPlayers {
 			r := Rect{X: p.X + 14, Y: p.Y + 48 + float64(slot)*58, W: p.W - 28, H: 50}
 			uiFillRound(ctx.dst, r, 5, uiWithAlpha(uiInk600, 0.55))
-			ctx.Badge(Rect{X: r.X + 10, Y: r.Y + 13, W: 30, H: 24}, fmt.Sprintf("P%d", slot+1), uiInk900)
+			ctx.Badge(Rect{X: r.X + 10, Y: r.Y + 13, W: 30, H: 24}, trf("lobby.slot_badge", "n", slot+1), uiInk900)
 			status, clr, ping := g.onlineSlotStatus(slot)
 			name := g.onlineSlotName(slot)
-			if g.customPlayers[slot].Type == 0 || status == "WAITING FOR PLAYER" {
+			cfg := g.customPlayers[slot]
+			if cfg.Type == 0 || (slot > 0 && cfg.Type == 1 && !g.onlinePlayerSlots[slot]) {
 				name = "-"
 			}
 			if localID == slot+1 {
-				name += "  (YOU)"
+				name = trf("lobby.name_you", "name", name)
 			}
 			uiText(ctx.dst, uiFit(name, true, uiSizeBody, r.W-120), true, uiSizeBody, uiTextLight, r.X+50, r.Y+17, uiAlignLeft)
 			uiFillRound(ctx.dst, Rect{X: r.X + 50, Y: r.Y + 31, W: 8, H: 8}, 4, clr)
@@ -741,8 +751,8 @@ func (g *Game) buildOnlineSessionPlayers(ctx *uiCtx) {
 		}
 	}
 	if g.onlineLobbyIsHost() {
-		if ctx.Button("on.settings", Rect{X: p.X + 14, Y: p.Y + p.H - 56, W: p.W - 28, H: 42}, "SESSION SETTINGS", uiButtonOpts{Size: uiSizeBody,
-			InfoTitle: "SESSION SETTINGS", InfoBody: "Name, reach and access of the session (APPLY restarts the host)."}) {
+		if ctx.Button("on.settings", Rect{X: p.X + 14, Y: p.Y + p.H - 56, W: p.W - 28, H: 42}, tr("lobby.session_settings"), uiButtonOpts{Size: uiSizeBody,
+			InfoTitle: tr("lobby.session_settings"), InfoBody: tr("lobby.session_settings.info")}) {
 			g.closeCustomLoadout()
 			g.customLocalActivate(menuHitCustomV2TabSession)
 		}
@@ -756,22 +766,22 @@ func (g *Game) onlineRulesShortSummary() string {
 	weapon := onlineWeaponModeLabel(g.onlineWeaponMode)
 	switch g.onlineWeaponMode {
 	case onlineWeaponsOnlyOne:
-		weapon = "ONLY " + strings.ToUpper(weaponDisplayName(g.onlineOnlyWeapon))
+		weapon = trf("rules.summary.only", "weapon", strings.ToUpper(weaponDisplayName(g.onlineOnlyWeapon)))
 	case onlineWeaponsBlocklist:
-		weapon = fmt.Sprintf("%d WEAPONS BLOCKED", g.blockedOnlineWeaponCount())
+		weapon = trn("rules.summary.weapons_blocked", g.blockedOnlineWeaponCount())
 	}
-	perks := "PERKS ON"
+	perks := tr("rules.summary.perks_on")
 	if !g.onlinePerksEnabled {
-		perks = "PERKS OFF"
+		perks = tr("rules.summary.perks_off")
 	}
-	return weapon + "  /  " + perks
+	return trf("rules.summary", "weapon", weapon, "perks", perks)
 }
 
 func (g *Game) buildOnlineRulesRow(ctx *uiCtx, row Rect) {
-	ctrl := ctx.SettingRow(row, "ONLINE RULES", "on.rules", 190)
+	ctrl := ctx.SettingRow(row, tr("rules.title"), "on.rules", 190)
 	ctx.Label(uiFit(g.onlineRulesShortSummary(), true, uiSizeBody, ctrl.W-160), true, uiSizeBody, uiTextLight, ctrl.X+4, ctrl.Y+ctrl.H/2, uiAlignLeft)
-	if ctx.Button("on.rules", Rect{X: ctrl.X + ctrl.W - 140, Y: ctrl.Y, W: 140, H: ctrl.H}, "CONFIGURE", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "ONLINE RULES", InfoBody: "Map rotation, weapon rule and blocklists, perks and power-ups for every player."}) {
+	if ctx.Button("on.rules", Rect{X: ctrl.X + ctrl.W - 140, Y: ctrl.Y, W: 140, H: ctrl.H}, tr("rules.configure"), uiButtonOpts{Size: uiSizeBody,
+		InfoTitle: tr("rules.title"), InfoBody: tr("rules.configure.info")}) {
 		g.customLivesFocus = false
 		g.customLocalActivate(menuHitCustomSessionRules)
 	}
@@ -804,7 +814,7 @@ func (g *Game) buildOnlinePlayerCard(ctx *uiCtx, slot int) {
 	ctx.PlayerCard(r, slot, cfg.Color, empty || waiting, "")
 	if ctx.drawing() {
 		if mine {
-			ctx.Badge(Rect{X: x + 40, Y: r.Y + 16, W: 40, H: 24}, "YOU", uiOrangePress)
+			ctx.Badge(Rect{X: x + 40, Y: r.Y + 16, W: 40, H: 24}, tr("lobby.you"), uiOrangePress)
 		}
 		if ping != "" {
 			uiText(ctx.dst, ping, true, uiSizeHint, onlinePingColor(ping), r.X+r.W-12, r.Y+28, uiAlignRight)
@@ -818,12 +828,12 @@ func (g *Game) buildOnlinePlayerCard(ctx *uiCtx, slot int) {
 
 	nameID := fmt.Sprintf("on.p%d.name", slot)
 	focused := g.customNameFocus == slot+1
-	placeholder := fmt.Sprintf("Player %d", slot+1)
+	placeholder := trf("lobby.card.name_placeholder", "n", slot+1)
 	if waiting {
-		placeholder = "Waiting for a player..."
+		placeholder = tr("lobby.card.waiting_placeholder")
 	}
 	if ctx.TextField(nameID, Rect{X: x, Y: r.Y + 48, W: w, H: 32}, cfg.Name, placeholder, focused, !editable,
-		"NAME", "Click to type a name. ENTER or ESC finishes.") {
+		tr("lobby.card.name"), tr("lobby.card.name.info")) {
 		g.customLocalActivate(menuHitPlayerColorBase + 500 + slot)
 	}
 	if focused && ctx.PressedOutside(nameID) {
@@ -832,23 +842,23 @@ func (g *Game) buildOnlinePlayerCard(ctx *uiCtx, slot int) {
 
 	if empty {
 		if ctx.drawing() {
-			uiText(ctx.dst, "SLOT EMPTY", true, uiSizeSection, uiTextDark, x, r.Y+160, uiAlignLeft)
-			body := "The host can open this slot for an online player or add an AI bot."
+			uiText(ctx.dst, tr("lobby.card.slot_empty"), true, uiSizeSection, uiTextDark, x, r.Y+160, uiAlignLeft)
+			body := tr("lobby.card.empty_guest")
 			if host {
-				body = "Open the slot for a player who joins online, or add an AI bot."
+				body = tr("lobby.card.empty_host")
 			}
 			if g.onlineCampaign {
-				body = "The campaign has no AI teammates: open the slot for a friend who joins online."
+				body = tr("lobby.card.empty_campaign")
 			}
 			uiParagraph(ctx.dst, body, false, uiSizeBody, uiTextMutedDk, x, r.Y+192, w, 19, 4)
 		}
 		if host && slot > 0 {
-			if ctx.Button(fmt.Sprintf("on.p%d.open", slot), Rect{X: x, Y: r.Y + 318, W: w, H: 40}, "OPEN ONLINE SLOT", uiButtonOpts{Kind: uiButtonPrimary, Size: uiSizeBody,
-				InfoTitle: "OPEN ONLINE SLOT", InfoBody: "A player who joins with the link takes this slot."}) {
+			if ctx.Button(fmt.Sprintf("on.p%d.open", slot), Rect{X: x, Y: r.Y + 318, W: w, H: 40}, tr("lobby.card.open_slot"), uiButtonOpts{Kind: uiButtonPrimary, Size: uiSizeBody,
+				InfoTitle: tr("lobby.card.open_slot"), InfoBody: tr("lobby.card.open_slot.info")}) {
 				g.customLocalActivate(playerSlotHit(slot, playerSlotActionHuman))
 			}
-			if !g.onlineCampaign && ctx.Button(fmt.Sprintf("on.p%d.addai", slot), Rect{X: x, Y: r.Y + 366, W: w, H: 40}, "ADD AI BOT", uiButtonOpts{Size: uiSizeBody,
-				InfoTitle: "ADD AI BOT", InfoBody: "A bot plays this slot, run by the host."}) {
+			if !g.onlineCampaign && ctx.Button(fmt.Sprintf("on.p%d.addai", slot), Rect{X: x, Y: r.Y + 366, W: w, H: 40}, tr("lobby.card.add_ai"), uiButtonOpts{Size: uiSizeBody,
+				InfoTitle: tr("lobby.card.add_ai"), InfoBody: tr("lobby.card.add_ai.info")}) {
 				g.customLocalActivate(playerSlotHit(slot, playerSlotActionAI))
 			}
 		}
@@ -859,15 +869,15 @@ func (g *Game) buildOnlinePlayerCard(ctx *uiCtx, slot int) {
 		preview := Rect{X: x, Y: r.Y + 124, W: w, H: 100}
 		uiFillRound(ctx.dst, preview, 6, uiPaperShade)
 		if waiting {
-			uiParagraph(ctx.dst, "Waiting for a player to join with the invite link...", true, uiSizeBody, uiTextMutedDk, preview.X+12, preview.Y+34, preview.W-24, 19, 3)
+			uiParagraph(ctx.dst, tr("lobby.card.waiting_join"), true, uiSizeBody, uiTextMutedDk, preview.X+12, preview.Y+34, preview.W-24, 19, 3)
 		} else {
 			g.drawSetupPreviewIn(ctx.dst, cfg, uiInset(preview, 6), 1)
 			gear := migrateLegacyGearPerk(cfg)
 			rows := [][2]string{
-				{"GUN", weaponDisplayName(cfg.Gun)},
-				{"PERK", onlinePerkName(gear.Perk)},
-				{"ABILITY", abilityName(gear.Ability)},
-				{"GRENADE", strings.ToUpper(throwableName(cfg.Throwable))},
+				{tr("lobby.card.gun"), weaponDisplayName(cfg.Gun)},
+				{tr("lobby.card.perk"), onlinePerkName(gear.Perk)},
+				{tr("lobby.card.ability"), abilityName(gear.Ability)},
+				{tr("lobby.card.grenade"), strings.ToUpper(throwableName(cfg.Throwable))},
 			}
 			for i, row := range rows {
 				mid := r.Y + 240 + float64(i)*18
@@ -882,38 +892,38 @@ func (g *Game) buildOnlinePlayerCard(ctx *uiCtx, slot int) {
 		if cfg.Team == 2 {
 			team = 1
 		}
-		if v := ctx.Segmented(fmt.Sprintf("on.p%d.team", slot), Rect{X: x, Y: r.Y + 310, W: w, H: 28}, []string{"TEAM A", "TEAM B"}, team, !editable,
-			"TEAM", "Team Battle: players on the same team fight together."); v != team {
+		if v := ctx.Segmented(fmt.Sprintf("on.p%d.team", slot), Rect{X: x, Y: r.Y + 310, W: w, H: 28}, []string{tr("lobby.card.team_a"), tr("lobby.card.team_b")}, team, !editable,
+			tr("lobby.card.team"), tr("lobby.card.team.info")); v != team {
 			g.customLocalActivate(customTeamHit(slot, v+1))
 		}
 	} else if ctx.drawing() && !waiting {
-		hint := "READ ONLY"
+		hint := tr("lobby.card.read_only")
 		switch {
 		case editable && mine:
-			hint = "YOUR CHARACTER"
+			hint = tr("lobby.card.your_character")
 		case editable:
-			hint = "YOU CONTROL THIS LOADOUT"
+			hint = tr("lobby.card.you_control")
 		case cfg.Type == 2:
-			hint = "BOT LOADOUT SET BY THE HOST"
+			hint = tr("lobby.card.bot_loadout")
 		}
 		uiText(ctx.dst, hint, true, uiSizeHint, uiTextMutedDk, x, r.Y+324, uiAlignLeft)
 	}
 
-	editInfo := "Character, colour, starting weapon, perk, ability / gear and throwable."
+	editInfo := tr("lobby.card.edit.info")
 	if !editable {
-		editInfo = "Only this player can change this loadout."
+		editInfo = tr("lobby.card.edit.info_locked")
 	}
-	if ctx.Button(fmt.Sprintf("on.p%d.edit", slot), Rect{X: x, Y: r.Y + 346, W: w, H: 34}, "EDIT LOADOUT", uiButtonOpts{Size: uiSizeBody, Disabled: !editable || waiting,
-		InfoTitle: "EDIT LOADOUT", InfoBody: editInfo}) {
+	if ctx.Button(fmt.Sprintf("on.p%d.edit", slot), Rect{X: x, Y: r.Y + 346, W: w, H: 34}, tr("lobby.card.edit"), uiButtonOpts{Size: uiSizeBody, Disabled: !editable || waiting,
+		InfoTitle: tr("lobby.card.edit"), InfoBody: editInfo}) {
 		g.openCustomLoadout(slot)
 	}
 	if host && slot > 0 {
-		label, info := "CLOSE SLOT", "Close this online slot."
+		label, info := tr("lobby.card.close_slot"), tr("lobby.card.close_slot.info")
 		switch {
 		case cfg.Type == 2:
-			label, info = "REMOVE BOT", "Remove the AI bot from this slot."
+			label, info = tr("lobby.card.remove_bot"), tr("lobby.card.remove_bot.info")
 		case g.onlinePlayerSlots[slot]:
-			label, info = "KICK PLAYER", "Disconnect this player and close the slot."
+			label, info = tr("lobby.card.kick"), tr("lobby.card.kick.info")
 		}
 		if ctx.Button(fmt.Sprintf("on.p%d.remove", slot), Rect{X: x, Y: r.Y + 386, W: w, H: 32}, label, uiButtonOpts{Kind: uiButtonDanger, Size: uiSizeBody,
 			InfoTitle: label, InfoBody: info}) {
@@ -943,19 +953,28 @@ func onlineBoolIndex(v bool) int {
 
 func onlineFixedMapLabel(mapValue int) string {
 	if mapValue == 0 {
-		return "RANDOM"
+		return tr("common.random")
 	}
 	return strings.ToUpper(onlineMapNumberLabel(mapValue))
 }
 
-var onlineMapRotationLabels = []string{"FIXED MAP", "RANDOM GM1", "RANDOM GM2", "RANDOM ALL"}
-var onlineWeaponModeLabels = []string{"ALL WEAPONS", "ONLY ONE", "BLOCKLIST"}
+var onlineMapRotationLabels = []string{"rules.maprot.fixed", "rules.maprot.random_gm1", "rules.maprot.random_gm2", "rules.maprot.random_all"}
+var onlineWeaponModeLabels = []string{"rules.weapon.all", "rules.weapon.only_one", "rules.weapon.blocklist"}
+
+// trList translates a list of ids (segment labels).
+func trList(ids []string) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = tr(id)
+	}
+	return out
+}
 
 func (g *Game) buildOnlineRulesModal(ctx *uiCtx) {
 	m := onlineRulesModalRect
-	ctx.BeginModal(m, "ONLINE RULES")
+	ctx.BeginModal(m, tr("rules.title"))
 	if ctx.drawing() {
-		uiText(ctx.dst, "Rules the host enforces for every player. Changes are mirrored live.", false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+52, uiAlignLeft)
+		uiText(ctx.dst, tr("rules.intro"), false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+52, uiAlignLeft)
 	}
 	labelX, ctrlX := m.X+20, m.X+220
 	row := func(i int) float64 { return m.Y + 78 + float64(i)*56 }
@@ -965,67 +984,67 @@ func (g *Game) buildOnlineRulesModal(ctx *uiCtx) {
 		}
 	}
 
-	label(0, "MAP ROTATION")
-	if v := ctx.Segmented("on.rules.maprot", Rect{X: ctrlX, Y: row(0), W: 440, H: 36}, onlineMapRotationLabels, g.onlineMapRotation, false,
-		"MAP ROTATION", "Which arena each round uses when no map playlist is set on the MAPS tab."); v != g.onlineMapRotation {
+	label(0, tr("rules.maprot"))
+	if v := ctx.Segmented("on.rules.maprot", Rect{X: ctrlX, Y: row(0), W: 440, H: 36}, trList(onlineMapRotationLabels), g.onlineMapRotation, false,
+		tr("rules.maprot"), tr("rules.maprot.info")); v != g.onlineMapRotation {
 		g.activateOnlineLobbyHit(menuHitOnlineRuleMapChoiceBase + v)
 	}
 	if g.onlineMapRotation == onlineMapFixed {
-		if ctx.Button("on.rules.fixedmap", Rect{X: ctrlX + 452, Y: row(0), W: m.X + m.W - 20 - (ctrlX + 452), H: 36}, "MAP: "+onlineFixedMapLabel(g.customMap), uiButtonOpts{Size: uiSizeBody,
-			InfoTitle: "FIXED MAP", InfoBody: "Pick the arena for every round."}) {
+		if ctx.Button("on.rules.fixedmap", Rect{X: ctrlX + 452, Y: row(0), W: m.X + m.W - 20 - (ctrlX + 452), H: 36}, trf("rules.fixed_map.button", "map", onlineFixedMapLabel(g.customMap)), uiButtonOpts{Size: uiSizeBody,
+			InfoTitle: tr("rules.fixed_map"), InfoBody: tr("rules.fixed_map.info")}) {
 			g.activateOnlineLobbyHit(menuHitOnlineRuleFixedMapPicker)
 		}
 	}
 	if ctx.drawing() && g.customSeriesPlaylistConfigured {
-		uiText(ctx.dst, "The map playlist on the MAPS tab is set, so it decides the maps.", false, uiSizeHint, uiTextMutedDk, ctrlX, row(0)+46, uiAlignLeft)
+		uiText(ctx.dst, tr("rules.playlist_note"), false, uiSizeHint, uiTextMutedDk, ctrlX, row(0)+46, uiAlignLeft)
 	}
 
-	label(1, "WEAPON RULE")
-	if v := ctx.Segmented("on.rules.weapon", Rect{X: ctrlX, Y: row(1), W: 440, H: 36}, onlineWeaponModeLabels, g.onlineWeaponMode, false,
-		"WEAPON RULE", "All weapons, a single weapon for everyone, or a custom blocklist."); v != g.onlineWeaponMode {
+	label(1, tr("rules.weapon"))
+	if v := ctx.Segmented("on.rules.weapon", Rect{X: ctrlX, Y: row(1), W: 440, H: 36}, trList(onlineWeaponModeLabels), g.onlineWeaponMode, false,
+		tr("rules.weapon"), tr("rules.weapon.info")); v != g.onlineWeaponMode {
 		g.activateOnlineLobbyHit(menuHitOnlineRuleWeaponChoiceBase + v)
 	}
 	sideR := Rect{X: ctrlX + 452, Y: row(1), W: m.X + m.W - 20 - (ctrlX + 452), H: 36}
 	switch g.onlineWeaponMode {
 	case onlineWeaponsOnlyOne:
 		if ctx.Button("on.rules.onlyweapon", sideR, strings.ToUpper(weaponDisplayName(g.onlineOnlyWeapon)), uiButtonOpts{Size: uiSizeBody,
-			InfoTitle: "ONLY WEAPON", InfoBody: "Pick the weapon every player uses."}) {
+			InfoTitle: tr("rules.only_weapon"), InfoBody: tr("rules.only_weapon.info")}) {
 			g.activateOnlineLobbyHit(menuHitOnlineRuleOnlyWeaponPicker)
 		}
 	case onlineWeaponsBlocklist:
-		if ctx.Button("on.rules.blocklist", sideR, fmt.Sprintf("BLOCKLIST - %d BLOCKED", g.blockedOnlineWeaponCount()), uiButtonOpts{Size: uiSizeBody,
-			InfoTitle: "WEAPON BLOCKLIST", InfoBody: "Choose weapons that never appear."}) {
+		if ctx.Button("on.rules.blocklist", sideR, trf("rules.weapon_blocklist.button", "n", g.blockedOnlineWeaponCount()), uiButtonOpts{Size: uiSizeBody,
+			InfoTitle: tr("rules.weapon_blocklist"), InfoBody: tr("rules.weapon_blocklist.info")}) {
 			g.activateOnlineLobbyHit(menuHitOnlineRuleBlocklist)
 		}
 	}
 
-	label(2, "PERKS + ABILITIES")
+	label(2, tr("rules.perks"))
 	// Segmented OFF / ON: the Toggle pill is made for ink, the modal is paper.
-	if v := ctx.Segmented("on.rules.perks", Rect{X: ctrlX, Y: row(2), W: 200, H: 36}, []string{"OFF", "ON"}, onlineBoolIndex(g.onlinePerksEnabled), false,
-		"PERKS + ABILITIES", "Allow players' perks and abilities / gear in online matches."); v != onlineBoolIndex(g.onlinePerksEnabled) {
+	if v := ctx.Segmented("on.rules.perks", Rect{X: ctrlX, Y: row(2), W: 200, H: 36}, []string{tr("common.off"), tr("common.on")}, onlineBoolIndex(g.onlinePerksEnabled), false,
+		tr("rules.perks"), tr("rules.perks.info")); v != onlineBoolIndex(g.onlinePerksEnabled) {
 		g.activateOnlineLobbyHit(menuHitOnlineRulePerks)
 	}
 	if ctx.Button("on.rules.perkblock", Rect{X: ctrlX + 220, Y: row(2), W: 300, H: 36},
-		fmt.Sprintf("PERK / ABILITY BLOCKLIST - %d", g.blockedOnlinePerkCount()+g.blockedOnlineAbilityCount()), uiButtonOpts{Size: uiSizeBody,
-			InfoTitle: "PERK / ABILITY BLOCKLIST", InfoBody: "Blocked perks and abilities cannot be used by any player."}) {
+		trf("rules.perk_blocklist.button", "n", g.blockedOnlinePerkCount()+g.blockedOnlineAbilityCount()), uiButtonOpts{Size: uiSizeBody,
+			InfoTitle: tr("rules.perk_blocklist"), InfoBody: tr("rules.perk_blocklist.info")}) {
 		g.activateOnlineLobbyHit(menuHitOnlineRulePerkBlocklist)
 	}
 
-	label(3, "POWER-UPS")
-	if v := ctx.Segmented("on.rules.powerups", Rect{X: ctrlX, Y: row(3), W: 200, H: 36}, []string{"OFF", "ON"}, onlineBoolIndex(g.onlinePowerupsEnabled), false,
-		"POWER-UPS", "Power-up pickups in online matches."); v != onlineBoolIndex(g.onlinePowerupsEnabled) {
+	label(3, tr("rules.powerups"))
+	if v := ctx.Segmented("on.rules.powerups", Rect{X: ctrlX, Y: row(3), W: 200, H: 36}, []string{tr("common.off"), tr("common.on")}, onlineBoolIndex(g.onlinePowerupsEnabled), false,
+		tr("rules.powerups"), tr("rules.powerups.info")); v != onlineBoolIndex(g.onlinePowerupsEnabled) {
 		g.activateOnlineLobbyHit(menuHitOnlineRulePowerups)
 	}
 
 	if ctx.drawing() {
 		title, body := ctx.FocusInfo()
 		if body == "" {
-			title, body = "ONLINE RULES", "Hover or focus a rule to see what it does."
+			title, body = tr("rules.title"), tr("rules.focus_hint")
 		}
 		uiText(ctx.dst, title, true, uiSizeBody, uiTextDark, m.X+20, m.Y+m.H-82, uiAlignLeft)
 		uiParagraph(ctx.dst, body, false, uiSizeBody, uiTextMutedDk, m.X+20, m.Y+m.H-60, m.W-40-220, 19, 2)
 	}
-	if ctx.Button("on.rules.done", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, "DONE", uiButtonOpts{Kind: uiButtonPrimary}) {
+	if ctx.Button("on.rules.done", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, tr("common.done"), uiButtonOpts{Kind: uiButtonPrimary}) {
 		g.activateOnlineLobbyHit(menuHitOnlineOverlayBack)
 	}
 	ctx.EndModal()
@@ -1047,13 +1066,13 @@ func buildOnlinePagedGrid(ctx *uiCtx, m Rect, count, page, maxPage, cols, rows i
 		return
 	}
 	y := m.Y + m.H - 64
-	if ctx.Button("on.page.prev", Rect{X: m.X + 20, Y: y, W: 150, H: 44}, "PREV PAGE", uiButtonOpts{Size: uiSizeBody, Disabled: page <= 0}) {
+	if ctx.Button("on.page.prev", Rect{X: m.X + 20, Y: y, W: 150, H: 44}, tr("rules.page.prev"), uiButtonOpts{Size: uiSizeBody, Disabled: page <= 0}) {
 		act(prevCode)
 	}
 	if ctx.drawing() {
-		uiText(ctx.dst, fmt.Sprintf("PAGE %d / %d", page+1, maxPage+1), true, uiSizeBody, uiTextDark, m.X+250, y+22, uiAlignCenter)
+		uiText(ctx.dst, trf("rules.page", "page", page+1, "pages", maxPage+1), true, uiSizeBody, uiTextDark, m.X+250, y+22, uiAlignCenter)
 	}
-	if ctx.Button("on.page.next", Rect{X: m.X + 330, Y: y, W: 150, H: 44}, "NEXT PAGE", uiButtonOpts{Size: uiSizeBody, Disabled: page >= maxPage}) {
+	if ctx.Button("on.page.next", Rect{X: m.X + 330, Y: y, W: 150, H: 44}, tr("rules.page.next"), uiButtonOpts{Size: uiSizeBody, Disabled: page >= maxPage}) {
 		act(nextCode)
 	}
 }
@@ -1091,7 +1110,7 @@ func (g *Game) buildOnlinePickerModal(ctx *uiCtx) {
 				g.activateOnlineLobbyHit(onlineVisualChoiceHit(i))
 			}
 		})
-	if ctx.Button("on.pick.back", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, "BACK TO RULES", uiButtonOpts{Kind: uiButtonPrimary}) {
+	if ctx.Button("on.pick.back", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, tr("rules.back_to_rules"), uiButtonOpts{Kind: uiButtonPrimary}) {
 		g.activateOnlineLobbyHit(menuHitOnlineOverlayBack)
 	}
 	ctx.EndModal()
@@ -1102,9 +1121,9 @@ func (g *Game) buildOnlinePickerModal(ctx *uiCtx) {
 
 func (g *Game) buildOnlineWeaponBlocklistModal(ctx *uiCtx) {
 	m := onlineRulesModalRect
-	ctx.BeginModal(m, fmt.Sprintf("WEAPON BLOCKLIST - %d BLOCKED", g.blockedOnlineWeaponCount()))
+	ctx.BeginModal(m, trf("rules.weapon_blocklist.title", "n", g.blockedOnlineWeaponCount()))
 	if ctx.drawing() {
-		uiText(ctx.dst, "Click a weapon to block or allow it. Blocked weapons are marked with X.", false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+52, uiAlignLeft)
+		uiText(ctx.dst, tr("rules.weapon_blocklist.intro"), false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+52, uiAlignLeft)
 	}
 	weapons := onlineAllWeaponNumbers()
 	start := g.onlineBlocklistPage * 24
@@ -1120,9 +1139,9 @@ func (g *Game) buildOnlineWeaponBlocklistModal(ctx *uiCtx) {
 			n := weapons[start+i]
 			blocked := n > 0 && n < len(g.onlineBlockedWeapons) && g.onlineBlockedWeapons[n]
 			label := strings.ToUpper(weaponDisplayName(n))
-			info := "Allowed. Click to block."
+			info := tr("rules.block.allowed")
 			if blocked {
-				info = "Blocked. Click to allow."
+				info = tr("rules.block.blocked")
 			}
 			if ctx.Tile(fmt.Sprintf("on.block.%d", n), r, label, uiTileOpts{Locked: blocked, InfoTitle: label, InfoBody: info,
 				Art: func(dst *ebiten.Image, inner Rect) {
@@ -1132,7 +1151,7 @@ func (g *Game) buildOnlineWeaponBlocklistModal(ctx *uiCtx) {
 				g.activateOnlineLobbyHit(menuHitOnlineBlockBase + start + i)
 			}
 		})
-	if ctx.Button("on.block.back", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, "BACK TO RULES", uiButtonOpts{Kind: uiButtonPrimary}) {
+	if ctx.Button("on.block.back", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, tr("rules.back_to_rules"), uiButtonOpts{Kind: uiButtonPrimary}) {
 		g.activateOnlineLobbyHit(menuHitOnlineOverlayBack)
 	}
 	ctx.EndModal()
@@ -1143,10 +1162,10 @@ func (g *Game) buildOnlineWeaponBlocklistModal(ctx *uiCtx) {
 
 func (g *Game) buildOnlinePerkBlocklistModal(ctx *uiCtx) {
 	m := onlineRulesModalRect
-	ctx.BeginModal(m, fmt.Sprintf("PERK / ABILITY BLOCKLIST - %d BLOCKED", g.blockedOnlinePerkCount()+g.blockedOnlineAbilityCount()))
+	ctx.BeginModal(m, trf("rules.perk_blocklist.title", "n", g.blockedOnlinePerkCount()+g.blockedOnlineAbilityCount()))
 	if ctx.drawing() {
-		uiText(ctx.dst, "Blocked perks and abilities (marked X) cannot be used by any player.", false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+52, uiAlignLeft)
-		uiText(ctx.dst, "PERKS", true, uiSizeButton, uiTextDark, m.X+20, m.Y+82, uiAlignLeft)
+		uiText(ctx.dst, tr("rules.perk_blocklist.intro"), false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+52, uiAlignLeft)
+		uiText(ctx.dst, tr("rules.perk_blocklist.perks"), true, uiSizeButton, uiTextDark, m.X+20, m.Y+82, uiAlignLeft)
 	}
 	const gap = 8.0
 	perks := selectablePerkNumbers()
@@ -1167,7 +1186,7 @@ func (g *Game) buildOnlinePerkBlocklistModal(ctx *uiCtx) {
 	perkRows := (len(perks) + cols - 1) / cols
 	y := m.Y + 98 + float64(perkRows)*(72+gap) + 8
 	if ctx.drawing() {
-		uiText(ctx.dst, "ABILITIES / GEAR", true, uiSizeButton, uiTextDark, m.X+20, y, uiAlignLeft)
+		uiText(ctx.dst, tr("rules.perk_blocklist.abilities"), true, uiSizeButton, uiTextDark, m.X+20, y, uiAlignLeft)
 	}
 	abilities := realAbilityNumbers()
 	acols := 7
@@ -1184,7 +1203,7 @@ func (g *Game) buildOnlinePerkBlocklistModal(ctx *uiCtx) {
 			g.activateOnlineLobbyHit(menuHitOnlineAbilityBase + ability)
 		}
 	}
-	if ctx.Button("on.perkblock.back", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, "BACK TO RULES", uiButtonOpts{Kind: uiButtonPrimary}) {
+	if ctx.Button("on.perkblock.back", Rect{X: m.X + m.W - 220, Y: m.Y + m.H - 64, W: 200, H: 44}, tr("rules.back_to_rules"), uiButtonOpts{Kind: uiButtonPrimary}) {
 		g.activateOnlineLobbyHit(menuHitOnlineOverlayBack)
 	}
 	ctx.EndModal()

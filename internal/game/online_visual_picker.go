@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"image/color"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -96,11 +95,11 @@ func (g *Game) applyOnlineVisualChoice(visibleIndex int) {
 func onlineVisualPickerTitle(picker int) string {
 	switch picker {
 	case onlineVisualOnlyWeapon:
-		return "CHOOSE THE ONLY WEAPON"
+		return tr("rules.picker.only_weapon")
 	case onlineVisualFixedMap:
-		return "CHOOSE FIXED MAP"
+		return tr("rules.picker.fixed_map")
 	}
-	return "CHOOSE"
+	return tr("rules.picker.choose")
 }
 
 func (g *Game) drawOnlineWeaponThumb(dst *ebiten.Image, number int, r Rect) {
@@ -212,5 +211,5 @@ func onlineMapNumberLabel(mapNumber int) string {
 	if name := sourceMapDisplayNames[mapNumber]; name != "" {
 		return name
 	}
-	return fmt.Sprintf("MAP %d", mapNumber)
+	return trf("rules.map_n", "n", mapNumber)
 }

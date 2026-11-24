@@ -1,8 +1,6 @@
 package game
 
 import (
-	"fmt"
-
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
@@ -145,10 +143,10 @@ func (g *Game) onlinePostGameStatusText() string {
 	}
 	if g.postGameReadyCountdown > 0 {
 		seconds := ticksToSecondsCeil(g.postGameReadyCountdown)
-		return fmt.Sprintf("READY %d/%d   NEXT ROUND IN %d", ready, total, seconds)
+		return trf("onpost.ready_countdown", "ready", ready, "total", total, "seconds", seconds)
 	}
 	if g.localPostGameReady() {
-		return fmt.Sprintf("READY %d/%d   WAITING FOR PLAYERS", ready, total)
+		return trf("onpost.ready_waiting", "ready", ready, "total", total)
 	}
-	return fmt.Sprintf("READY %d/%d", ready, total)
+	return trf("onpost.ready", "ready", ready, "total", total)
 }

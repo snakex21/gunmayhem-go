@@ -28,30 +28,33 @@ func onlineAllWeaponNumbers() []int {
 func onlineWeaponModeLabel(v int) string {
 	switch v {
 	case onlineWeaponsOnlyOne:
-		return "ONLY ONE WEAPON"
+		return tr("rules.weapon_mode.only_one")
 	case onlineWeaponsBlocklist:
-		return "CUSTOM BLOCKLIST"
+		return tr("rules.weapon_mode.blocklist")
 	default:
-		return "ALL WEAPONS"
+		return tr("rules.weapon_mode.all")
 	}
 }
 
+// onlinePerkKeys are the perk name ids (rules.perk.<key>) by perk number.
+var onlinePerkKeys = map[int]string{
+	1: "none",
+	2: "speed",
+	3: "jump",
+	4: "mini_gun",
+	5: "no_recoil",
+	6: "blast_shield",
+	7: "extra_ammo",
+	8: "extra_nades",
+	9: "gun_spawn",
+}
+
+// onlinePerkName is the display name of a perk (translated).
 func onlinePerkName(n int) string {
-	names := map[int]string{
-		1: "NO PERKS",
-		2: "SPEED+",
-		3: "JUMP+",
-		4: "MINI GUN",
-		5: "NO RECOIL",
-		6: "BLAST SHIELD",
-		7: "EXTRA AMMO",
-		8: "EXTRA NADES",
-		9: "GUN SPAWN",
+	if key := onlinePerkKeys[n]; key != "" {
+		return tr("rules.perk." + key)
 	}
-	if name := names[n]; name != "" {
-		return name
-	}
-	return "PERK"
+	return tr("rules.perk.unknown")
 }
 
 func (g *Game) blockedOnlinePerkCount() int {
