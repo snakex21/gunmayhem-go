@@ -62,7 +62,7 @@ func uintptrToPointer(p uintptr) unsafe.Pointer {
 
 func readClipboardText() (string, error) {
 	if r, _, _ := procIsClipboardFormatA.Call(cfUnicodeText); r == 0 {
-		return "", errors.New("clipboard does not contain text")
+		return "", errors.New(netMsgEN("net.msg.err.clipboard_no_text"))
 	}
 	if err := openClipboard(); err != nil {
 		return "", err

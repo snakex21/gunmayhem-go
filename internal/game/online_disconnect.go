@@ -94,7 +94,7 @@ func (g *Game) returnOnlineHostToLobbyIfAlone() bool {
 	g.resetOnlinePostGameReady()
 	g.resetChaosRuntime()
 	g.clearDisconnectedOnlineHumanSlots()
-	g.openOnlineCustomSlots("PLAYER LEFT - WAITING FOR PLAYER / ADD AI")
+	g.openOnlineCustomSlots(netMsgEN("net.msg.player_left"))
 	networkDiagnostic("HOST match aborted: fewer than two active participants; returned to Custom Game SLOTS connected=%v slots=%v online=%v",
 		g.netplay.connectedPlayerIDs(), g.onlineSlotTypesForDiagnostic(), g.onlinePlayerSlots)
 	return true

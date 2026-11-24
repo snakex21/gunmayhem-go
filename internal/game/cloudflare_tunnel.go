@@ -566,24 +566,25 @@ func (t *cloudflareQuickTunnel) StartupAttempt() (attempt, maxAttempts int) {
 
 // StartupStatusText is a short upper-case progress label for the host UI.
 func (t *cloudflareQuickTunnel) StartupStatusText() string {
+	// English like every stored status line (trNetMessage translates it).
 	if t == nil {
-		return "STARTING TUNNEL..."
+		return netMsgEN("net.msg.tunnel.starting")
 	}
 	ready, publicURL, _, err := t.Status()
 	switch {
 	case ready:
-		return "TUNNEL READY"
+		return netMsgEN("net.msg.tunnel.ready")
 	case err != nil:
-		return "TUNNEL ERROR"
+		return netMsgEN("net.msg.tunnel.error")
 	}
-	text := "STARTING CLOUDFLARED"
+	id := "net.msg.tunnel.starting_cloudflared"
 	if publicURL != "" {
-		text = "WAITING FOR CLOUDFLARE EDGE"
+		id = "net.msg.tunnel.waiting_edge"
 	}
 	if attempt, maxAttempts := t.StartupAttempt(); attempt > 1 {
-		text += fmt.Sprintf(" (RETRY %d/%d)", attempt, maxAttempts)
+		return netMsgEN(id+"_retry", "n", attempt, "max", maxAttempts)
 	}
-	return text + "..."
+	return netMsgEN(id)
 }
 
 func (t *cloudflareQuickTunnel) currentAttemptError() error {
@@ -737,7 +738,7 @@ func findCloudflaredExecutable() (string, error) {
 	if executable, err := exec.LookPath("cloudflared"); err == nil {
 		return executable, nil
 	}
-	return "", errors.New("cloudflared was not found; rebuild the portable package so cloudflared.exe is included")
+	return "", errors.New(netMsgEN("net.msg.err.cloudflared_missing"))
 }
 
 func normalizeCloudflareTunnelURL(raw string) (string, error) {
@@ -798,23 +799,23 @@ func encodeCloudflareInviteCode(wsURL, sessionKey string) (string, error) {
 func decodeCloudflareInviteCode(code string) (wsURL, sessionKey string, err error) {
 	code = strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(code), " ", ""))
 	if !strings.HasPrefix(code, cloudflareInviteCodePrefix) {
-		return "", "", errors.New("not a Cloudflare Gun Mayhem invite code")
+		return "", "", errors.New(netMsgEN("net.msg.err.not_invite_code"))
 	}
 	payload := strings.TrimPrefix(code, cloudflareInviteCodePrefix)
 	sep := strings.LastIndexByte(payload, '.')
 	if sep <= 0 || sep >= len(payload)-1 {
-		return "", "", errors.New("invalid Cloudflare invite code")
+		return "", "", errors.New(netMsgEN("net.msg.err.invalid_cf_invite"))
 	}
 	subdomain := strings.ToLower(payload[:sep])
 	sessionKey = normalizeTypedSessionKey(payload[sep+1:])
 	if !validCloudflareTunnelSubdomain(subdomain) {
-		return "", "", errors.New("invalid Cloudflare invite hostname")
+		return "", "", errors.New(netMsgEN("net.msg.err.invalid_cf_host"))
 	}
 	if _, err := decodeOnlineSessionKey(sessionKey); err != nil {
 		if n := len(sessionKey); n != cloudflareInviteKeyLen {
-			return "", "", fmt.Errorf("invite code is incomplete or mistyped: the part after the dot has %d characters, it must have %d - copy the code with COPY LINK and paste it with CTRL+V", n, cloudflareInviteKeyLen)
+			return "", "", errors.New(netMsgEN("net.msg.err.invite_incomplete", "n", n, "max", cloudflareInviteKeyLen))
 		}
-		return "", "", errors.New("invite code is mistyped: the part after the dot may only use letters A-Z and digits 2-7 - copy the code with COPY LINK and paste it with CTRL+V")
+		return "", "", errors.New(netMsgEN("net.msg.err.invite_mistyped"))
 	}
 	wsURL, err = normalizeCloudflareTunnelURL("wss://" + subdomain + cloudflareTunnelHostSuffix)
 	if err != nil {
@@ -873,12 +874,12 @@ func explainCloudflareDialErrorCore(host string, err error) error {
 	}
 	var dnsErr *net.DNSError
 	if errors.Is(inner, errTunnelHostNotFound) || (errors.As(inner, &dnsErr) && dnsErr.IsNotFound) || strings.Contains(inner.Error(), "no such host") {
-		return fmt.Errorf("connect through Cloudflare: %s does not exist - the host closed or restarted the session (ask for a new code), the code is mistyped, or your DNS/VPN blocks trycloudflare.com: %w", host, err)
+		return netMsgErrorf(err, "net.msg.err.cf_not_exist", "host", host)
 	}
 	if errors.Is(inner, websocket.ErrBadStatus) || strings.Contains(inner.Error(), "bad status") {
-		return fmt.Errorf("connect through Cloudflare: Cloudflare answered for %s but the host's tunnel is not connected - the host closed or restarted the session (ask for a new code) or its Internet connection dropped: %w", host, err)
+		return netMsgErrorf(err, "net.msg.err.cf_not_connected", "host", host)
 	}
-	return fmt.Errorf("connect through Cloudflare: %w", err)
+	return netMsgErrorf(err, "net.msg.err.cf_connect")
 }
 
 func newClientNetplayCloudflare(rawURL, sessionKey string, timeout time.Duration) (*netplaySession, error) {

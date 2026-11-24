@@ -77,19 +77,19 @@ func decodeShortOpenCode(code string) (string, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	code = strings.ReplaceAll(code, " ", "")
 	if !strings.HasPrefix(code, shortOpenCodePrefix) {
-		return "", errors.New("not a short Gun Mayhem server code")
+		return "", errors.New(netMsgEN("net.msg.err.not_short_code"))
 	}
 	encoded := strings.TrimPrefix(code, shortOpenCodePrefix)
 	if len(encoded) != 10 {
-		return "", errors.New("invalid short server code")
+		return "", errors.New(netMsgEN("net.msg.err.invalid_short_code"))
 	}
 	raw, err := inviteCodeEncoding.DecodeString(encoded)
 	if err != nil || len(raw) != 6 {
-		return "", errors.New("invalid short server code")
+		return "", errors.New(netMsgEN("net.msg.err.invalid_short_code"))
 	}
 	port := binary.BigEndian.Uint16(raw[4:])
 	if port == 0 {
-		return "", errors.New("invalid short server port")
+		return "", errors.New(netMsgEN("net.msg.err.invalid_short_port"))
 	}
 	addr := netip.AddrFrom4([4]byte{raw[0], raw[1], raw[2], raw[3]})
 	return net.JoinHostPort(addr.String(), fmt.Sprint(port)), nil
@@ -147,7 +147,7 @@ func decodeOnlineSessionKey(key string) ([16]byte, error) {
 	var raw [16]byte
 	decoded, err := inviteCodeEncoding.DecodeString(strings.ToUpper(strings.TrimSpace(key)))
 	if err != nil || len(decoded) != len(raw) {
-		return raw, errors.New("invalid session key")
+		return raw, errors.New(netMsgEN("net.msg.err.invalid_session_key"))
 	}
 	copy(raw[:], decoded)
 	return raw, nil
@@ -331,35 +331,48 @@ func (g *Game) currentHostOpenListingFallbackCode() (string, bool) {
 	return code, err == nil
 }
 
+// currentHostDisplayJoinCodeLabel is the host's join code / session status
+// line in the active language ("INVITE CODE: GM-ABC234").
 func (g *Game) currentHostDisplayJoinCodeLabel() string {
+	status, invite := g.currentHostJoinCodeStatus()
+	if invite {
+		return trf("invite.label", "status", status)
+	}
+	return status
+}
+
+// currentHostJoinCodeStatus is the same line without the "INVITE CODE: "
+// prefix (in the active language); invite reports whether the full label
+// carries that prefix.
+func (g *Game) currentHostJoinCodeStatus() (status string, invite bool) {
 	if g == nil || g.netplay == nil || g.netplay.mode != netplayHost {
-		return "OFFLINE"
+		return tr("invite.offline"), false
 	}
 	if g.onlineSessionVisibility == onlineSessionInviteOnly {
 		if code, ready := g.currentHostDisplayJoinCode(); ready && code != "" {
-			return "INVITE CODE: " + code
+			return code, true
 		}
 		if g.onlineSessionScope == onlineSessionScopeInternet {
 			if g.cloudflareTunnel == nil {
-				return "INVITE CODE: STARTING TUNNEL..."
+				return tr("invite.starting_tunnel"), true
 			}
 			ready, _, _, err := g.cloudflareTunnel.Status()
 			switch {
 			case ready:
-				return "INVITE CODE: PREPARING SESSION..."
+				return tr("invite.preparing"), true
 			case err != nil:
-				return "INVITE CODE: TUNNEL ERROR - " + strings.ToUpper(err.Error())
+				return trf("invite.tunnel_error", "reason", strings.ToUpper(err.Error())), true
 			default:
-				return "INVITE CODE: " + g.cloudflareTunnel.StartupStatusText()
+				return trNetMessage(g.cloudflareTunnel.StartupStatusText()), true
 			}
 		}
-		return "INVITE CODE: PREPARING LAN SESSION..."
+		return tr("invite.preparing_lan"), true
 	}
 
 	if g.onlineSessionScope == onlineSessionScopeInternet {
-		return g.currentHostInternetReachability().openSessionLabel()
+		return g.currentHostInternetReachability().openSessionLabel(), false
 	}
-	return "OPEN SESSION: VISIBLE IN LAN SERVER BROWSER"
+	return tr("invite.open_lan"), false
 }
 
 func (g *Game) StartNetClientShortOpenCode(code string) error {
@@ -370,7 +383,7 @@ func (g *Game) StartNetClientShortOpenCode(code string) error {
 		// sessions are discovered in the server browser and are never resolved
 		// by code.
 		if !validDecentralizedOpenCode(encoded) {
-			return errors.New("invalid invite session code")
+			return errors.New(netMsgEN("net.msg.err.invalid_invite_code"))
 		}
 		authKey := decentralizedCodeSessionKey(encoded)
 		lanServers, lanErr := discoverLANServersByCode(encoded, 900*time.Millisecond)
@@ -394,12 +407,12 @@ func (g *Game) StartNetClientShortOpenCode(code string) error {
 			}
 		}
 		if len(failures) > 0 {
-			return errors.New("session code found the host but connection failed: " + strings.Join(failures, "; "))
+			return errors.New(netMsgEN("net.msg.err.code_connect_failed", "reason", strings.Join(failures, "; ")))
 		}
 		if dhtErr != nil {
-			return fmt.Errorf("session code was not found in DHT: %w", dhtErr)
+			return netMsgErrorf(dhtErr, "net.msg.err.code_not_in_dht")
 		}
-		return errors.New("session code is offline or has not finished publishing")
+		return errors.New(netMsgEN("net.msg.err.code_offline"))
 	}
 	address, err := decodeShortOpenCode(code)
 	if err != nil {
@@ -459,5 +472,5 @@ func (g *Game) startNetClientCodeServer(server multiplayerServerInfo, sessionKey
 	if directErr != nil {
 		return directErr
 	}
-	return errors.New("session has no usable network route")
+	return errors.New(netMsgEN("net.msg.err.no_route"))
 }

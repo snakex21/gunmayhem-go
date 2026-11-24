@@ -166,6 +166,7 @@ func drawOnlineStatusStrip(dst *ebiten.Image, r Rect, msg string, maxLines int) 
 	}
 	uiFillRound(dst, r, 4, uiInk900)
 	uiFillRect(dst, Rect{X: r.X, Y: r.Y + 4, W: 4, H: r.H - 8}, uiToastAccent(onlineMessageKind(msg)))
+	msg = trNetMessage(msg) // classified in English, shown in the active language
 	lineH := 15.0
 	lines := len(wrapTextToWidth(msg, r.W-24, func(v string) float64 { return uiMeasure(false, uiSizeHint, v) }))
 	if lines > maxLines {
@@ -210,17 +211,13 @@ func (g *Game) runOnlineBrowserUpdate(in uiInput) {
 func (g *Game) onlineBrowserStatusText() string {
 	switch {
 	case len(g.multiplayerServers) > 0:
-		n := len(g.multiplayerServers)
-		if n == 1 {
-			return "1 SESSION FOUND"
-		}
-		return fmt.Sprintf("%d SESSIONS FOUND", n)
+		return trn("ob.status.found", len(g.multiplayerServers))
 	case g.onlineBrowserInternetUnavailable():
-		return "NO LAN SESSIONS"
+		return tr("ob.status.no_lan")
 	case g.multiplayerDiscoveryDone && g.multiplayerDiscoveryCh == nil:
-		return "NO OPEN SESSIONS"
+		return tr("ob.status.no_open")
 	}
-	return "SEARCHING..."
+	return tr("ob.status.searching")
 }
 
 // onlineBrowserInternetUnavailable: the last finished search could not reach
@@ -238,18 +235,19 @@ func (g *Game) onlineGoLocal() {
 	g.customHostSetupOpen = false
 	g.onlineMatchSetup = false
 	g.multiplayerFocus = false
-	g.multiplayerMessage = "LOCAL CUSTOM GAME"
+	g.multiplayerMessage = netMsgEN("net.msg.local_custom_game")
 	g.customUI.reset()
 	g.onlineUIScreen = 0
 }
 
 func (g *Game) buildOnlineBrowser(ctx *uiCtx) {
 	ctx.Page(0.94)
-	ctx.Header("ONLINE", "MAIN MENU  /  ONLINE  /  SERVER BROWSER")
-	ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, "ONLINE") + 14, Y: 31, W: 44, H: 22}, "NET", uiNetBlue)
+	title := tr("ob.title")
+	ctx.Header(title, tr("ob.breadcrumb"))
+	ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, title) + 14, Y: 31, W: 44, H: 22}, tr("ob.badge.net"), uiNetBlue)
 	ctx.Label(g.onlineBrowserStatusText(), true, uiSizeBody, uiTextMuted, onlineBrowserRefreshRect.X-16, 50, uiAlignRight)
-	if ctx.Button("ob.refresh", onlineBrowserRefreshRect, "REFRESH", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "REFRESH", InfoBody: "Search the LAN and the public Internet lists (DHT and HTTPS) again."}) {
+	if ctx.Button("ob.refresh", onlineBrowserRefreshRect, tr("ob.refresh"), uiButtonOpts{Size: uiSizeBody,
+		InfoTitle: tr("ob.refresh"), InfoBody: tr("ob.refresh.info")}) {
 		g.activateCustomNetworkHit(menuHitCustomNetworkRefresh)
 	}
 
@@ -257,21 +255,21 @@ func (g *Game) buildOnlineBrowser(ctx *uiCtx) {
 	g.buildOnlineBrowserPreview(ctx)
 	g.buildOnlineBrowserJoin(ctx)
 
-	if ctx.Button("ob.back", uiActionBackRect(), "MAIN MENU", uiButtonOpts{InfoTitle: "MAIN MENU"}) {
+	if ctx.Button("ob.back", uiActionBackRect(), tr("ob.main_menu"), uiButtonOpts{InfoTitle: tr("ob.main_menu")}) {
 		g.activateCustomNetworkHit(menuHitCustomNetworkMainMenu)
 		return
 	}
-	if ctx.Button("ob.local", onlineBrowserLocalRect, "LOCAL VERSUS", uiButtonOpts{
-		InfoTitle: "LOCAL VERSUS", InfoBody: "Leave online and set up a match on this computer."}) {
+	if ctx.Button("ob.local", onlineBrowserLocalRect, tr("ob.local"), uiButtonOpts{
+		InfoTitle: tr("ob.local"), InfoBody: tr("ob.local.info")}) {
 		g.onlineGoLocal()
 		return
 	}
-	if ctx.Button("ob.host", uiActionPrimaryRect(220), "HOST SESSION", uiButtonOpts{Kind: uiButtonPrimary,
-		InfoTitle: "HOST SESSION", InfoBody: "Create your own session on the LAN or the internet."}) {
+	if ctx.Button("ob.host", uiActionPrimaryRect(220), tr("ob.host"), uiButtonOpts{Kind: uiButtonPrimary,
+		InfoTitle: tr("ob.host"), InfoBody: tr("ob.host.info")}) {
 		g.activateCustomNetworkHit(menuHitCustomNetworkCreateSetup)
 		return
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"ESC", "Main menu"}, {"UP/DOWN", "Move"}, {"ENTER", "Select / join"}, {"CTRL+V", "Paste code"}})
+	ctx.KeyHintBar([]uiKeyHint{{"ESC", tr("ob.hint.main_menu")}, {"UP/DOWN", tr("ob.hint.move")}, {"ENTER", tr("ob.hint.select_join")}, {"CTRL+V", tr("ob.hint.paste")}})
 	ctx.Toasts()
 
 	if g.pendingNetJoin != nil {
@@ -348,9 +346,22 @@ func onlineServerSource(s multiplayerServerInfo) string {
 	return strings.Join(parts, "+")
 }
 
+// onlineServerSourceLabel is onlineServerSource for display: the list names
+// (LAN, DHT, MQTT, HTTPS) stay, the words are translated.
+func onlineServerSourceLabel(s multiplayerServerInfo) string {
+	switch source := onlineServerSource(s); source {
+	case "UPDATE":
+		return tr("ob.source.update")
+	case "NETWORK":
+		return tr("ob.source.network")
+	default:
+		return source
+	}
+}
+
 func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
 	p := onlineBrowserListPanel
-	ctx.Panel(p, "OPEN SESSIONS")
+	ctx.Panel(p, tr("ob.list.title"))
 	ctx.Block("ob.list", p)
 	g.clampOnlineBrowserScroll()
 	visible := onlineBrowserVisibleRows()
@@ -382,22 +393,23 @@ func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
 
 	if len(g.multiplayerServers) == 0 {
 		if ctx.drawing() {
-			title, body := "SEARCHING FOR SESSIONS...", "Looking on your LAN and the public Internet lists (DHT and HTTPS)."
+			key := "ob.list.searching"
 			switch {
 			case g.onlineBrowserInternetUnavailable():
-				title, body = "NO LAN SESSIONS FOUND", "The public Internet list cannot be reached from this network. Ask the host for an invite code or link and paste it below."
+				key = "ob.list.no_lan"
 			case g.multiplayerDiscoveryDone && g.multiplayerDiscoveryCh == nil:
-				title, body = "NO OPEN SESSIONS", "Nobody is hosting an open session right now. Join with an invite code below, or host your own session."
+				key = "ob.list.no_open"
 			}
+			title, body := tr(key), tr(key+".info")
 			uiText(ctx.dst, title, true, uiSizeButton, uiTextLight, p.X+18, p.Y+92, uiAlignLeft)
 			uiParagraph(ctx.dst, body, false, uiSizeBody, uiTextMuted, p.X+18, p.Y+122, p.W-36, 20, 3)
 		}
 		return
 	}
 	if ctx.drawing() {
-		uiText(ctx.dst, "NAME", true, uiSizeHint, uiTextMuted, p.X+22, p.Y+46, uiAlignLeft)
-		uiText(ctx.dst, "SOURCE", true, uiSizeHint, uiTextMuted, p.X+p.W-150, p.Y+46, uiAlignLeft)
-		uiText(ctx.dst, "PLAYERS", true, uiSizeHint, uiTextMuted, p.X+p.W-22, p.Y+46, uiAlignRight)
+		uiText(ctx.dst, tr("ob.col.name"), true, uiSizeHint, uiTextMuted, p.X+22, p.Y+46, uiAlignLeft)
+		uiText(ctx.dst, tr("ob.col.source"), true, uiSizeHint, uiTextMuted, p.X+p.W-150, p.Y+46, uiAlignLeft)
+		uiText(ctx.dst, tr("ob.col.players"), true, uiSizeHint, uiTextMuted, p.X+p.W-22, p.Y+46, uiAlignRight)
 	}
 	for row := 0; row < visible; row++ {
 		index := g.multiplayerServerScroll + row
@@ -407,21 +419,22 @@ func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
 		server := g.multiplayerServers[index]
 		id := onlineBrowserRowID(index)
 		selected := index == g.multiplayerSelectedServer
-		info := fmt.Sprintf("%s - %s, players %s.", server.Name, onlineServerSource(server), onlineServerPlayers(server))
+		sentences := []string{trf("ob.row.info", "name", server.Name, "source", onlineServerSourceLabel(server), "players", onlineServerPlayers(server))}
 		if onlineServerIsZombie(server) {
-			info += " Zombie co-op session."
+			sentences = append(sentences, tr("ob.row.zombie"))
 		}
 		if onlineServerIsCampaign(server) {
-			info += " Campaign co-op session."
+			sentences = append(sentences, tr("ob.row.campaign"))
 		}
 		if server.Full() {
-			info += " The session is full."
+			sentences = append(sentences, tr("ob.row.full"))
 		}
 		if server.NeedsUpdate {
-			info += " This host runs a different game version: update to join."
+			sentences = append(sentences, tr("ob.row.update"))
 		}
+		sentences = append(sentences, tr("ob.row.enter_joins"))
 		keyboardJoin := ctx.pass == uiPassUpdate && ctx.activate == id && selected
-		if ctx.Row(id, onlineBrowserRowRect(row), uiRowOpts{Selected: selected, InfoTitle: server.Name, InfoBody: info + " ENTER again joins.",
+		if ctx.Row(id, onlineBrowserRowRect(row), uiRowOpts{Selected: selected, InfoTitle: server.Name, InfoBody: strings.Join(sentences, " "),
 			Draw: func(dst *ebiten.Image, r Rect, fg color.NRGBA, alpha float64) {
 				name := server.Name
 				nameClr := fg
@@ -449,10 +462,10 @@ func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
 					badgeFill = campaignTagColor
 				}
 				uiFillRound(dst, badge, 3, uiWithAlpha(badgeFill, alpha))
-				uiTextIn(dst, onlineServerSource(server), true, uiSizeHint, uiWithAlpha(uiTextLight, alpha), badge, uiAlignCenter, 4)
+				uiTextIn(dst, onlineServerSourceLabel(server), true, uiSizeHint, uiWithAlpha(uiTextLight, alpha), badge, uiAlignCenter, 4)
 				players := onlineServerPlayers(server)
 				if server.Full() {
-					players = "FULL"
+					players = tr("ob.full")
 				}
 				uiText(dst, players, true, uiSizeBody, uiWithAlpha(fg, alpha), r.X+r.W-12, r.Y+r.H/2, uiAlignRight)
 			}}) {
@@ -481,47 +494,48 @@ func (g *Game) onlineSelectedServer() (multiplayerServerInfo, bool) {
 
 func (g *Game) buildOnlineBrowserPreview(ctx *uiCtx) {
 	p := onlineBrowserPreviewPanel
-	ctx.Panel(p, "SESSION DETAILS")
+	ctx.Panel(p, tr("ob.details"))
 	server, ok := g.onlineSelectedServer()
 	joinRect := Rect{X: p.X + 14, Y: p.Y + p.H - 56, W: p.W - 28, H: 44}
 	if !ok {
 		if ctx.drawing() {
-			uiText(ctx.dst, "SELECT A SESSION", true, uiSizeButton, uiTextLight, p.X+14, p.Y+62, uiAlignLeft)
-			uiParagraph(ctx.dst, "Click a session on the left to see its mode, maps and rules before you join.", false, uiSizeBody, uiTextMuted, p.X+14, p.Y+92, p.W-28, 20, 4)
+			uiText(ctx.dst, tr("ob.select"), true, uiSizeButton, uiTextLight, p.X+14, p.Y+62, uiAlignLeft)
+			uiParagraph(ctx.dst, tr("ob.select.info"), false, uiSizeBody, uiTextMuted, p.X+14, p.Y+92, p.W-28, 20, 4)
 		}
-		ctx.Button("ob.joinsel", joinRect, "JOIN SESSION", uiButtonOpts{Kind: uiButtonPrimary, Disabled: true,
-			InfoTitle: "JOIN SESSION", InfoBody: "Select a session first."})
+		ctx.Button("ob.joinsel", joinRect, tr("ob.join_session"), uiButtonOpts{Kind: uiButtonPrimary, Disabled: true,
+			InfoTitle: tr("ob.join_session"), InfoBody: tr("ob.join_session.select_first")})
 		return
 	}
 	if ctx.drawing() {
 		x, w := p.X+14, p.W-28
 		uiText(ctx.dst, uiFit(server.Name, true, uiSizeButton, w), true, uiSizeButton, uiTextLight, x, p.Y+60, uiAlignLeft)
-		uiText(ctx.dst, onlineServerSource(server)+"   /   PLAYERS "+onlineServerPlayers(server), true, uiSizeHint, uiNetBlue, x, p.Y+82, uiAlignLeft)
+		uiText(ctx.dst, trf("ob.preview.source_players", "source", onlineServerSourceLabel(server), "players", onlineServerPlayers(server)), true, uiSizeHint, uiNetBlue, x, p.Y+82, uiAlignLeft)
 		if !server.HasRulePreview() {
-			label, detail := "MATCH DETAILS UNAVAILABLE", "The host did not publish its mode, maps and rules."
+			key := "ob.preview.unavailable"
 			if server.Players < 0 {
-				label, detail = "UNVERIFIED DHT SESSION", "Join to verify the host and see its maps and rules."
+				key = "ob.preview.unverified"
 			}
+			label, detail := tr(key), tr(key+".info")
 			uiText(ctx.dst, label, true, uiSizeBody, uiTextLight, x, p.Y+116, uiAlignLeft)
 			uiParagraph(ctx.dst, detail, false, uiSizeBody, uiTextMuted, x, p.Y+140, w, 20, 3)
 		} else {
 			title := developedModeTitle(server.GameMode)
-			stats := fmt.Sprintf("LIVES %d   /   ROUNDS %d   /   CRATES %s   /   PICKUPS %s", server.Lives, server.Rounds, onOff(server.Crates), onOff(server.Pickups))
+			stats := trf("ob.preview.stats", "lives", server.Lives, "rounds", server.Rounds, "crates", onOff(server.Crates), "pickups", onOff(server.Pickups))
 			if onlineServerIsZombie(server) {
-				title = "ZOMBIE CO-OP"
-				stats = "WAVES OF ZOMBIES   /   POINTS, SHOP AND MYSTERY BOX   /   JOIN ANY TIME"
+				title = tr("ob.preview.zombie")
+				stats = tr("ob.preview.zombie.stats")
 				drawZombieSessionBadge(ctx.dst, Rect{X: x + w - 82, Y: p.Y + 98, W: 82, H: 24}, 1)
 			}
 			if onlineServerIsCampaign(server) {
-				title = "CAMPAIGN CO-OP"
-				stats = "THE HOST'S MISSION   /   UP TO 4 PLAYERS   /   JOIN BETWEEN MISSIONS"
+				title = tr("ob.preview.campaign")
+				stats = tr("ob.preview.campaign.stats")
 				drawCampaignSessionBadge(ctx.dst, Rect{X: x + w - 82, Y: p.Y + 98, W: 82, H: 24}, 1)
 			}
 			uiText(ctx.dst, title, true, uiSizeButton, uiTextLight, x, p.Y+110, uiAlignLeft)
 			uiText(ctx.dst, uiFit(stats, false, uiSizeHint, w), false, uiSizeHint, uiTextMuted, x, p.Y+132, uiAlignLeft)
 			rules := strings.TrimSpace(server.RuleSummary)
 			if rules == "" {
-				rules = "NO MODIFIERS"
+				rules = tr("ob.preview.no_modifiers")
 			}
 			uiText(ctx.dst, uiFit(strings.ToUpper(rules), true, uiSizeHint, w), true, uiSizeHint, uiOrange, x, p.Y+152, uiAlignLeft)
 			shown := server.Rounds
@@ -535,35 +549,35 @@ func (g *Game) buildOnlineBrowserPreview(ctx *uiCtx) {
 				thumb := Rect{X: x + float64(i)*118, Y: p.Y + 166, W: 110, H: 52}
 				uiFillRound(ctx.dst, thumb, 4, uiInk900)
 				g.drawOnlineMapThumb(ctx.dst, server.Maps[i], uiInset(thumb, 2))
-				ctx.Badge(Rect{X: thumb.X + 4, Y: thumb.Y + thumb.H - 20, W: 26, H: 16}, fmt.Sprintf("R%d", i+1), uiInk900)
+				ctx.Badge(Rect{X: thumb.X + 4, Y: thumb.Y + thumb.H - 20, W: 26, H: 16}, trf("ob.preview.round_badge", "n", i+1), uiInk900)
 			}
 			if server.Rounds > 3 && shown > 0 {
 				uiText(ctx.dst, fmt.Sprintf("+%d", server.Rounds-3), true, uiSizeBody, uiTextMuted, x+w, p.Y+192, uiAlignRight)
 			}
 		}
 	}
-	label, info := "JOIN SESSION", "Connect to "+server.Name+"."
+	label, info := tr("ob.join_session"), trf("ob.join_session.info", "name", server.Name)
 	if server.Full() {
-		label, info = "SESSION FULL", "Every player slot of this session is taken."
+		label, info = tr("ob.session_full"), tr("ob.session_full.info")
 	}
-	if ctx.Button("ob.joinsel", joinRect, label, uiButtonOpts{Kind: uiButtonPrimary, Disabled: server.Full(), InfoTitle: "JOIN SESSION", InfoBody: info}) {
+	if ctx.Button("ob.joinsel", joinRect, label, uiButtonOpts{Kind: uiButtonPrimary, Disabled: server.Full(), InfoTitle: tr("ob.join_session"), InfoBody: info}) {
 		g.activateCustomNetworkHit(menuHitCustomNetworkJoinSelected)
 	}
 }
 
 func (g *Game) buildOnlineBrowserJoin(ctx *uiCtx) {
 	p := onlineBrowserJoinPanel
-	ctx.Panel(p, "JOIN WITH AN INVITE CODE, LINK OR IP:PORT")
-	if ctx.TextField("ob.addr", onlineBrowserAddressRect, g.multiplayerAddress, "Paste an invite code or link (CTRL+V)", g.multiplayerFocus, false,
-		"INVITE CODE", "Paste the code or link the host sent you, or type an IP:PORT. ENTER joins, ESC leaves the field.") {
+	ctx.Panel(p, tr("ob.join_panel"))
+	if ctx.TextField("ob.addr", onlineBrowserAddressRect, g.multiplayerAddress, tr("ob.addr.placeholder"), g.multiplayerFocus, false,
+		tr("ob.addr"), tr("ob.addr.info")) {
 		g.multiplayerFocus = true
 		g.multiplayerNameFocus = false
 	}
 	if g.multiplayerFocus && ctx.PressedOutside("ob.addr") {
 		g.multiplayerFocus = false
 	}
-	if ctx.Button("ob.paste", onlineBrowserPasteRect, "PASTE", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "PASTE", InfoBody: "Paste the invite code or link from the clipboard."}) {
+	if ctx.Button("ob.paste", onlineBrowserPasteRect, tr("ob.paste"), uiButtonOpts{Size: uiSizeBody,
+		InfoTitle: tr("ob.paste"), InfoBody: tr("ob.paste.info")}) {
 		g.pasteIntoMultiplayerAddress()
 	}
 	internetDown := g.onlineBrowserInternetUnavailable()
@@ -573,22 +587,22 @@ func (g *Game) buildOnlineBrowserJoin(ctx *uiCtx) {
 		// make JOIN the obvious next step.
 		joinKind = uiButtonPrimary
 	}
-	if ctx.Button("ob.join", onlineBrowserJoinRect, "JOIN", uiButtonOpts{Kind: joinKind, Disabled: strings.TrimSpace(g.multiplayerAddress) == "",
-		InfoTitle: "JOIN", InfoBody: "Connect with the code, link or address in the field."}) {
+	if ctx.Button("ob.join", onlineBrowserJoinRect, tr("ob.join"), uiButtonOpts{Kind: joinKind, Disabled: strings.TrimSpace(g.multiplayerAddress) == "",
+		InfoTitle: tr("ob.join"), InfoBody: tr("ob.join.info")}) {
 		g.activateCustomNetworkHit(menuHitCustomNetworkJoin)
 	}
 	strip := Rect{X: p.X + 14, Y: p.Y + 86, W: p.W - 28, H: 32}
 	if internetDown {
 		strip.W = onlineBrowserRetryRect.X - strip.X - 10
-		if ctx.Button("ob.retry", onlineBrowserRetryRect, "RETRY", uiButtonOpts{Size: uiSizeBody,
-			InfoTitle: "RETRY", InfoBody: "Search the LAN and the public Internet list again."}) {
+		if ctx.Button("ob.retry", onlineBrowserRetryRect, tr("ob.retry"), uiButtonOpts{Size: uiSizeBody,
+			InfoTitle: tr("ob.retry"), InfoBody: tr("ob.retry.info")}) {
 			g.activateCustomNetworkHit(menuHitCustomNetworkRefresh)
 		}
 	}
 	if ctx.drawing() {
 		msg := g.multiplayerMessage
 		if msg == "" {
-			msg = "Friends who host send you an invite code or link. Open sessions on your LAN show up in the list."
+			msg = tr("ob.join_panel.default")
 		}
 		drawOnlineStatusStrip(ctx.dst, strip, msg, 2)
 	}
@@ -596,7 +610,7 @@ func (g *Game) buildOnlineBrowserJoin(ctx *uiCtx) {
 
 func (g *Game) buildOnlineConnectingModal(ctx *uiCtx) {
 	m := Rect{X: 230, Y: 210, W: 440, H: 170}
-	ctx.BeginModal(m, "CONNECTING")
+	ctx.BeginModal(m, tr("ob.connecting"))
 	if ctx.drawing() {
 		target := ""
 		elapsed := 0
@@ -606,8 +620,8 @@ func (g *Game) buildOnlineConnectingModal(ctx *uiCtx) {
 		}
 		uiText(ctx.dst, uiFit(strings.ToUpper(target), true, uiSizeButton, m.W-28), true, uiSizeButton, uiTextDark, m.X+14, m.Y+60, uiAlignLeft)
 		dots := strings.Repeat(".", 1+(ctx.st.frame/20)%3)
-		uiText(ctx.dst, fmt.Sprintf("Contacting the host%s  %ds", dots, elapsed), false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+90, uiAlignLeft)
-		uiText(ctx.dst, "Press ESC to cancel.", true, uiSizeBody, uiTextDark, m.X+14, m.Y+130, uiAlignLeft)
+		uiText(ctx.dst, trf("ob.connecting.body", "dots", dots, "s", elapsed), false, uiSizeBody, uiTextMutedDk, m.X+14, m.Y+90, uiAlignLeft)
+		uiText(ctx.dst, tr("ob.connecting.cancel"), true, uiSizeBody, uiTextDark, m.X+14, m.Y+130, uiAlignLeft)
 	}
 	ctx.EndModal()
 }
@@ -657,18 +671,18 @@ func onlineOptionArt(title, subtitle string, disabled bool) func(dst *ebiten.Ima
 
 func (g *Game) buildOnlineHostSetup(ctx *uiCtx) {
 	editing := g.onlineHostEditing()
-	title := "HOST A SESSION"
+	title := tr("oh.title")
 	if editing {
-		title = "SESSION SETTINGS"
+		title = tr("oh.title.editing")
 	}
 	ctx.Page(0.94)
-	ctx.Header(title, "MAIN MENU  /  ONLINE  /  HOST")
+	ctx.Header(title, tr("oh.breadcrumb"))
 
 	p := onlineHostPanel
 	ctx.Panel(p, "")
-	ctx.Label("SESSION NAME", true, uiSizeBody, uiTextLight, p.X+14, 116, uiAlignLeft)
+	ctx.Label(tr("oh.name"), true, uiSizeBody, uiTextLight, p.X+14, 116, uiAlignLeft)
 	if ctx.TextField("oh.name", onlineHostNameRect, g.multiplayerSessionName, defaultPublicServerName(), g.multiplayerNameFocus, editing,
-		"SESSION NAME", "The name other players see in the server browser.") {
+		tr("oh.name"), tr("oh.name.info")) {
 		g.multiplayerNameFocus = true
 		g.multiplayerFocus = false
 	}
@@ -676,61 +690,60 @@ func (g *Game) buildOnlineHostSetup(ctx *uiCtx) {
 		g.multiplayerNameFocus = false
 	}
 
-	reachInfo := "Fixed while the session runs. LEAVE SESSION and host again to change it."
-	ctx.Label("NETWORK REACH", true, uiSizeBody, uiTextLight, p.X+14, 200, uiAlignLeft)
+	reachInfo := tr("oh.fixed.info")
+	ctx.Label(tr("oh.reach"), true, uiSizeBody, uiTextLight, p.X+14, 200, uiAlignLeft)
+	// key: oh.reach.<key> title, .sub subtitle, .info description.
 	reach := []struct {
-		code, scope     int
-		title, subtitle string
-		info            string
+		code, scope int
+		key         string
 	}{
-		{menuHitCustomHostScopeLAN, onlineSessionScopeLAN, "LAN ONLY", "Players on your local network.", "Direct connection to players on the same network."},
-		{menuHitCustomHostScopeInternet, onlineSessionScopeInternet, "INTERNET", "Cloudflare WSS tunnel + LAN.", "A temporary Cloudflare tunnel lets friends anywhere join. Use an INVITE CODE for the most reliable connection."},
+		{menuHitCustomHostScopeLAN, onlineSessionScopeLAN, "oh.reach.lan"},
+		{menuHitCustomHostScopeInternet, onlineSessionScopeInternet, "oh.reach.internet"},
 	}
 	for i, o := range reach {
-		info := o.info
+		title, info := tr(o.key), tr(o.key+".info")
 		if editing {
 			info = reachInfo
 		}
 		if ctx.Tile(fmt.Sprintf("oh.reach.%d", i), onlineHostReachRect[i], "", uiTileOpts{Selected: g.customHostScope == o.scope, Disabled: editing,
-			InfoTitle: o.title, InfoBody: info, Art: onlineOptionArt(o.title, o.subtitle, editing)}) {
+			InfoTitle: title, InfoBody: info, Art: onlineOptionArt(title, tr(o.key+".sub"), editing)}) {
 			g.onlineHostSetupAction(o.code)
 		}
 	}
-	ctx.Label("ACCESS", true, uiSizeBody, uiTextLight, p.X+14, 326, uiAlignLeft)
+	ctx.Label(tr("oh.access"), true, uiSizeBody, uiTextLight, p.X+14, 326, uiAlignLeft)
 	access := []struct {
-		code, access    int
-		title, subtitle string
-		info            string
+		code, access int
+		key          string
 	}{
-		{menuHitCustomHostAccessOpen, onlineSessionOpen, "OPEN", "Listed in the server browser.", "Anyone who can see the session in the server browser may join."},
-		{menuHitCustomHostAccessInvite, onlineSessionInviteOnly, "INVITE CODE", "Hidden; only players with the code join.", "The session is not listed. You get a link / code to send to your friends."},
+		{menuHitCustomHostAccessOpen, onlineSessionOpen, "oh.access.open"},
+		{menuHitCustomHostAccessInvite, onlineSessionInviteOnly, "oh.access.invite"},
 	}
 	for i, o := range access {
-		info := o.info
+		title, info := tr(o.key), tr(o.key+".info")
 		if editing {
 			info = reachInfo
 		}
 		if ctx.Tile(fmt.Sprintf("oh.access.%d", i), onlineHostAccessRect[i], "", uiTileOpts{Selected: g.customHostAccess == o.access, Disabled: editing,
-			InfoTitle: o.title, InfoBody: info, Art: onlineOptionArt(o.title, o.subtitle, editing)}) {
+			InfoTitle: title, InfoBody: info, Art: onlineOptionArt(title, tr(o.key+".sub"), editing)}) {
 			g.onlineHostSetupAction(o.code)
 		}
 	}
 	if ctx.drawing() {
-		note := "LAN stays direct. INTERNET uses a temporary Cloudflare tunnel; INVITE CODE is the most reliable access mode."
+		note := tr("oh.note")
 		if editing {
-			note = "APPLY & RESTART restarts the host with these settings: connected players have to join again."
+			note = tr("oh.note.editing")
 		}
 		uiParagraph(ctx.dst, note, false, uiSizeHint, uiTextMuted, p.X+14, 466, p.W-28, 17, 2)
 	}
 
 	title2, body := ctx.FocusInfo()
 	if title2 == "" {
-		title2, body = "HOSTING", "Pick who can reach your session and how they find it, then create it. You configure the mode, maps and players in the lobby."
+		title2, body = tr("oh.info"), tr("oh.info.body")
 	}
 	info := onlineHostInfoRect
 	errMsg := ""
 	if strings.HasPrefix(g.multiplayerMessage, "HOST ERROR") {
-		errMsg = g.multiplayerMessage
+		errMsg = trNetMessage(g.multiplayerMessage)
 		info.H -= 132
 	}
 	ctx.InfoPanel(info, title2, body)
@@ -742,32 +755,32 @@ func (g *Game) buildOnlineHostSetup(ctx *uiCtx) {
 	}
 
 	if editing {
-		if ctx.Button("oh.leave", uiActionBackRect(), "LEAVE SESSION", uiButtonOpts{Kind: uiButtonDanger,
-			InfoTitle: "LEAVE SESSION", InfoBody: "Close the session for everyone and return to the server browser."}) {
+		if ctx.Button("oh.leave", uiActionBackRect(), tr("oh.leave"), uiButtonOpts{Kind: uiButtonDanger,
+			InfoTitle: tr("oh.leave"), InfoBody: tr("oh.leave.info")}) {
 			g.onlineHostSetupAction(menuHitCustomHostLeave)
 			return
 		}
-		if ctx.Button("oh.cancel", onlineHostCancelRect, "CANCEL", uiButtonOpts{InfoTitle: "CANCEL", InfoBody: "Back to the lobby; the session keeps running."}) {
+		if ctx.Button("oh.cancel", onlineHostCancelRect, tr("common.cancel"), uiButtonOpts{InfoTitle: tr("common.cancel"), InfoBody: tr("oh.cancel.info")}) {
 			g.onlineHostSetupAction(menuHitCustomHostBack)
 			return
 		}
-		if ctx.Button("oh.create", uiActionPrimaryRect(220), "APPLY & RESTART", uiButtonOpts{Kind: uiButtonPrimary,
-			InfoTitle: "APPLY & RESTART", InfoBody: "Restart the host with these settings."}) {
+		if ctx.Button("oh.create", uiActionPrimaryRect(220), tr("oh.apply"), uiButtonOpts{Kind: uiButtonPrimary,
+			InfoTitle: tr("oh.apply"), InfoBody: tr("oh.apply.info")}) {
 			g.onlineHostSetupAction(menuHitCustomHostCreate)
 			return
 		}
 	} else {
-		if ctx.Button("oh.back", uiActionBackRect(), "BACK TO SERVERS", uiButtonOpts{InfoTitle: "BACK TO SERVERS"}) {
+		if ctx.Button("oh.back", uiActionBackRect(), tr("oh.back"), uiButtonOpts{InfoTitle: tr("oh.back")}) {
 			g.onlineHostSetupAction(menuHitCustomHostBack)
 			return
 		}
-		if ctx.Button("oh.create", uiActionPrimaryRect(220), "CREATE SESSION", uiButtonOpts{Kind: uiButtonPrimary,
-			InfoTitle: "CREATE SESSION", InfoBody: "Start hosting and open the lobby."}) {
+		if ctx.Button("oh.create", uiActionPrimaryRect(220), tr("oh.create"), uiButtonOpts{Kind: uiButtonPrimary,
+			InfoTitle: tr("oh.create"), InfoBody: tr("oh.create.info")}) {
 			g.onlineHostSetupAction(menuHitCustomHostCreate)
 			return
 		}
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"ESC", "Back"}, {"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Move"}, {"ENTER", "Select"}})
+	ctx.KeyHintBar([]uiKeyHint{{"ESC", tr("oh.hint.back")}, {"UP/DOWN", tr("oh.hint.move")}, {"LEFT/RIGHT", tr("oh.hint.move")}, {"ENTER", tr("oh.hint.select")}})
 	ctx.Toasts()
 	if ctx.Back() {
 		// ESC never closes a running host here: it is CANCEL while editing.

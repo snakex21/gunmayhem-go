@@ -291,7 +291,7 @@ func TestBrowserDHTUnavailableKeepsLANAndShowsOneFriendlyLine(t *testing.T) {
 	if len(g.multiplayerServers) != 1 || g.multiplayerServers[0].Name != "Open LAN" {
 		t.Fatalf("LAN result lost: %+v", g.multiplayerServers)
 	}
-	if g.multiplayerMessage != onlineInternetListUnavailableText {
+	if g.multiplayerMessage != onlineInternetListUnavailableText() {
 		t.Fatalf("status=%q", g.multiplayerMessage)
 	}
 	upper := strings.ToUpper(g.multiplayerMessage)
@@ -327,7 +327,7 @@ func TestBrowserDHTUnavailableWithoutLANMakesJoinByCodePrimary(t *testing.T) {
 	g.multiplayerDiscoveryCh = ch
 	ch <- serverDiscoveryResult{DHTErr: &dhtUnavailableError{reason: "x"}, Done: true}
 	g.pollMultiplayerServerBrowser()
-	if g.multiplayerMessage != onlineInternetListUnavailableText || g.onlineBrowserStatusText() != "NO LAN SESSIONS" {
+	if g.multiplayerMessage != onlineInternetListUnavailableText() || g.onlineBrowserStatusText() != "NO LAN SESSIONS" {
 		t.Fatalf("status=%q / %q", g.multiplayerMessage, g.onlineBrowserStatusText())
 	}
 	g.multiplayerAddress = "GMT1-X.Y"

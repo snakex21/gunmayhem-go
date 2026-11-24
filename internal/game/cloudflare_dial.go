@@ -689,14 +689,15 @@ func dialCloudflareWithWait(ctx context.Context, config *websocket.Config, perAt
 		pause := cloudflareJoinRetryBackoff[min(attempt-1, len(cloudflareJoinRetryBackoff)-1)]
 		networkDiagnostic("JOIN cloudflare not reachable yet host=%s attempt=%d after=%v retry_in=%v err=%v", host, attempt, elapsed.Round(time.Millisecond), pause, err)
 		if progress != nil {
-			what := "TUNNEL NOT REACHABLE YET"
+			// English status (translated at display by trNetMessage).
+			what := netMsgEN("net.msg.tunnel_wait.unreachable")
 			cause := unwrapWebSocketDialError(err)
 			if errors.Is(cause, errTunnelHostNotFound) || strings.Contains(cause.Error(), "no such host") {
-				what = "TUNNEL ADDRESS NOT IN DNS YET"
+				what = netMsgEN("net.msg.tunnel_wait.dns")
 			} else if errors.Is(cause, websocket.ErrBadStatus) {
-				what = "CLOUDFLARE EDGE NOT READY YET"
+				what = netMsgEN("net.msg.tunnel_wait.edge")
 			}
-			progress(fmt.Sprintf("WAITING FOR THE HOST'S TUNNEL: %s (TRY %d, UP TO %d S)", what, attempt+1, int(wait.Seconds())))
+			progress(netMsgEN("net.msg.tunnel_wait", "what", what, "n", attempt+1, "max", int(wait.Seconds())))
 		}
 		timer := time.NewTimer(pause)
 		select {

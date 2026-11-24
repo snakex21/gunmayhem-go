@@ -36,7 +36,7 @@ func readClipboardText() (string, error) {
 			return string(out), nil
 		}
 	}
-	return "", errors.New("no clipboard tool available")
+	return "", errors.New(netMsgEN("net.msg.err.clipboard_no_tool"))
 }
 
 func writeClipboardText(text string) error {
@@ -50,5 +50,5 @@ func writeClipboardText(text string) error {
 			return nil
 		}
 	}
-	return errors.New("no clipboard tool available: install " + strings.Join([]string{"wl-copy", "xclip", "xsel"}, " / "))
+	return errors.New(netMsgEN("net.msg.err.clipboard_install", "tools", strings.Join([]string{"wl-copy", "xclip", "xsel"}, " / ")))
 }

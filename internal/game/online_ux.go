@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync/atomic"
@@ -138,18 +139,18 @@ func normalizePastedJoinInput(raw string) string {
 func (g *Game) pasteIntoMultiplayerAddress() {
 	text, err := readClipboardText()
 	if err != nil {
-		g.multiplayerMessage = "PASTE FAILED: " + strings.ToUpper(err.Error())
+		g.multiplayerMessage = netMsgEN("net.msg.paste_failed", "reason", strings.ToUpper(err.Error()))
 		networkDiagnostic("JOIN paste failed err=%v", err)
 		return
 	}
 	value := normalizePastedJoinInput(text)
 	if value == "" {
-		g.multiplayerMessage = "CLIPBOARD HAS NO JOIN CODE"
+		g.multiplayerMessage = netMsgEN("net.msg.clipboard_no_code")
 		return
 	}
 	g.multiplayerAddress = value
 	g.multiplayerFocus = true
-	g.multiplayerMessage = "PASTED - PRESS ENTER OR JOIN"
+	g.multiplayerMessage = netMsgEN("net.msg.pasted")
 }
 
 // updateInviteCodeClipboard lets the host copy the invite code with Ctrl+C on
@@ -172,18 +173,18 @@ func (g *Game) copyHostInviteCode() bool {
 	code, ready := g.currentHostDisplayJoinCode()
 	if !ready || code == "" {
 		if g.onlineSessionVisibility == onlineSessionInviteOnly {
-			g.setInviteCopyFeedback("CODE NOT READY YET")
+			g.setInviteCopyFeedback(netMsgEN("net.msg.code_not_ready"))
 		} else {
-			g.setInviteCopyFeedback("OPEN SESSION - NO CODE TO COPY")
+			g.setInviteCopyFeedback(netMsgEN("net.msg.open_no_code"))
 		}
 		return false
 	}
 	if err := writeClipboardText(code); err != nil {
-		g.setInviteCopyFeedback("COPY FAILED: " + strings.ToUpper(err.Error()))
+		g.setInviteCopyFeedback(netMsgEN("net.msg.copy_failed", "reason", strings.ToUpper(err.Error())))
 		networkDiagnostic("HOST invite code copy failed err=%v", err)
 		return false
 	}
-	g.setInviteCopyFeedback("COPIED TO CLIPBOARD!")
+	g.setInviteCopyFeedback(netMsgEN("net.msg.copied"))
 	networkDiagnostic("HOST invite code copied to clipboard len=%d", len(code))
 	return true
 }
@@ -310,10 +311,10 @@ func (g *Game) refreshPendingNetJoinMessage() {
 	}
 	seconds := int(time.Since(job.started).Seconds())
 	if p := job.progress.Load(); p != nil && *p != "" {
-		g.multiplayerMessage = fmt.Sprintf("%s... %ds (ESC TO CANCEL)", *p, seconds)
+		g.multiplayerMessage = netMsgEN("net.msg.join_progress", "progress", *p, "s", seconds)
 		return
 	}
-	g.multiplayerMessage = fmt.Sprintf("CONNECTING TO %s... %ds (ESC TO CANCEL)", strings.ToUpper(target), seconds)
+	g.multiplayerMessage = netMsgEN("net.msg.connecting_to", "target", strings.ToUpper(target), "s", seconds)
 }
 
 // cancelPendingNetJoin abandons an in-flight join. The background goroutine
@@ -346,11 +347,11 @@ func (g *Game) updatePendingNetJoin() bool {
 	case result := <-job.done:
 		g.pendingNetJoin = nil
 		if result.err != nil {
-			g.reportNetError("JOIN ERROR", result.err)
+			g.reportNetError("net.msg.join_error", result.err)
 			return true
 		}
 		if result.session == nil {
-			g.reportNetError("JOIN ERROR", fmt.Errorf("connection finished without a session"))
+			g.reportNetError("net.msg.join_error", errors.New(netMsgEN("net.msg.no_session")))
 			return true
 		}
 		g.netplay = result.session
@@ -365,7 +366,7 @@ func (g *Game) updatePendingNetJoin() bool {
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		g.cancelPendingNetJoin()
-		g.multiplayerMessage = "CONNECTION CANCELLED"
+		g.multiplayerMessage = netMsgEN("net.msg.connection_cancelled")
 		return true
 	}
 	g.refreshPendingNetJoinMessage()
@@ -373,11 +374,16 @@ func (g *Game) updatePendingNetJoin() bool {
 }
 
 // reportNetError shows the complete error (rendered wrapped) and writes it to
-// network.log.
+// network.log. prefix is a net.msg.* id with a {reason} placeholder
+// ("JOIN ERROR: {reason}") or a plain English prefix ("HOST ERROR").
 func (g *Game) reportNetError(prefix string, err error) {
 	if g == nil || err == nil {
 		return
 	}
-	g.multiplayerMessage = prefix + ": " + err.Error()
-	networkDiagnostic("%s: %v", prefix, err)
+	if strings.HasPrefix(prefix, "net.msg.") {
+		g.multiplayerMessage = netMsgEN(prefix, "reason", err.Error())
+	} else {
+		g.multiplayerMessage = prefix + ": " + err.Error()
+	}
+	networkDiagnostic("%s", g.multiplayerMessage)
 }

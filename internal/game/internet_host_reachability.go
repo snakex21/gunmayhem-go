@@ -87,42 +87,42 @@ func (s hostInternetReachability) directReadyLabel() string {
 	if strings.TrimSpace(s.DirectAddress) == "" {
 		return ""
 	}
-	method := strings.TrimSpace(s.DirectMethod)
+	method := strings.ToUpper(strings.TrimSpace(s.DirectMethod))
 	if method == "" {
-		method = "DIRECT"
+		method = tr("net.host.direct")
 	}
-	return "INTERNET READY - DIRECT " + strings.ToUpper(method)
+	return trf("net.host.direct_ready", "method", method)
 }
 
 func (s hostInternetReachability) openSessionLabel() string {
 	if s.CloudflareRequired {
 		if s.CloudflareErr != nil {
-			return "CLOUDFLARE TUNNEL ERROR: " + strings.ToUpper(s.CloudflareErr.Error())
+			return trf("net.host.cloudflare_error", "reason", strings.ToUpper(s.CloudflareErr.Error()))
 		}
 		if !s.CloudflareReady {
-			if progress := strings.TrimSpace(s.CloudflareProgress); progress != "" && progress != "TUNNEL READY" {
-				return "CLOUDFLARE " + progress
+			if progress := strings.TrimSpace(s.CloudflareProgress); progress != "" && progress != netMsgEN("net.msg.tunnel.ready") {
+				return trf("net.host.cloudflare_progress", "status", trNetMessage(progress))
 			}
-			return "CLOUDFLARE TUNNEL STARTING..."
+			return tr("net.host.cloudflare_starting")
 		}
 		if s.P2PReady || s.HTTPSListed {
-			return "CLOUDFLARE WSS READY - OPEN SESSION IN SERVER BROWSER"
+			return tr("net.host.cloudflare_listed")
 		}
 		if s.P2PErr != nil {
-			return "OPEN LISTING FAILED (NETWORK/VPN MAY BLOCK P2P) - SHARE THE INVITE LINK INSTEAD"
+			return tr("net.host.listing_failed")
 		}
-		return "CLOUDFLARE WSS READY - PUBLISHING TO SERVER BROWSER..."
+		return tr("net.host.cloudflare_publishing")
 	}
 	if direct := s.directReadyLabel(); direct != "" {
-		return direct + " - OPEN SESSION IN SERVER BROWSER"
+		return trf("net.host.direct_open", "status", direct)
 	}
 	if s.P2PReady {
-		return "P2P READY - DIRECT HOSTING UNAVAILABLE (NAT / CGNAT) - VISIBLE IN SERVER BROWSER"
+		return tr("net.host.p2p_ready")
 	}
 	if s.P2PErr != nil {
-		return "DIRECT HOSTING UNAVAILABLE (NAT / CGNAT) - P2P RETRYING..."
+		return tr("net.host.p2p_retrying")
 	}
-	return "P2P STARTING - DIRECT HOSTING UNAVAILABLE - PUBLISHING RENDEZVOUS..."
+	return tr("net.host.p2p_starting")
 }
 
 func tryDirectClientSession(address, sessionKey string, timeout time.Duration) (*netplaySession, error) {

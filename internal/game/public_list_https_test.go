@@ -713,7 +713,7 @@ func TestPublicListConfigMigrationAndToggle(t *testing.T) {
 	if browserHTTPSCalls.Load() != 0 {
 		t.Fatalf("opted-out browser asked the HTTPS list %d times", browserHTTPSCalls.Load())
 	}
-	if !g2.onlineBrowserInternetUnavailable() || g2.multiplayerMessage != onlineInternetListUnavailableText {
+	if !g2.onlineBrowserInternetUnavailable() || g2.multiplayerMessage != onlineInternetListUnavailableText() {
 		t.Fatalf("opted out + DHT down: unavailable=%v status=%q", g2.onlineBrowserInternetUnavailable(), g2.multiplayerMessage)
 	}
 }
@@ -751,7 +751,7 @@ func TestBrowserRefreshMergesHTTPSWhenDHTIsDown(t *testing.T) {
 	stubPublicLists(t, nil, errors.New("DHT unavailable"), https, nil)
 	g := New()
 	runBrowserRefresh(t, g)
-	if g.onlineBrowserInternetUnavailable() || g.multiplayerMessage == onlineInternetListUnavailableText {
+	if g.onlineBrowserInternetUnavailable() || g.multiplayerMessage == onlineInternetListUnavailableText() {
 		t.Fatal("HTTPS list worked: no 'public list unavailable' warning")
 	}
 	found := false

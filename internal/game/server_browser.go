@@ -372,7 +372,7 @@ func (g *Game) refreshMultiplayerServers() {
 	g.multiplayerDiscoveryCh = ch
 	httpsEnabled := g.publicListHTTPS
 	g.multiplayerInternetUnavailable = false
-	g.setMultiplayerBrowserStatus("SEARCHING NETWORK...")
+	g.setMultiplayerBrowserStatus(netMsgEN("net.msg.searching_network"))
 	go func() {
 		type sourceResult struct {
 			servers []multiplayerServerInfo
@@ -477,7 +477,10 @@ var browserMQTTDiscover = func() ([]multiplayerServerInfo, error) {
 
 // onlineInternetListUnavailableText is the single status line shown when the
 // public (DHT) list cannot be reached. LAN and invite codes do not use DHT.
-const onlineInternetListUnavailableText = "PUBLIC INTERNET LIST UNAVAILABLE - YOUR NETWORK OR VPN MAY BLOCK P2P (UDP). LAN GAMES AND INVITE CODES STILL WORK."
+// It is stored in English like every status line (translated at display).
+func onlineInternetListUnavailableText() string {
+	return netMsgEN("net.msg.internet_list_unavailable")
+}
 
 func serverAddressesForDiagnostic(servers []multiplayerServerInfo) []string {
 	out := make([]string, 0, len(servers))
@@ -515,7 +518,7 @@ func (g *Game) pollMultiplayerServerBrowser() {
 		}
 		if result.Err != nil && result.Done && len(result.Servers) == 0 {
 			g.multiplayerServers = nil
-			g.setMultiplayerBrowserStatus("SERVER SEARCH ERROR: " + result.Err.Error())
+			g.setMultiplayerBrowserStatus(netMsgEN("net.msg.search_error", "reason", result.Err.Error()))
 			return
 		}
 		result.Servers = g.filterOwnHostedServer(result.Servers)
@@ -524,19 +527,19 @@ func (g *Game) pollMultiplayerServerBrowser() {
 		g.multiplayerSelectedServer = -1
 		if !result.Done {
 			if len(result.Servers) > 0 {
-				g.setMultiplayerBrowserStatus("FOUND LAN SESSIONS - SEARCHING INTERNET...")
+				g.setMultiplayerBrowserStatus(netMsgEN("net.msg.found_lan_searching"))
 			} else {
-				g.setMultiplayerBrowserStatus("SEARCHING INTERNET...")
+				g.setMultiplayerBrowserStatus(netMsgEN("net.msg.searching_internet"))
 			}
 			return
 		}
 		switch {
 		case result.internetListUnavailable():
-			g.setMultiplayerBrowserStatus(onlineInternetListUnavailableText)
+			g.setMultiplayerBrowserStatus(onlineInternetListUnavailableText())
 		case len(result.Servers) == 0:
-			g.setMultiplayerBrowserStatus("NO OPEN SESSIONS FOUND")
+			g.setMultiplayerBrowserStatus(netMsgEN("net.msg.no_open_found"))
 		default:
-			g.setMultiplayerBrowserStatus("FOUND OPEN SESSIONS")
+			g.setMultiplayerBrowserStatus(netMsgEN("net.msg.found_open"))
 		}
 	default:
 	}
