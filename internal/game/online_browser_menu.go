@@ -311,19 +311,38 @@ func onlineServerSource(s multiplayerServerInfo) string {
 	if source == "" {
 		source = "NETWORK"
 	}
-	// Fixed order (LAN, DHT, HTTPS), written compactly to fit the row badge:
-	// "DHT+HTTPS" whichever list answered first.
+	// Fixed order (LAN, DHT, MQTT, HTTPS), written compactly to fit the row
+	// badge: "DHT+HTTPS" whichever list answered first. MQTT and HTTPS are
+	// both Internet-service lists; when both carry a session only "MQTT" is
+	// shown, so the badge never needs three names.
 	parts := strings.Split(source, " + ")
+	hasMQTT := false
+	for _, p := range parts {
+		if strings.TrimSpace(p) == "MQTT" {
+			hasMQTT = true
+		}
+	}
+	if hasMQTT {
+		kept := parts[:0]
+		for _, p := range parts {
+			if strings.TrimSpace(p) != "HTTPS" {
+				kept = append(kept, p)
+			}
+		}
+		parts = kept
+	}
 	rank := func(s string) int {
 		switch strings.TrimSpace(s) {
 		case "LAN":
 			return 0
 		case "DHT", "GLOBAL":
 			return 1
-		case "HTTPS":
+		case "MQTT":
 			return 2
+		case "HTTPS":
+			return 3
 		}
-		return 3
+		return 4
 	}
 	sort.SliceStable(parts, func(i, j int) bool { return rank(parts[i]) < rank(parts[j]) })
 	return strings.Join(parts, "+")

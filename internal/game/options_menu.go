@@ -221,15 +221,15 @@ func (g *Game) buildOptionsGame(ctx *uiCtx) {
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 1, "PUBLIC LIST (HTTPS)", "opt.publist")
-	if on := ctx.Toggle("opt.publist", r, g.publicListHTTPS, false, "PUBLIC LIST VIA HTTPS (ntfy.sh)",
-		"Your OPEN Internet sessions are also announced on the public ntfy.sh service, and the server browser reads that list, so sessions show up on networks that block the P2P (DHT) list. Sent: session name, mode, player count, the temporary tunnel address and the game version - no player names or IP addresses. INVITE and LAN sessions are never announced. Off: the game never contacts ntfy.sh."); on != g.publicListHTTPS {
+	r = g.optionsRow(ctx, 1, "PUBLIC LIST (INTERNET)", "opt.publist")
+	if on := ctx.Toggle("opt.publist", r, g.publicListHTTPS, false, "PUBLIC LIST VIA INTERNET SERVICES (MQTT, ntfy.sh)",
+		"Your OPEN Internet sessions are also announced on public MQTT brokers (broker.emqx.io, test.mosquitto.org; secure WebSockets) and on the public ntfy.sh service, and the server browser reads those lists, so sessions show up on networks that block the P2P (DHT) list. Sent: session name, mode, player count, the temporary tunnel address and the game version - no player names or IP addresses. INVITE and LAN sessions are never announced. Off: the game never contacts those services."); on != g.publicListHTTPS {
 		g.publicListHTTPS = on
 		g.syncPublicListAnnouncer()
 		_ = g.saveConfig()
 	}
 	if ctx.drawing() {
-		uiText(ctx.dst, "VIA NTFY.SH", true, uiSizeHint, uiTextMuted, r.X+120, r.Y+r.H/2, uiAlignLeft)
+		uiText(ctx.dst, "MQTT + NTFY.SH", true, uiSizeHint, uiTextMuted, r.X+120, r.Y+r.H/2, uiAlignLeft)
 	}
 
 	r = g.optionsRow(ctx, 2, "GAME VERSION", "")

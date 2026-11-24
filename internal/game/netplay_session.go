@@ -632,11 +632,9 @@ func (g *Game) CloseNetplay() error {
 		_ = g.p2pHost.Close()
 		g.p2pHost = nil
 	}
-	if g.publicListAnnouncer != nil {
-		// Posts the "closed" message in the background (best effort).
-		g.publicListAnnouncer.Close()
-		g.publicListAnnouncer = nil
-	}
+	// Posts the ntfy "closed" message and clears the MQTT retained entries in
+	// the background (best effort).
+	g.closePublicListAnnouncers()
 	if g.cloudflareTunnel != nil {
 		_ = g.cloudflareTunnel.Close()
 		g.cloudflareTunnel = nil

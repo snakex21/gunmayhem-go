@@ -560,8 +560,9 @@ func (g *Game) StartNetHostConfig(addr string, scope, visibility int) error {
 			return fmt.Errorf("start OPEN session discovery: %w", p2pErr)
 		}
 	}
-	// OPEN Internet sessions are also announced over HTTPS (ntfy.sh) for
-	// networks that block the DHT's UDP. Never INVITE, never LAN.
+	// OPEN Internet sessions are also announced on MQTT brokers and ntfy.sh
+	// (TCP/443-style) for networks that block the DHT's UDP. Never INVITE,
+	// never LAN.
 	g.syncPublicListAnnouncer()
 	return nil
 }

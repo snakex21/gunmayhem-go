@@ -54,6 +54,10 @@ const (
 	publicListAppID  = "gunmayhem-go"
 	publicListFormat = 1
 
+	// Browser badges of the two Internet-service lists.
+	publicListSourceHTTPS = "HTTPS"
+	publicListSourceMQTT  = "MQTT"
+
 	publicListStateOpen   = "open"
 	publicListStateClosed = "closed"
 
@@ -414,7 +418,14 @@ func publicListTunnelHost(wsURL string) (string, bool) {
 }
 
 func (a *publicListAnnouncer) buildAnnouncement(state string, now time.Time, period time.Duration, wsURL string) (publicListAnnouncement, bool) {
-	info := a.src.info()
+	lifetime := min(max(period*publicListExpiryPeriods, publicListMinLifetime), publicListMaxLifetime)
+	return buildPublicListAnnouncement(a.src.info(), state, now, lifetime, wsURL)
+}
+
+// buildPublicListAnnouncement is the one announcement format shared by every
+// public list (ntfy.sh topic, MQTT retained messages). lifetime is how long
+// the "open" entry stays valid without a refresh.
+func buildPublicListAnnouncement(info netProbeInfo, state string, now time.Time, lifetime time.Duration, wsURL string) (publicListAnnouncement, bool) {
 	sid := strings.TrimSpace(info.ID)
 	if !publicListSessionIDRE.MatchString(sid) {
 		return publicListAnnouncement{}, false
@@ -438,7 +449,7 @@ func (a *publicListAnnouncer) buildAnnouncement(state string, now time.Time, per
 	ann.Players = info.Players
 	ann.MaxPlayers = info.MaxPlayers
 	ann.Tunnel = host
-	ann.ExpiresAt = now.Add(min(max(period*publicListExpiryPeriods, publicListMinLifetime), publicListMaxLifetime)).Unix()
+	ann.ExpiresAt = now.Add(lifetime).Unix()
 	return ann, true
 }
 
@@ -539,9 +550,10 @@ func (a *publicListAnnouncer) sendClosed(sid string) {
 	networkDiagnostic("HTTPS LIST closed session=%s err=%v", sid, err)
 }
 
-// syncPublicListAnnouncer starts or stops the HTTPS announcement for the
-// current hosted session: only OPEN + Internet + Cloudflare tunnel + the
-// Options toggle on. Called when hosting starts and when the toggle changes.
+// syncPublicListAnnouncer starts or stops the public-list announcements
+// (MQTT retained messages and the ntfy.sh topic) for the current hosted
+// session: only OPEN + Internet + Cloudflare tunnel + the Options toggle on.
+// Called when hosting starts and when the toggle changes.
 func (g *Game) syncPublicListAnnouncer() {
 	if g == nil {
 		return
@@ -551,24 +563,43 @@ func (g *Game) syncPublicListAnnouncer() {
 		g.onlineSessionScope == onlineSessionScopeInternet && g.onlineSessionVisibility == onlineSessionOpen &&
 		g.cloudflareTunnel != nil
 	if !want {
-		if g.publicListAnnouncer != nil {
-			g.publicListAnnouncer.Close()
-			g.publicListAnnouncer = nil
-		}
-		return
-	}
-	if g.publicListAnnouncer != nil {
+		g.closePublicListAnnouncers()
 		return
 	}
 	tunnel := g.cloudflareTunnel
-	g.publicListAnnouncer = startPublicListAnnouncer(publicListSource{
+	src := publicListSource{
 		info: s.publicProbeInfo,
 		tunnel: func() (string, bool) {
 			ready, _, wsURL, err := tunnel.Status()
 			return wsURL, ready && err == nil
 		},
 		eligible: func() bool { return !s.inviteOnly && !s.closed.Load() },
-	}, currentPublicListEndpoint())
+	}
+	if g.publicListMQTT == nil {
+		g.publicListMQTT = startMQTTListAnnouncer(src, currentMQTTListConfig())
+	}
+	if g.publicListAnnouncer == nil {
+		g.publicListAnnouncer = startPublicListAnnouncer(src, currentPublicListEndpoint())
+	}
+}
+
+// closePublicListAnnouncers stops both announcers; each clears its entry
+// (ntfy "closed" message, empty MQTT retained message) in the background.
+func (g *Game) closePublicListAnnouncers() {
+	if g.publicListMQTT != nil {
+		g.publicListMQTT.Close()
+		g.publicListMQTT = nil
+	}
+	if g.publicListAnnouncer != nil {
+		g.publicListAnnouncer.Close()
+		g.publicListAnnouncer = nil
+	}
+}
+
+// publicListListed: the hosted session is on at least one Internet-service
+// list right now (an MQTT broker holds it, or ntfy.sh accepted it).
+func (g *Game) publicListListed() bool {
+	return g.publicListMQTT.listed() || (g.publicListAnnouncer != nil && g.publicListAnnouncer.published.Load())
 }
 
 // ---------------------------------------------------------------------------
@@ -629,10 +660,20 @@ func parsePublicListStream(r io.Reader, topic string, now time.Time) ([]publicLi
 		}
 		latest[ann.SessionID] = ann
 	}
+	alive := func(ann publicListAnnouncement) bool { return ann.ExpiresAt > now.Unix() }
+	kept, dropped := finalizePublicListEntries(latest, alive)
+	return kept, rejected + dropped
+}
+
+// finalizePublicListEntries turns the newest announcement per session id into
+// the bounded, sorted list the browser probes: closed and expired entries
+// (alive == false) are dropped, newest first, at most publicListMaxSessions
+// rows of which at most publicListMaxNeedsUpdate are other-protocol hosts.
+func finalizePublicListEntries(latest map[string]publicListAnnouncement, alive func(publicListAnnouncement) bool) ([]publicListEntry, int) {
+	rejected := 0
 	out := make([]publicListEntry, 0, len(latest))
-	needsUpdate := 0
 	for _, ann := range latest {
-		if ann.State != publicListStateOpen || ann.ExpiresAt <= now.Unix() {
+		if ann.State != publicListStateOpen || !alive(ann) {
 			continue
 		}
 		wsURL, err := normalizeCloudflareTunnelURL(ann.Tunnel)
@@ -640,11 +681,7 @@ func parsePublicListStream(r io.Reader, topic string, now time.Time) ([]publicLi
 			rejected++
 			continue
 		}
-		entry := publicListEntry{Ann: ann, WSURL: wsURL, NeedsUpdate: ann.Protocol != netplayProtocolVersion}
-		out = append(out, entry)
-		if entry.NeedsUpdate {
-			needsUpdate++
-		}
+		out = append(out, publicListEntry{Ann: ann, WSURL: wsURL, NeedsUpdate: ann.Protocol != netplayProtocolVersion})
 	}
 	// Newest first; keep the list bounded and the "needs update" rows few.
 	sort.Slice(out, func(i, j int) bool {
@@ -882,14 +919,14 @@ func probePublicListTunnel(ctx context.Context, wsURL string) (netProbeInfo, int
 	return reply.Probe, netplayProtocolVersion, nil
 }
 
-func publicListServerFromEntry(e publicListEntry) multiplayerServerInfo {
+func publicListServerFromEntry(e publicListEntry, source string) multiplayerServerInfo {
 	name := strings.TrimSpace(e.Ann.Name)
 	if name == "" {
 		name = "Gun Mayhem Game"
 	}
 	return multiplayerServerInfo{
 		ID: e.Ann.SessionID, Name: name, Address: e.WSURL, TunnelAddress: e.WSURL,
-		Transport: "cloudflare", Sources: "HTTPS",
+		Transport: "cloudflare", Sources: source,
 		Players: e.Ann.Players, MaxPlayers: e.Ann.MaxPlayers, Protocol: e.Ann.Protocol,
 		RuleSummary: e.Ann.Detail, NeedsUpdate: e.NeedsUpdate,
 	}
@@ -898,6 +935,12 @@ func publicListServerFromEntry(e publicListEntry) multiplayerServerInfo {
 // verifyPublicListEntries probes every entry (cached, at most four at once)
 // and returns only the hosts that proved to be the announced session.
 func verifyPublicListEntries(entries []publicListEntry, timeout time.Duration) []multiplayerServerInfo {
+	return verifyPublicListEntriesFrom(entries, timeout, publicListSourceHTTPS)
+}
+
+// verifyPublicListEntriesFrom is verifyPublicListEntries for any public list;
+// source is the browser badge of that list ("HTTPS", "MQTT").
+func verifyPublicListEntriesFrom(entries []publicListEntry, timeout time.Duration, source string) []multiplayerServerInfo {
 	if len(entries) == 0 {
 		return nil
 	}
@@ -951,9 +994,9 @@ func verifyPublicListEntries(entries []publicListEntry, timeout time.Duration) [
 		server := res.server
 		if !res.needsUpdate {
 			// Player counts change: keep the probe's view, refresh nothing else.
-			server.Sources = "HTTPS"
+			server.Sources = source
 		} else {
-			server = publicListServerFromEntry(entries[i])
+			server = publicListServerFromEntry(entries[i], source)
 		}
 		out = append(out, server)
 	}
@@ -986,7 +1029,7 @@ func checkPublicListEntry(ctx context.Context, entry publicListEntry) publicList
 		networkDiagnostic("HTTPS LIST probe mismatch session=%s tunnel=%s probe_id=%s probe_tunnel=%s", entry.Ann.SessionID, entry.WSURL, info.ID, info.TunnelAddress)
 		return res
 	}
-	server := applyProbeInfoToServer(publicListServerFromEntry(entry), info)
+	server := applyProbeInfoToServer(publicListServerFromEntry(entry, publicListSourceHTTPS), info)
 	if strings.TrimSpace(server.Name) == "" {
 		server.Name = "Gun Mayhem Host"
 	}

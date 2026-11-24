@@ -102,16 +102,19 @@ type serverDiscoveryResult struct {
 	Servers []multiplayerServerInfo
 	Err     error
 	DHTErr  error
-	// HTTPSOK: the HTTPS (ntfy.sh) list answered; HTTPSErr is its error
-	// (diagnostics). The list is off when the Options toggle is off.
+	// HTTPSOK / MQTTOK: the ntfy.sh list / at least one MQTT broker
+	// answered; HTTPSErr / MQTTErr are their errors (diagnostics). Both lists
+	// are off when the Options toggle is off.
 	HTTPSOK  bool
 	HTTPSErr error
+	MQTTOK   bool
+	MQTTErr  error
 	Done     bool
 }
 
-// internetListUnavailable: neither public list (DHT nor HTTPS) answered.
+// internetListUnavailable: no public list (DHT, MQTT, HTTPS) answered.
 func (r serverDiscoveryResult) internetListUnavailable() bool {
-	return r.DHTErr != nil && !r.HTTPSOK
+	return r.DHTErr != nil && !r.HTTPSOK && !r.MQTTOK
 }
 
 type localHostRecord struct {
@@ -394,37 +397,46 @@ func (g *Game) refreshMultiplayerServers() {
 		// and must never make a LAN host appear frozen in the browser.
 		ch <- serverDiscoveryResult{Servers: servers, Err: lanErr, Done: false}
 
-		// The two public lists run in parallel: DHT (UDP) and the HTTPS
-		// announcement topic. Whichever answers first is shown at once.
+		// The public lists run in parallel: DHT (UDP), the MQTT brokers
+		// (primary Internet-service list) and the ntfy.sh topic (fallback).
+		// Whichever answers first is shown at once.
 		type internetResult struct {
-			https   bool
+			source  string
 			servers []multiplayerServerInfo
 			err     error
 		}
-		internetCh := make(chan internetResult, 2)
+		internetCh := make(chan internetResult, 3)
 		go func() {
 			candidates, dhtErr := browserDHTDiscover()
 			// Log the internet/OPEN half of discovery separately from LAN.
 			// Without this line a silent DHT failure is indistinguishable
 			// from "nobody is hosting".
 			networkDiagnostic("BROWSER global candidates=%d addresses=%v err=%v", len(candidates), serverAddressesForDiagnostic(candidates), dhtErr)
-			internetCh <- internetResult{servers: candidates, err: dhtErr}
+			internetCh <- internetResult{source: "dht", servers: candidates, err: dhtErr}
 		}()
 		pending := 1
 		if httpsEnabled {
-			pending++
+			pending += 2
+			go func() {
+				candidates, mqttErr := browserMQTTDiscover()
+				networkDiagnostic("BROWSER mqtt candidates=%d addresses=%v err=%v", len(candidates), serverAddressesForDiagnostic(candidates), mqttErr)
+				internetCh <- internetResult{source: "mqtt", servers: candidates, err: mqttErr}
+			}()
 			go func() {
 				candidates, httpsErr := browserHTTPSDiscover()
 				networkDiagnostic("BROWSER https candidates=%d addresses=%v err=%v", len(candidates), serverAddressesForDiagnostic(candidates), httpsErr)
-				internetCh <- internetResult{https: true, servers: candidates, err: httpsErr}
+				internetCh <- internetResult{source: "https", servers: candidates, err: httpsErr}
 			}()
 		}
-		var dhtErr, httpsErr error
+		var dhtErr, httpsErr, mqttErr error
 		for ; pending > 0; pending-- {
 			got := <-internetCh
-			if got.https {
+			switch got.source {
+			case "https":
 				httpsErr = got.err
-			} else {
+			case "mqtt":
+				mqttErr = got.err
+			default:
 				dhtErr = got.err
 			}
 			if len(got.servers) > 0 {
@@ -438,13 +450,15 @@ func (g *Game) refreshMultiplayerServers() {
 
 		// A public-list failure is never a "search error": LAN results stay
 		// listed and the browser explains an unavailable Internet list in
-		// one line (only when DHT and HTTPS both failed).
-		ch <- serverDiscoveryResult{Servers: servers, Err: lanErr, DHTErr: dhtErr, HTTPSOK: httpsEnabled && httpsErr == nil, HTTPSErr: httpsErr, Done: true}
+		// one line (only when DHT, MQTT and HTTPS all failed).
+		ch <- serverDiscoveryResult{Servers: servers, Err: lanErr, DHTErr: dhtErr,
+			HTTPSOK: httpsEnabled && httpsErr == nil, HTTPSErr: httpsErr,
+			MQTTOK: httpsEnabled && mqttErr == nil, MQTTErr: mqttErr, Done: true}
 	}()
 }
 
-// browserDHTDiscover / browserHTTPSDiscover are the two public Internet
-// lists of the server browser (tests replace them).
+// browserDHTDiscover / browserMQTTDiscover / browserHTTPSDiscover are the
+// public Internet lists of the server browser (tests replace them).
 var browserDHTDiscover = func() ([]multiplayerServerInfo, error) {
 	candidates, err := discoverGlobalOpenServers(globalDHTLookupTimeout)
 	if len(candidates) > 0 {
@@ -455,6 +469,10 @@ var browserDHTDiscover = func() ([]multiplayerServerInfo, error) {
 
 var browserHTTPSDiscover = func() ([]multiplayerServerInfo, error) {
 	return discoverHTTPSOpenServers(internetServerVerifyTimeout)
+}
+
+var browserMQTTDiscover = func() ([]multiplayerServerInfo, error) {
+	return discoverMQTTOpenServers(internetServerVerifyTimeout)
 }
 
 // onlineInternetListUnavailableText is the single status line shown when the

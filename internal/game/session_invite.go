@@ -302,8 +302,8 @@ func (g *Game) currentHostOpenListingFailed() bool {
 	if ready, _, wsURL, err := g.cloudflareTunnel.Status(); !ready || wsURL == "" || err != nil {
 		return false
 	}
-	if g.publicListAnnouncer != nil && g.publicListAnnouncer.published.Load() {
-		return false // listed over HTTPS even though the DHT failed
+	if g.publicListListed() {
+		return false // listed over MQTT/HTTPS even though the DHT failed
 	}
 	_, published, dhtErr := g.p2pHost.Status()
 	return !published && dhtErr != nil

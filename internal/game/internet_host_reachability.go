@@ -20,7 +20,8 @@ type hostInternetReachability struct {
 	CloudflareURL      string
 	CloudflareErr      error
 	CloudflareProgress string
-	// HTTPSListed: the session was announced on the HTTPS list (ntfy.sh).
+	// HTTPSListed: the session is on an Internet-service list (an MQTT broker
+	// holds it or ntfy.sh accepted it).
 	HTTPSListed bool
 }
 
@@ -56,7 +57,7 @@ func (g *Game) currentHostInternetReachability() hostInternetReachability {
 	if g.p2pHost != nil {
 		status.P2PEndpoint, status.P2PReady, status.P2PErr = g.p2pHost.Status()
 	}
-	status.HTTPSListed = g.publicListAnnouncer != nil && g.publicListAnnouncer.published.Load()
+	status.HTTPSListed = g.publicListListed()
 	if g.cloudflareTunnel != nil {
 		status.CloudflareRequired = true
 		status.CloudflareReady, status.CloudflareURL, _, status.CloudflareErr = g.cloudflareTunnel.Status()

@@ -316,6 +316,7 @@ type Game struct {
 	lanDiscoveryResponder          *lanDiscoveryResponder
 	p2pHost                        *p2pQUICHost
 	publicListAnnouncer            *publicListAnnouncer // HTTPS list announcer (public_list_https.go)
+	publicListMQTT                 *mqttListAnnouncer   // MQTT list announcer (public_list_mqtt.go)
 	publicListHTTPS                bool                 // Options toggle: HTTPS public list on/off
 	cloudflareTunnel               *cloudflareQuickTunnel
 	pendingNetJoin                 *pendingNetJoin // async join in progress (online_ux.go)
