@@ -186,3 +186,42 @@ func isUtilityThrowable(kind int) bool {
 	}
 	return false
 }
+
+// throwableKeys are the i18n keys of the throwables (throw.<key>.name in
+// i18n/en.arsenal.json), indexed by kind.
+var throwableKeys = [throwableTypeCount]string{
+	ThrowableDynamite:  "dynamite",
+	ThrowableMk2:       "mk2",
+	ThrowableF1:        "f1",
+	ThrowableStielhand: "m24",
+	ThrowableRGD5:      "rgd5",
+	ThrowableMolotov:   "molotov",
+	ThrowableShock:     "shock",
+	ThrowableFlashbang: "flashbang",
+	ThrowableSmoke:     "smoke",
+	ThrowableTearGas:   "tear_gas",
+}
+
+// throwableDisplayName is the translated name of a throwable kind
+// (throwableName keeps the English profile name).
+func throwableDisplayName(kind int) string {
+	return tr("throw." + throwableKeys[normalizedThrowableType(kind)] + ".name")
+}
+
+// throwableBehaviorDisplay is the short stat line the gun library shows
+// (throwableBehaviorLabel, translated).
+func throwableBehaviorDisplay(kind int) string {
+	switch throwableProfileFor(kind).Behavior {
+	case throwableBehaviorIgnite:
+		return tr("throw.behavior.ignite")
+	case throwableBehaviorShock:
+		return tr("throw.behavior.shock")
+	case throwableBehaviorFlash:
+		return tr("throw.behavior.flash")
+	case throwableBehaviorSmoke:
+		return tr("throw.behavior.smoke")
+	case throwableBehaviorTearGas:
+		return tr("throw.behavior.tear_gas")
+	}
+	return ""
+}

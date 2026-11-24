@@ -1,20 +1,20 @@
 package game
 
 var organizedGunLibraryTabs = []struct {
-	label      string
+	label      string // i18n id
 	category   DevelopedWeaponCategory
 	throwables bool
 }{
-	{"ALL", 0, false},
-	{"PISTOLS", DevelopedCategoryPistol, false},
-	{"SMG", DevelopedCategorySMG, false},
-	{"RIFLES", DevelopedCategoryRifle, false},
-	{"LMG", DevelopedCategoryLMG, false},
-	{"SNIPERS", DevelopedCategorySniper, false},
-	{"SHOTGUNS", DevelopedCategoryShotgun, false},
-	{"LAUNCHERS", DevelopedCategoryLauncher, false},
-	{"SPECIAL", DevelopedCategorySpecial, false},
-	{"THROWABLES", 0, true},
+	{"lib.cat.all", 0, false},
+	{"lib.cat.pistols", DevelopedCategoryPistol, false},
+	{"lib.cat.smg", DevelopedCategorySMG, false},
+	{"lib.cat.rifles", DevelopedCategoryRifle, false},
+	{"lib.cat.lmg", DevelopedCategoryLMG, false},
+	{"lib.cat.snipers", DevelopedCategorySniper, false},
+	{"lib.cat.shotguns", DevelopedCategoryShotgun, false},
+	{"lib.cat.launchers", DevelopedCategoryLauncher, false},
+	{"lib.cat.special", DevelopedCategorySpecial, false},
+	{"lib.cat.throwables", 0, true},
 }
 
 const organizedGunLibraryPageSize = 20

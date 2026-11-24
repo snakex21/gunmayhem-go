@@ -33,7 +33,20 @@ const (
 	loadoutTabCount
 )
 
+// loadoutTabLabels are the tab widget keys ("lo.tabs/WEAPON"); the shown
+// labels are loadoutTabLabelIDs.
 var loadoutTabLabels = []string{"CHARACTER", "WEAPON", "PERK", "ABILITY/GEAR", "THROWABLE"}
+
+var loadoutTabLabelIDs = []string{"lo.tab.character", "lo.tab.weapon", "lo.tab.perk", "lo.tab.gear", "lo.tab.throwable"}
+
+// arsenalTrList translates a list of i18n ids.
+func arsenalTrList(ids []string) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = tr(id)
+	}
+	return out
+}
 
 const (
 	loadoutPartColour = iota
@@ -128,9 +141,9 @@ func loadoutNumbers(editors ...int) []int {
 
 func loadoutPartLabels() []string {
 	if gm2CosmeticsAvailable() {
-		return []string{"COLOUR", "HAT", "SHIRT", "FACE"}
+		return []string{tr("lo.part.colour"), tr("lo.part.hat"), tr("lo.part.shirt"), tr("lo.part.face")}
 	}
-	return []string{"COLOUR", "HAT", "SHIRT"}
+	return []string{tr("lo.part.colour"), tr("lo.part.hat"), tr("lo.part.shirt")}
 }
 
 func cosmeticSetLabel(gm2 bool) string {
@@ -151,13 +164,13 @@ func (g *Game) loadoutCharacterChoicesFor(b loadoutBinding, part int) (choices [
 		for _, n := range loadoutNumbers(customEditHat1, customEditHat2) {
 			n := n
 			_, gm2 := gm2HatSourceNumber(n)
-			body := cosmeticSetLabel(gm2) + " hat."
+			body := trf("lo.hat.info", "set", cosmeticSetLabel(gm2))
 			if headgear != 0 {
-				body += " Your " + strings.ToLower(abilityName(headgear)) + " is drawn instead of the hat while equipped."
+				body += " " + trf("lo.hat.headgear_info", "gear", strings.ToLower(abilityName(headgear)))
 			}
 			choices = append(choices, loadoutChoice{
 				id: fmt.Sprintf("lo.hat.%d", n), selected: cfg.Hat == n,
-				infoTitle: fmt.Sprintf("HAT %d", n), infoBody: body,
+				infoTitle: trf("lo.hat.title", "n", n), infoBody: body,
 				art: func(dst *ebiten.Image, inner Rect) {
 					drawSetupThumbFit(dst, g.loadoutCosmeticThumb(customEditHat1, n), inner, 1)
 				},
@@ -171,7 +184,7 @@ func (g *Game) loadoutCharacterChoicesFor(b loadoutBinding, part int) (choices [
 			_, gm2 := gm2ShirtSourceNumber(n)
 			choices = append(choices, loadoutChoice{
 				id: fmt.Sprintf("lo.shirt.%d", n), selected: cfg.Shirt == n,
-				infoTitle: fmt.Sprintf("SHIRT %d", n), infoBody: cosmeticSetLabel(gm2) + " shirt.",
+				infoTitle: trf("lo.shirt.title", "n", n), infoBody: trf("lo.shirt.info", "set", cosmeticSetLabel(gm2)),
 				art: func(dst *ebiten.Image, inner Rect) {
 					drawSetupThumbFit(dst, g.loadoutCosmeticThumb(customEditShirt, n), inner, 1)
 				},
@@ -185,7 +198,7 @@ func (g *Game) loadoutCharacterChoicesFor(b loadoutBinding, part int) (choices [
 			_, gm2 := gm2EyeSourceNumber(n)
 			choices = append(choices, loadoutChoice{
 				id: fmt.Sprintf("lo.face.%d", n), selected: cfg.Eyes == n,
-				infoTitle: fmt.Sprintf("FACE %d", n), infoBody: cosmeticSetLabel(gm2) + " face.",
+				infoTitle: trf("lo.face.title", "n", n), infoBody: trf("lo.face.info", "set", cosmeticSetLabel(gm2)),
 				art: func(dst *ebiten.Image, inner Rect) {
 					drawSetupThumbFit(dst, g.loadoutCosmeticThumb(customEditEyes, n), inner, 1)
 				},
@@ -199,7 +212,7 @@ func (g *Game) loadoutCharacterChoicesFor(b loadoutBinding, part int) (choices [
 		_, gm2 := gm2ColorSourceNumber(n)
 		choices = append(choices, loadoutChoice{
 			id: fmt.Sprintf("lo.colour.%d", n), selected: cfg.Color == n,
-			infoTitle: fmt.Sprintf("COLOUR %d", n), infoBody: cosmeticSetLabel(gm2) + " body colour. Your gun is tinted to match.",
+			infoTitle: trf("lo.colour.title", "n", n), infoBody: trf("lo.colour.info", "set", cosmeticSetLabel(gm2)),
 			art: func(dst *ebiten.Image, inner Rect) {
 				sw := developedPlayerColorSwatch(n)
 				sw.A = 0xff
@@ -229,7 +242,23 @@ func (g *Game) loadoutWeaponChoicesFor(b loadoutBinding) []loadoutChoice {
 	return out
 }
 
-// loadoutPerkInfo describes perks 1..9 from what the gameplay code does.
+// perkKeys are the i18n keys of perks 1..9 (perk.<key>.desc in
+// i18n/en.arsenal.json; the names are onlinePerkName).
+var perkKeys = map[int]string{
+	1: "none", 2: "speed", 3: "jump", 4: "minigun", 5: "no_recoil",
+	6: "blast_shield", 7: "extra_ammo", 8: "extra_nades", 9: "gun_spawn",
+}
+
+// perkDescription is the translated loadoutPerkInfo text.
+func perkDescription(n int) string {
+	if key := perkKeys[n]; key != "" {
+		return tr("perk." + key + ".desc")
+	}
+	return ""
+}
+
+// loadoutPerkInfo describes perks 1..9 from what the gameplay code does
+// (English reference; screens show perkDescription).
 var loadoutPerkInfo = map[int]string{
 	1: "No perk.",
 	2: "Heavy guns never slow you down: your weight always stays at 1.",
@@ -258,7 +287,7 @@ func (g *Game) loadoutPerkChoicesFor(b loadoutBinding) []loadoutChoice {
 		out = append(out, loadoutChoice{
 			id: fmt.Sprintf("lo.perk.%d", n), label: onlinePerkName(n), selected: cfg.Perk == n,
 			locked:    !b.unlocked(customEditPerk, n),
-			infoTitle: onlinePerkName(n), infoBody: loadoutPerkInfo[n],
+			infoTitle: onlinePerkName(n), infoBody: perkDescription(n),
 			art:  func(dst *ebiten.Image, inner Rect) { g.drawLoadoutPerkArt(dst, n, inner) },
 			code: b.selectHit(customEditPerk, n),
 		})
@@ -274,11 +303,11 @@ func (g *Game) loadoutGearChoicesFor(b loadoutBinding) []loadoutChoice {
 		body := abilityDescription(a)
 		switch {
 		case a == abilityFlashGoggles || a == abilityThermalGoggles || a == abilityGasMask:
-			body += " Gear: worn instead of your hat."
+			body += " " + tr("lo.gear.worn_hat")
 		case a == abilityKevlar:
-			body += " Gear: a vest over your shirt."
+			body += " " + tr("lo.gear.vest")
 		case a == abilityBallisticShield:
-			body += " Your hat stays."
+			body += " " + tr("lo.gear.hat_stays")
 		}
 		out = append(out, loadoutChoice{
 			id: fmt.Sprintf("lo.ability.%d", a), label: abilityName(a), selected: cfg.Ability == a,
@@ -292,20 +321,22 @@ func (g *Game) loadoutGearChoicesFor(b loadoutBinding) []loadoutChoice {
 
 func throwableLoadoutDescription(kind int) string {
 	p := throwableProfileFor(kind)
-	fuse := float64(p.Fuse) / 30
+	fuse := fmt.Sprintf("%.1f", float64(p.Fuse)/30)
 	switch p.Behavior {
 	case throwableBehaviorIgnite:
-		return "Shatters on impact and leaves a strip of fire that burns and panics anyone inside."
+		return tr("throw.desc.ignite")
 	case throwableBehaviorShock:
-		return fmt.Sprintf("Fuse %.1f s. An electric burst that paralyses everyone in its radius for %.1f-%.1f s: no moving, jumping, shooting or throwing. Gas mask is immune. No damage.", fuse, float64(shockStunMinFrames)/TicksPerSecond, float64(shockStunMaxFrames)/TicksPerSecond)
+		return trf("throw.desc.shock", "fuse", fuse,
+			"min", fmt.Sprintf("%.1f", float64(shockStunMinFrames)/TicksPerSecond),
+			"max", fmt.Sprintf("%.1f", float64(shockStunMaxFrames)/TicksPerSecond))
 	case throwableBehaviorFlash:
-		return fmt.Sprintf("Fuse %.1f s. A blinding flash: players who see it are blinded for a while.", fuse)
+		return trf("throw.desc.flash", "fuse", fuse)
 	case throwableBehaviorSmoke:
-		return fmt.Sprintf("Fuse %.1f s. A thick smoke cloud that hides everyone inside it.", fuse)
+		return trf("throw.desc.smoke", "fuse", fuse)
 	case throwableBehaviorTearGas:
-		return fmt.Sprintf("Fuse %.1f s. Tear gas: players inside cough, move slower, jump lower and aim worse.", fuse)
+		return trf("throw.desc.tear_gas", "fuse", fuse)
 	}
-	return fmt.Sprintf("Explosive. Fuse %.1f s, blast radius %.0f, push %.0f.", fuse, p.Radius, p.HorizontalPush)
+	return trf("throw.desc.explode", "fuse", fuse, "radius", fmt.Sprintf("%.0f", p.Radius), "push", fmt.Sprintf("%.0f", p.HorizontalPush))
 }
 
 func (g *Game) loadoutThrowableChoicesFor(b loadoutBinding) []loadoutChoice {
@@ -314,8 +345,8 @@ func (g *Game) loadoutThrowableChoicesFor(b loadoutBinding) []loadoutChoice {
 	for kind := 0; kind < throwableTypeCount; kind++ {
 		kind := kind
 		out = append(out, loadoutChoice{
-			id: fmt.Sprintf("lo.throw.%d", kind), label: throwableName(kind), selected: cfg.Throwable == kind,
-			infoTitle: throwableName(kind), infoBody: throwableLoadoutDescription(kind),
+			id: fmt.Sprintf("lo.throw.%d", kind), label: throwableDisplayName(kind), selected: cfg.Throwable == kind,
+			infoTitle: throwableDisplayName(kind), infoBody: throwableLoadoutDescription(kind),
 			art:  func(dst *ebiten.Image, inner Rect) { g.drawThrowableArt(dst, kind, inner) },
 			code: b.throwHit(kind), locked: !b.unlocked(customEditThrowable, kind+1),
 		})
@@ -333,12 +364,13 @@ func weaponStatsLine(n int) string {
 	}
 	rounds := fmt.Sprint(def.Bullets)
 	if def.Bullets >= 9999 {
-		rounds = "INFINITE"
+		rounds = tr("lo.stats.infinite")
 	}
+	rate, push := fmt.Sprintf("%.1f", weaponShotsPerSecond(def)), fmt.Sprintf("%.0f", def.Firepower)
 	if isMeleeWeapon(n) {
-		return fmt.Sprintf("Melee, %.1f swings/s, push %.0f. %s", weaponShotsPerSecond(def), def.Firepower, weaponArsenal2Description(n))
+		return trf("lo.stats.melee_line", "rate", rate, "push", push) + " " + weaponArsenal2Description(n)
 	}
-	line := fmt.Sprintf("%s rounds, %.1f shots/s, push %.0f.", rounds, weaponShotsPerSecond(def), def.Firepower)
+	line := trf("lo.stats.line", "rounds", rounds, "rate", rate, "push", push)
 	if desc := weaponArsenal2Description(n); desc != "" {
 		line += " " + desc
 	}
@@ -354,12 +386,12 @@ func weaponShotsPerSecond(def WeaponDef) float64 {
 
 func weaponFireModeLabel(n int) string {
 	if isMeleeWeapon(n) {
-		return "MELEE  /  BATS GRENADES BACK"
+		return tr("lo.mode.melee")
 	}
 	if spec, ok := developedWeaponSpec(n); ok && spec.FireMode == DevelopedFireAuto {
-		return "FULL AUTO"
+		return tr("lo.mode.auto")
 	}
-	return "SEMI AUTO"
+	return tr("lo.mode.semi")
 }
 
 // loadoutWeaponMaxima are the roster maxima the stat bars are scaled to.
@@ -431,9 +463,9 @@ type loadoutScreenOpts struct {
 
 func (g *Game) buildCustomLoadout(ctx *uiCtx) {
 	slot := g.loadoutSlot()
-	trail := "MAIN MENU  /  VERSUS  /  PLAYERS"
+	trail := tr("lo.trail.custom")
 	if g.customOnlineMode {
-		trail = "ONLINE  /  LOBBY  /  PLAYERS"
+		trail = tr("lo.trail.online")
 	}
 	// A guest only has its own loadout; the host may look at every slot
 	// (remote ones read-only, see onlineMayEditCustomCharacterSlot).
@@ -443,7 +475,7 @@ func (g *Game) buildCustomLoadout(ctx *uiCtx) {
 		switchDisabled: g.onlineLobbyIsClient(),
 		onSwitch:       g.loadoutSwitchPlayer,
 		onClose:        g.closeCustomLoadout,
-		doneInfo:       "Back to the PLAYERS tab.",
+		doneInfo:       tr("lo.done.info"),
 	})
 }
 
@@ -451,12 +483,12 @@ func (g *Game) buildLoadoutScreen(ctx *uiCtx, b loadoutBinding, o loadoutScreenO
 	slot, cfg := b.slot, b.cfg
 	name := strings.TrimSpace(cfg.Name)
 	if name == "" {
-		name = fmt.Sprintf("PLAYER %d", slot+1)
+		name = trn("common.player_n", slot+1)
 	}
-	ctx.Header("LOADOUT", fmt.Sprintf("%s  /  P%d %s", o.trail, slot+1, strings.ToUpper(name)))
+	ctx.Header(tr("lo.title"), fmt.Sprintf("%s  /  P%d %s", o.trail, slot+1, strings.ToUpper(name)))
 
 	tab := g.customLoadoutTab
-	if t := ctx.TabBar("lo.tabs", loadoutTabBarRect, loadoutTabLabels, tab); t != tab {
+	if t := ctx.TabBarIDs("lo.tabs", loadoutTabBarRect, loadoutTabLabels, arsenalTrList(loadoutTabLabelIDs), tab); t != tab {
 		g.customLoadoutTab = t
 		*b.nameFocus = 0
 		g.customLoadoutFocusPending = true
@@ -485,15 +517,16 @@ func (g *Game) buildLoadoutScreen(ctx *uiCtx, b loadoutBinding, o loadoutScreenO
 	g.drawLoadoutInfo(ctx, info)
 
 	if d := ctx.Stepper("lo.player", loadoutPlayerRect, fmt.Sprintf("P%d  %s", slot+1, strings.ToUpper(name)), o.switchable, o.switchable, o.switchDisabled,
-		"PLAYER", "Switch to another player's loadout."); d != 0 && o.onSwitch != nil {
+		tr("lo.player"), tr("lo.player.info")); d != 0 && o.onSwitch != nil {
 		o.onSwitch(d)
 		return
 	}
-	if ctx.Button("lo.done", loadoutDoneRect, "DONE", uiButtonOpts{Kind: uiButtonPrimary, InfoTitle: "DONE", InfoBody: o.doneInfo}) {
+	if ctx.Button("lo.done", loadoutDoneRect, tr("common.done"), uiButtonOpts{Kind: uiButtonPrimary, InfoTitle: tr("common.done"), InfoBody: o.doneInfo}) {
 		o.onClose()
 		return
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"ESC", "Done"}, {"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Move"}, {"ENTER", "Pick"}, {"Q", "Prev tab"}, {"E", "Next tab"}, {"TAB", "Next control"}})
+	ctx.KeyHintBar([]uiKeyHint{{"ESC", tr("lo.hint.done")}, {"UP/DOWN", tr("lo.hint.move")}, {"LEFT/RIGHT", tr("lo.hint.move")}, {"ENTER", tr("lo.hint.pick")},
+		{"Q", tr("lo.hint.prev_tab")}, {"E", tr("lo.hint.next_tab")}, {"TAB", tr("lo.hint.next_control")}})
 	ctx.Toasts()
 	if ctx.Back() {
 		o.onClose()
@@ -505,10 +538,10 @@ func (g *Game) buildLoadoutScreen(ctx *uiCtx, b loadoutBinding, o loadoutScreenO
 func (g *Game) buildLoadoutCharacterHead(ctx *uiCtx, b loadoutBinding) Rect {
 	p := loadoutContentPanel
 	slot := b.slot
-	ctx.Label("NAME", true, uiSizeButton, uiTextLight, p.X+14, p.Y+32, uiAlignLeft)
+	ctx.Label(tr("lo.name"), true, uiSizeButton, uiTextLight, p.X+14, p.Y+32, uiAlignLeft)
 	focused := *b.nameFocus == slot+1
-	if ctx.TextField("lo.name", Rect{X: p.X + 70, Y: p.Y + 14, W: 200, H: 36}, b.cfg.Name, fmt.Sprintf("Player %d", slot+1), focused, b.locked,
-		"NAME", "Click or press ENTER to type a name. ENTER or ESC finishes.") {
+	if ctx.TextField("lo.name", Rect{X: p.X + 70, Y: p.Y + 14, W: 200, H: 36}, b.cfg.Name, trf("lo.name.placeholder", "n", slot+1), focused, b.locked,
+		tr("lo.name"), tr("lo.name.info")) {
 		b.activate(b.nameHit)
 	}
 	if focused && ctx.PressedOutside("lo.name") {
@@ -519,7 +552,7 @@ func (g *Game) buildLoadoutCharacterHead(ctx *uiCtx, b loadoutBinding) Rect {
 		g.customLoadoutPart = loadoutPartColour
 	}
 	if v := ctx.Segmented("lo.part", Rect{X: p.X + 286, Y: p.Y + 14, W: p.W - 300, H: 36}, labels, g.customLoadoutPart, false,
-		"CHARACTER PART", "Colour, hat, shirt and face. LEFT / RIGHT switch."); v != g.customLoadoutPart {
+		tr("lo.part.title"), tr("lo.part.info")); v != g.customLoadoutPart {
 		g.customLoadoutPart = v
 	}
 	return Rect{X: p.X + 14, Y: p.Y + 62, W: p.W - 28, H: p.H - 76}
@@ -573,13 +606,13 @@ func (g *Game) drawLoadoutPreview(ctx *uiCtx, slot int, cfg CustomPlayerConfig) 
 		return
 	}
 	r := loadoutPreviewCard
-	kind := "HUMAN"
+	kind := tr("lo.human")
 	if cfg.Type == 2 {
-		kind = "AI BOT"
+		kind = tr("lo.ai_bot")
 	}
 	name := cfg.Name
 	if strings.TrimSpace(name) == "" {
-		name = fmt.Sprintf("Player %d", slot+1)
+		name = trf("lo.name.placeholder", "n", slot+1)
 	}
 	ctx.PlayerCard(r, slot, cfg.Color, false, kind)
 	uiText(ctx.dst, uiFit(strings.ToUpper(name), true, uiSizeButton, r.W-120), true, uiSizeButton, uiTextDark, r.X+54, r.Y+28, uiAlignLeft)
@@ -595,10 +628,10 @@ func (g *Game) drawLoadoutPreview(ctx *uiCtx, slot int, cfg CustomPlayerConfig) 
 func drawLoadoutGearRows(dst *ebiten.Image, cfg CustomPlayerConfig, x, firstMid, w, step float64, labelClr, valueClr color.NRGBA) {
 	gear := migrateLegacyGearPerk(cfg)
 	rows := [][2]string{
-		{"GUN", weaponDisplayName(cfg.Gun)},
-		{"PERK", onlinePerkName(gear.Perk)},
-		{"ABILITY", abilityName(gear.Ability)},
-		{"THROWABLE", throwableName(cfg.Throwable)},
+		{tr("lo.row.gun"), weaponDisplayName(cfg.Gun)},
+		{tr("lo.row.perk"), onlinePerkName(gear.Perk)},
+		{tr("lo.row.ability"), abilityName(gear.Ability)},
+		{tr("lo.row.throwable"), throwableDisplayName(cfg.Throwable)},
 	}
 	for i, row := range rows {
 		mid := firstMid + float64(i)*step
@@ -638,16 +671,16 @@ func drawWeaponStatBars(dst *ebiten.Image, gun int, x, firstMid, w, maxRounds, m
 	roundsV := float64(def.Bullets) / maxRounds
 	if def.Bullets >= 9999 || isMeleeWeapon(gun) {
 		// A starter bat never breaks (crate bats do, see arsenal2_defs.go).
-		rounds, roundsV = "INF", 1
+		rounds, roundsV = tr("lo.stats.inf"), 1
 	}
 	rate := weaponShotsPerSecond(def)
 	stats := []struct {
 		label, value string
 		v            float64
 	}{
-		{"ROUNDS", rounds, roundsV},
-		{"FIRE RATE", fmt.Sprintf("%.1f/s", rate), rate / maxRate},
-		{"PUSH", fmt.Sprintf("%.0f", def.Firepower), def.Firepower / maxPush},
+		{tr("lo.stats.rounds"), rounds, roundsV},
+		{tr("lo.stats.fire_rate"), trf("lo.stats.rate_value", "rate", fmt.Sprintf("%.1f", rate)), rate / maxRate},
+		{tr("lo.stats.push"), fmt.Sprintf("%.0f", def.Firepower), def.Firepower / maxPush},
 	}
 	for i, s := range stats {
 		mid := firstMid + float64(i)*22
@@ -660,7 +693,7 @@ func drawWeaponStatBars(dst *ebiten.Image, gun int, x, firstMid, w, maxRounds, m
 	}
 	extra := weaponFireModeLabel(gun)
 	if def.Recoil > 0 {
-		extra += fmt.Sprintf("  /  RECOIL %.1f", def.Recoil)
+		extra += "  /  " + trf("lo.stats.recoil", "value", fmt.Sprintf("%.1f", def.Recoil))
 	}
 	uiText(dst, extra, true, uiSizeHint, uiTextMuted, x, firstMid+3*22, uiAlignLeft)
 	return firstMid + 4*22

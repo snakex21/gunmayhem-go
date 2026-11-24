@@ -15,7 +15,7 @@ var realWeaponNames = map[int]string{
 	4:  "Taurus Raging Bull M444",
 	5:  "FN Forty-Nine",
 	6:  "Colt Python",
-	8:  "Colt M1911A1 (Infinite Ammo)",
+	8:  "Colt M1911A1", // shown as "<name> (Infinite Ammo)", see DisplayName
 	9:  "De-Materializer",
 	10: "AK-47",
 	11: "H&K PSG-1",
@@ -101,8 +101,22 @@ var realWeaponNames = map[int]string{
 	86: "Browning Auto-5",
 }
 
+// weaponNameIDs are the weapons with generic (translated) names instead of a
+// real-world proper name, which stays English.
+var weaponNameIDs = map[int]string{
+	weaponHarpoonGun:  "weapon.harpoon_gun.name",
+	weaponLeafBlower:  "weapon.leaf_blower.name",
+	weaponBaseballBat: "weapon.baseball_bat.name",
+}
+
 func (w WeaponDef) DisplayName() string {
+	if id := weaponNameIDs[w.Number]; id != "" {
+		return tr(id)
+	}
 	if name := realWeaponNames[w.Number]; name != "" {
+		if w.Number == 8 {
+			return trf("weapon.infinite_ammo", "name", name)
+		}
 		return name
 	}
 	return w.Name
@@ -112,5 +126,5 @@ func weaponDisplayName(number int) string {
 	if def, ok := WeaponByNumber(number); ok {
 		return def.DisplayName()
 	}
-	return "Nothing Selected"
+	return tr("weapon.nothing_selected")
 }

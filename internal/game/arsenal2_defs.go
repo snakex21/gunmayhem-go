@@ -235,11 +235,11 @@ func effectiveWeaponROF(p *Player) int {
 func weaponArsenal2Description(number int) string {
 	switch number {
 	case weaponHarpoonGun:
-		return "Hooks the target on a rope and PULLS it toward you. Drag people off safe platforms over a gap. 3 hooks."
+		return tr("weapon.harpoon_gun.desc")
 	case weaponLeafBlower:
-		return "Hold: a short cone of weak, steady push. Blows grenades away and turns rockets around. 5 s of fuel."
+		return tr("weapon.leaf_blower.desc")
 	case weaponBaseballBat:
-		return "Melee swing with strong knockback and a pop-up. Bats grenades back. Never breaks as a starter; crate bats last 20 swings. Shield-friendly."
+		return tr("weapon.baseball_bat.desc")
 	}
 	return ""
 }

@@ -167,31 +167,37 @@ func applyPowerup(p *Player, kind int) {
 	}
 }
 
+// powerupKeys are the i18n keys of the powerups (pwr.<key>.name / .desc in
+// i18n/en.arsenal.json), indexed by kind.
+var powerupKeys = [powerupKindCount]string{
+	"extra_life", "invisibility", "shield", "jetpack", "double", "speed", "mini",
+	powerupAkimbo:          "akimbo",
+	powerupBallisticShield: "ballistic_shield",
+	powerupSlowMo:          "slow_mo",
+}
+
 func powerupName(kind int) string {
-	switch kind {
-	case 0:
-		return "EXTRA LIFE"
-	case 1:
-		return "INVISIBILITY"
-	case 2:
-		return "SHIELD"
-	case 3:
-		return "JETPACK"
-	case 4:
-		return "DOUBLE"
-	case 5:
-		return "SPEED"
-	case 6:
-		return "MINI"
-	case powerupAkimbo:
-		return "AKIMBO"
-	case powerupBallisticShield:
-		return "BALLISTIC SHIELD"
-	case powerupSlowMo:
-		return "SLOW-MO"
-	default:
-		return "POWERUP"
+	if kind < 0 || kind >= powerupKindCount {
+		return tr("pwr.generic.name")
 	}
+	return tr("pwr." + powerupKeys[kind] + ".name")
+}
+
+// powerupShortName fits a HUD badge (drawn at size 9).
+func powerupShortName(kind int) string {
+	switch kind {
+	case powerupAkimbo, powerupBallisticShield:
+		return tr("pwr." + powerupKeys[kind] + ".short")
+	}
+	return powerupName(kind)
+}
+
+// powerupDescription is the Gun Library text of a crate powerup (applyPowerup).
+func powerupDescription(kind int) string {
+	if kind < 0 || kind >= powerupKindCount {
+		return ""
+	}
+	return tr("pwr." + powerupKeys[kind] + ".desc")
 }
 
 func compactPowerups(in []Powerup) []Powerup {

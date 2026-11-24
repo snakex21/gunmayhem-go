@@ -143,7 +143,7 @@ func TestGunLibraryThrowableTestAndInfoTabs(t *testing.T) {
 	k.click("lib.tabs/POWERUPS")
 	for kind := 0; kind < powerupKindCount; kind++ {
 		k.item(fmt.Sprintf("lib.power.%d", kind))
-		if gunLibraryPowerupInfo[kind] == "" {
+		if powerupDescription(kind) == "" {
 			t.Fatalf("powerup %d has no description", kind)
 		}
 	}

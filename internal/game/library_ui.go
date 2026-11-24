@@ -27,7 +27,11 @@ const (
 // which startGunLibraryTest reads through organizedGunLibraryThrowableTab.
 const gunLibraryThrowableCategory = 9
 
+// gunLibraryViewLabels are the tab widget keys ("lib.tabs/WEAPONS"); the
+// shown labels are gunLibraryViewLabelIDs.
 var gunLibraryViewLabels = []string{"WEAPONS", "THROWABLES", "GEAR", "POWERUPS"}
+
+var gunLibraryViewLabelIDs = []string{"lib.tab.weapons", "lib.tab.throwables", "lib.tab.gear", "lib.tab.powerups"}
 
 var (
 	libraryTabBarRect   = Rect{X: 380, Y: 30, W: 500, H: 40}
@@ -38,20 +42,6 @@ var (
 	libraryPageRect     = Rect{X: 300, Y: uiActionTop, W: 260, H: uiButtonH}
 	libraryTestRect     = uiActionPrimaryRect(200)
 )
-
-// gunLibraryPowerupInfo describes the crate powerups (applyPowerup).
-var gunLibraryPowerupInfo = [powerupKindCount]string{
-	"One more life.",
-	"Invisible for about 7 seconds. Thermal goggles still see you.",
-	"A bubble shield for 10 seconds: hits push you far less.",
-	"A full jetpack tank: hold UP in the air to fly.",
-	"A clone of you joins the fight for a while.",
-	"Run faster for 10 seconds.",
-	"Shrink for about 13 seconds: a much smaller target.",
-	"A second copy of your gun for 12 seconds: you fire both hands.",
-	"A riot shield for the rest of this life: it stops shots and pushes from the front.",
-	"The whole match runs at half speed for 5 seconds, for everyone.",
-}
 
 func (g *Game) gunLibraryCurrentView() int {
 	if g.gunLibraryCategory == gunLibraryThrowableCategory {
@@ -180,13 +170,13 @@ func (g *Game) drawGunLibraryMenu(screen *ebiten.Image) {
 func (g *Game) buildGunLibrary(ctx *uiCtx) {
 	ctx.Page(0.92)
 	view := g.gunLibraryCurrentView()
-	trail := "MAIN MENU  /  GUN LIBRARY  /  " + gunLibraryViewLabels[view]
+	trail := trf("lib.trail", "view", tr(gunLibraryViewLabelIDs[view]))
 	if view == gunLibraryViewWeapons {
 		category := g.gunLibraryWeaponCategory()
-		trail += fmt.Sprintf("  /  %s  -  %d", organizedGunLibraryTabs[g.gunLibraryCategory].label, len(organizedGunLibraryNumbers(category)))
+		trail += fmt.Sprintf("  /  %s  -  %d", tr(organizedGunLibraryTabs[g.gunLibraryCategory].label), len(organizedGunLibraryNumbers(category)))
 	}
-	ctx.Header("GUN LIBRARY", trail)
-	if v := ctx.TabBar("lib.tabs", libraryTabBarRect, gunLibraryViewLabels, view); v != view {
+	ctx.Header(tr("lib.title"), trail)
+	if v := ctx.TabBarIDs("lib.tabs", libraryTabBarRect, gunLibraryViewLabels, arsenalTrList(gunLibraryViewLabelIDs), view); v != view {
 		g.setGunLibraryView(v)
 		g.playSourceSFX("menu.wav", false)
 		return
@@ -203,25 +193,26 @@ func (g *Game) buildGunLibrary(ctx *uiCtx) {
 		g.buildGunLibraryWeapons(ctx)
 	}
 
-	if ctx.Button("lib.back", uiActionBackRect(), "MAIN MENU", uiButtonOpts{InfoTitle: "MAIN MENU"}) {
+	if ctx.Button("lib.back", uiActionBackRect(), tr("lib.main_menu"), uiButtonOpts{InfoTitle: tr("lib.main_menu")}) {
 		g.leaveGunLibrary()
 		return
 	}
-	testInfo := "Try the selected weapon on the test range against a dummy."
+	testInfo := tr("lib.test.weapon_info")
 	if view == gunLibraryViewThrowables {
-		testInfo = "Try the selected throwable on the test range with 30 of them."
+		testInfo = tr("lib.test.throwable_info")
 	} else if view != gunLibraryViewWeapons {
-		testInfo = "Gear and powerups are tried in a match."
+		testInfo = tr("lib.test.other_info")
 	}
-	if ctx.Button("lib.test", libraryTestRect, "TEST", uiButtonOpts{Kind: uiButtonPrimary, Disabled: !g.gunLibraryCanTest() || g.fadeActive,
-		InfoTitle: "TEST", InfoBody: testInfo}) {
+	if ctx.Button("lib.test", libraryTestRect, tr("lib.test"), uiButtonOpts{Kind: uiButtonPrimary, Disabled: !g.gunLibraryCanTest() || g.fadeActive,
+		InfoTitle: tr("lib.test"), InfoBody: testInfo}) {
 		g.playSourceSFX("menu.wav", false)
 		g.startGunLibraryTest()
 		return
 	}
-	hints := []uiKeyHint{{"ESC", "Main menu"}, {"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Move"}, {"ENTER", "Select"}, {"Q", "Prev tab"}, {"E", "Next tab"}}
+	hints := []uiKeyHint{{"ESC", tr("lib.hint.main_menu")}, {"UP/DOWN", tr("lo.hint.move")}, {"LEFT/RIGHT", tr("lo.hint.move")}, {"ENTER", tr("lib.hint.select")},
+		{"Q", tr("lo.hint.prev_tab")}, {"E", tr("lo.hint.next_tab")}}
 	if view == gunLibraryViewWeapons {
-		hints = append(hints, uiKeyHint{"PGUP/PGDN", "Page"})
+		hints = append(hints, uiKeyHint{"PGUP/PGDN", tr("lib.hint.page")})
 	}
 	ctx.KeyHintBar(hints)
 	if ctx.Back() {
@@ -250,7 +241,7 @@ func (g *Game) buildGunLibraryWeapons(ctx *uiCtx) {
 	weaponTabs := len(organizedGunLibraryTabs) - 1 // THROWABLES is its own tab
 	rows := make([]string, 0, weaponTabs)
 	for _, tab := range organizedGunLibraryTabs[:weaponTabs] {
-		rows = append(rows, tab.label)
+		rows = append(rows, tr(tab.label))
 	}
 	scroll := 0
 	listRect := Rect{X: libraryCategoryRect.X + 6, Y: libraryCategoryRect.Y + 6, W: libraryCategoryRect.W - 12, H: float64(weaponTabs) * 32}
@@ -260,7 +251,7 @@ func (g *Game) buildGunLibraryWeapons(ctx *uiCtx) {
 	}
 	category := g.gunLibraryWeaponCategory()
 	if ctx.drawing() {
-		uiParagraph(ctx.dst, "Locked guns are unlocked by the Gun Mayhem 1 campaign.", false, uiSizeHint, uiTextMuted,
+		uiParagraph(ctx.dst, tr("lib.locked_note"), false, uiSizeHint, uiTextMuted,
 			libraryCategoryRect.X+10, listRect.Y+listRect.H+22, libraryCategoryRect.W-20, 17, 5)
 	}
 
@@ -272,7 +263,7 @@ func (g *Game) buildGunLibraryWeapons(ctx *uiCtx) {
 		locked := !g.gunUnlocked(gun)
 		body := weaponStatsLine(gun)
 		if locked {
-			body = "Locked: complete Gun Mayhem 1 campaign levels to unlock it."
+			body = tr("lib.locked.info")
 		}
 		if ctx.Tile(id, libraryGridTile(libraryGridRect, 4, 5, i), strings.ToUpper(weaponDisplayName(gun)), uiTileOpts{
 			Selected: g.gunLibrarySelected == gun, Disabled: locked, Locked: locked,
@@ -297,8 +288,8 @@ func (g *Game) buildGunLibraryWeapons(ctx *uiCtx) {
 		}
 	}
 	pages := organizedGunLibraryPageCount(category)
-	if d := ctx.Stepper("lib.page", libraryPageRect, fmt.Sprintf("PAGE %d / %d", g.gunLibraryPage+1, pages), pages > 1, pages > 1, false,
-		"PAGE", "PAGE UP / PAGE DOWN or the mouse wheel also turn pages."); d != 0 {
+	if d := ctx.Stepper("lib.page", libraryPageRect, trf("lib.page", "page", g.gunLibraryPage+1, "pages", pages), pages > 1, pages > 1, false,
+		tr("lib.page.title"), tr("lib.page.info")); d != 0 {
 		g.changeGunLibraryPage(d)
 	}
 	g.drawGunLibraryWeaponInfo(ctx, shown)
@@ -311,8 +302,8 @@ func (g *Game) drawGunLibraryWeaponInfo(ctx *uiCtx, gun int) {
 	r := libraryInfoRect
 	uiFillRound(ctx.dst, r, 6, uiInk700)
 	if gun == 0 || !isGunLibraryGunNumber(gun) {
-		uiText(ctx.dst, "SELECT A WEAPON", true, uiSizeSection, uiTextLight, r.X+14, r.Y+30, uiAlignLeft)
-		uiParagraph(ctx.dst, "Pick a weapon to see its stats, then TEST it on the range.", false, uiSizeBody, uiTextMuted, r.X+14, r.Y+62, r.W-28, 19, 4)
+		uiText(ctx.dst, tr("lib.select_weapon"), true, uiSizeSection, uiTextLight, r.X+14, r.Y+30, uiAlignLeft)
+		uiParagraph(ctx.dst, tr("lib.select_weapon.info"), false, uiSizeBody, uiTextMuted, r.X+14, r.Y+62, r.W-28, 19, 4)
 		return
 	}
 	art := Rect{X: r.X + 10, Y: r.Y + 10, W: r.W - 20, H: 96}
@@ -323,9 +314,9 @@ func (g *Game) drawGunLibraryWeaponInfo(ctx *uiCtx, gun int) {
 	y += 22
 	sub := gunLibraryCategoryLabel(gun)
 	if !g.gunUnlocked(gun) {
-		sub += "  /  LOCKED"
+		sub += "  /  " + tr("common.locked")
 	} else if gun == g.gunLibrarySelected {
-		sub += "  /  SELECTED"
+		sub += "  /  " + tr("lib.selected")
 	}
 	uiText(ctx.dst, sub, true, uiSizeHint, uiOrange, r.X+14, y, uiAlignLeft)
 	y += 26
@@ -342,15 +333,15 @@ func gunLibraryCategoryLabel(gun int) string {
 	if spec, ok := developedWeaponSpec(gun); ok {
 		category = spec.Category
 		if category == DevelopedCategoryMelee {
-			return "MELEE"
+			return tr("lib.cat.melee")
 		}
 	}
 	for _, tab := range organizedGunLibraryTabs {
 		if tab.category == category && !tab.throwables && tab.category != 0 {
-			return tab.label
+			return tr(tab.label)
 		}
 	}
-	return "WEAPON"
+	return tr("lib.cat.weapon")
 }
 
 // ---------------------------------------------------------------------------
@@ -365,8 +356,8 @@ func (g *Game) buildGunLibraryThrowables(ctx *uiCtx) {
 	for kind := 0; kind < throwableTypeCount; kind++ {
 		kind := kind
 		id := fmt.Sprintf("lib.throw.%d", kind)
-		if ctx.Tile(id, libraryGridTile(libraryWideGridRect, 4, rows, kind), strings.ToUpper(throwableName(kind)), uiTileOpts{
-			Selected: kind == selected, InfoTitle: strings.ToUpper(throwableName(kind)), InfoBody: throwableLoadoutDescription(kind),
+		if ctx.Tile(id, libraryGridTile(libraryWideGridRect, 4, rows, kind), strings.ToUpper(throwableDisplayName(kind)), uiTileOpts{
+			Selected: kind == selected, InfoTitle: strings.ToUpper(throwableDisplayName(kind)), InfoBody: throwableLoadoutDescription(kind),
 			Art: func(dst *ebiten.Image, inner Rect) { g.drawThrowableArt(dst, kind, inner) },
 		}) {
 			g.gunLibraryThrowableSelected = kind
@@ -386,13 +377,13 @@ func (g *Game) buildGunLibraryThrowables(ctx *uiCtx) {
 	g.drawThrowableArt(ctx.dst, shown, uiInset(art, 8))
 	p := throwableProfileFor(shown)
 	y := art.Y + art.H + 22
-	uiText(ctx.dst, uiFit(strings.ToUpper(p.Name), true, uiSizeSection, r.W-28), true, uiSizeSection, uiTextLight, r.X+14, y, uiAlignLeft)
+	uiText(ctx.dst, uiFit(strings.ToUpper(throwableDisplayName(shown)), true, uiSizeSection, r.W-28), true, uiSizeSection, uiTextLight, r.X+14, y, uiAlignLeft)
 	y += 22
-	uiText(ctx.dst, throwableBehaviorLabel(shown), true, uiSizeHint, uiOrange, r.X+14, y, uiAlignLeft)
+	uiText(ctx.dst, throwableBehaviorDisplay(shown), true, uiSizeHint, uiOrange, r.X+14, y, uiAlignLeft)
 	y += 26
-	rowsText := [][2]string{{"FUSE", fmt.Sprintf("%.1f S", float64(p.Fuse)/30)}, {"RADIUS", fmt.Sprintf("%.0f", p.Radius)}}
+	rowsText := [][2]string{{tr("lib.fuse"), trf("lib.fuse.value", "s", fmt.Sprintf("%.1f", float64(p.Fuse)/30))}, {tr("lib.radius"), fmt.Sprintf("%.0f", p.Radius)}}
 	if p.Behavior == throwableBehaviorExplode {
-		rowsText = append(rowsText, [2]string{"PUSH", fmt.Sprintf("%.0f", p.HorizontalPush)})
+		rowsText = append(rowsText, [2]string{tr("lo.stats.push"), fmt.Sprintf("%.0f", p.HorizontalPush)})
 	}
 	for _, row := range rowsText {
 		uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMuted, r.X+14, y, uiAlignLeft)
@@ -400,7 +391,7 @@ func (g *Game) buildGunLibraryThrowables(ctx *uiCtx) {
 		y += 20
 	}
 	left := int((r.Y + r.H - 8 - y) / 17)
-	uiParagraph(ctx.dst, throwableLoadoutDescription(shown)+" TEST starts the range with 30 of them.", false, uiSizeHint, uiTextMuted, r.X+14, y+6, r.W-28, 17, left)
+	uiParagraph(ctx.dst, throwableLoadoutDescription(shown)+" "+tr("lib.throw.test_note"), false, uiSizeHint, uiTextMuted, r.X+14, y+6, r.W-28, 17, left)
 }
 
 // ---------------------------------------------------------------------------
@@ -431,11 +422,11 @@ func (g *Game) buildGunLibraryGear(ctx *uiCtx) {
 	body := abilityDescription(shown)
 	switch {
 	case shown == abilityFlashGoggles || shown == abilityThermalGoggles || shown == abilityGasMask:
-		body += " Gear: worn instead of your hat."
+		body += " " + tr("lo.gear.worn_hat")
 	case shown == abilityKevlar:
-		body += " Gear: a vest over your shirt."
+		body += " " + tr("lo.gear.vest")
 	}
-	g.drawGunLibraryIconInfo(ctx, abilityName(shown), "ABILITY / GEAR", body+" Pick it in a player's LOADOUT.", func(dst *ebiten.Image, r Rect) {
+	g.drawGunLibraryIconInfo(ctx, abilityName(shown), tr("lib.gear.sub"), body+" "+tr("lib.gear.pick"), func(dst *ebiten.Image, r Rect) {
 		drawAbilityArt(dst, shown, r, 1)
 	})
 }
@@ -447,7 +438,7 @@ func (g *Game) buildGunLibraryPowerups(ctx *uiCtx) {
 		kind := kind
 		id := fmt.Sprintf("lib.power.%d", kind)
 		if ctx.Tile(id, libraryGridTile(libraryWideGridRect, 5, 2, kind), powerupName(kind), uiTileOpts{
-			Selected: g.gunLibraryGear == kind, InfoTitle: powerupName(kind), InfoBody: gunLibraryPowerupInfo[kind],
+			Selected: g.gunLibraryGear == kind, InfoTitle: powerupName(kind), InfoBody: powerupDescription(kind),
 			Art: func(dst *ebiten.Image, inner Rect) { g.drawGunLibraryPowerupIcon(dst, kind, inner) },
 		}) {
 			g.gunLibraryGear = kind
@@ -459,11 +450,11 @@ func (g *Game) buildGunLibraryPowerups(ctx *uiCtx) {
 	if !ctx.drawing() || shown < 0 {
 		return
 	}
-	sub := "CRATE POWERUP"
-	body := gunLibraryPowerupInfo[shown]
+	sub := tr("lib.pwr.crate")
+	body := powerupDescription(shown)
 	if shown >= powerupAkimbo {
-		sub = "NEW POWERUP"
-		body += " Drops when the developed arsenal is in the crate pool (Custom Game, EXTRA campaign)."
+		sub = tr("lib.pwr.new")
+		body += " " + tr("lib.pwr.new_info")
 	}
 	g.drawGunLibraryIconInfo(ctx, powerupName(shown), sub, body, func(dst *ebiten.Image, r Rect) {
 		g.drawGunLibraryPowerupIcon(dst, shown, r)

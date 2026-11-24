@@ -19,7 +19,7 @@ var (
 	arsenal2ArtMu      sync.Mutex
 	arsenal2WeaponArt  = map[int]*SourceRaster{}
 	arsenal2PowerupArt = map[int]*SourceRaster{}
-	arsenal2NameArt    = map[int]*SourceRaster{}
+	arsenal2NameArt    = map[string]*SourceRaster{} // by label: one per language
 	harpoonBoltImage   *ebiten.Image
 	thermalShimmerBuf  *ebiten.Image
 	thermalOutlineBuf  *ebiten.Image
@@ -522,13 +522,13 @@ func arsenal2PowerupNameRaster(kind int) *SourceRaster {
 	}
 	arsenal2ArtMu.Lock()
 	defer arsenal2ArtMu.Unlock()
-	if r, ok := arsenal2NameArt[kind]; ok {
+	label := powerupName(kind)
+	if r, ok := arsenal2NameArt[label]; ok {
 		return r
 	}
-	label := powerupName(kind)
 	face, err := sourceHUDFaceForText(22, label)
 	if err != nil || face == nil {
-		arsenal2NameArt[kind] = nil
+		arsenal2NameArt[label] = nil
 		return nil
 	}
 	w := font.MeasureString(face, label).Ceil() + 8
@@ -540,7 +540,7 @@ func arsenal2PowerupNameRaster(kind int) *SourceRaster {
 	}
 	ebitentext.Draw(img, label, face, 4, base, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff})
 	r := &SourceRaster{Image: img, Bounds: Rect{X: -float64(w) / 2, Y: -float64(h) / 2, W: float64(w), H: float64(h)}}
-	arsenal2NameArt[kind] = r
+	arsenal2NameArt[label] = r
 	return r
 }
 

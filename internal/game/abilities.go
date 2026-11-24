@@ -127,53 +127,47 @@ func abilityFromMenuNumber(number int) (int, bool) {
 	return list[number-1], true
 }
 
-func abilityName(n int) string {
-	switch n {
-	case abilityNone:
-		return "NONE"
-	case abilityDash:
-		return "DASH"
-	case abilityAnchor:
-		return "ANCHOR"
-	case abilityTripleJump:
-		return "TRIPLE JUMP"
-	case abilityHeavy:
-		return "HEAVY"
-	case abilityLight:
-		return "LIGHT"
-	case abilityShield:
-		return "SHIELD"
-	case abilityGrenadier:
-		return "GRENADIER"
-	case abilityScavenger:
-		return "SCAVENGER"
-	case abilityFlashGoggles:
-		return "FLASH GOGGLES"
-	case abilityThermalGoggles:
-		return "THERMAL GOGGLES"
-	case abilityGasMask:
-		return "GAS MASK"
-	case abilityKevlar:
-		return "KEVLAR"
-	case abilityBallisticShield:
-		return "BALLISTIC SHIELD"
-	case abilityRandom:
-		return "RANDOM"
+// abilityKeys are the i18n keys of the abilities (ability.<key>.name /
+// .short / .desc in i18n/en.arsenal.json), indexed by ability id.
+var abilityKeys = [abilityCount]string{
+	abilityNone:            "none",
+	abilityDash:            "dash",
+	abilityAnchor:          "anchor",
+	abilityTripleJump:      "triple_jump",
+	abilityHeavy:           "heavy",
+	abilityLight:           "light",
+	abilityShield:          "shield",
+	abilityGrenadier:       "grenadier",
+	abilityScavenger:       "scavenger",
+	abilityFlashGoggles:    "flash_goggles",
+	abilityThermalGoggles:  "thermal_goggles",
+	abilityGasMask:         "gas_mask",
+	abilityKevlar:          "kevlar",
+	abilityBallisticShield: "ballistic_shield",
+}
+
+// abilityKey is the i18n key of an ability ("" when unknown).
+func abilityKey(n int) string {
+	if n == abilityRandom {
+		return "random"
 	}
-	return "ABILITY"
+	if n >= 0 && n < abilityCount {
+		return abilityKeys[n]
+	}
+	return ""
+}
+
+func abilityName(n int) string {
+	if key := abilityKey(n); key != "" {
+		return tr("ability." + key + ".name")
+	}
+	return tr("ability.generic.name")
 }
 
 // abilityShortName fits the HUD badge.
 func abilityShortName(n int) string {
-	switch n {
-	case abilityTripleJump:
-		return "3-JUMP"
-	case abilityFlashGoggles:
-		return "FLASH G."
-	case abilityThermalGoggles:
-		return "THERMAL"
-	case abilityBallisticShield:
-		return "B.SHIELD"
+	if key := abilityKey(n); key != "" && n != abilityNone && n != abilityRandom {
+		return tr("ability." + key + ".short")
 	}
 	return abilityName(n)
 }
@@ -184,39 +178,17 @@ func framesAsSeconds(frames int) string {
 }
 
 func abilityDescription(n int) string {
+	key := abilityKey(n)
 	switch n {
-	case abilityNone:
-		return "No ability."
 	case abilityDash:
-		return "Ability key: quick dash (also once in the air). " + framesAsSeconds(dashCooldownFrames) + " s cooldown."
+		return trf("ability.dash.desc", "s", framesAsSeconds(dashCooldownFrames))
 	case abilityAnchor:
-		return "Hold ability key: no knockback, but no moving or shooting. Max " + framesAsSeconds(anchorMaxFrames) + " s."
-	case abilityTripleJump:
-		return "A third, weaker mid-air jump."
-	case abilityHeavy:
-		return "-20% knockback taken. Slower run, lower jump."
-	case abilityLight:
-		return "Faster run, higher jump. +20% knockback taken."
-	case abilityShield:
-		return "Blocks one hit (bullet or blast) per life."
-	case abilityGrenadier:
-		return "+2 throwables at every spawn."
-	case abilityScavenger:
-		return "See what crates hold. Crate weapons get +1/3 ammo."
-	case abilityFlashGoggles:
-		return "Immune to flashbangs."
-	case abilityThermalGoggles:
-		return "See players through smoke and spot invisible players as a heat shimmer."
-	case abilityGasMask:
-		return "Immune to shock gas and tear gas."
-	case abilityKevlar:
-		return "-25% bullet knockback. A bit slower."
-	case abilityBallisticShield:
-		return "Riot shield, always up: front bullets push only 22%. Two-handed guns or akimbo move it to your back. Slower, lower jump."
-	case abilityRandom:
-		return "A random ability every match."
+		return trf("ability.anchor.desc", "s", framesAsSeconds(anchorMaxFrames))
 	}
-	return ""
+	if key == "" {
+		return ""
+	}
+	return tr("ability." + key + ".desc")
 }
 
 // abilityUsesKey reports whether the ability needs the ability key.
