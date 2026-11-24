@@ -70,16 +70,24 @@ func effectHash(a, b int) int {
 
 func (g *Game) playAreaEffectSpawnSounds(before int) {
 	for i := before; i < len(g.areaEffects); i++ {
-		switch g.areaEffects[i].Kind {
-		case areaEffectFlash:
-			g.playRandomExplosionSound()
-		case areaEffectGas:
-			// Shock burst: a loud EMP crack plus the bolt snap of the arcs.
-			g.playSourceSFX("emp.wav", true)
-			g.playSourceSFX("bolt2.wav", false)
-		case areaEffectSmoke, areaEffectTear:
-			g.playSourceSFX("emp.wav", false)
-		}
+		g.sfxFX = g.areaEffects[i].FXTag
+		g.playAreaEffectSpawnSound(g.areaEffects[i].Kind)
+	}
+	g.sfxFX = FXTag{}
+}
+
+// playAreaEffectSpawnSound is the sound of a cloud or flash of kind kind
+// going off (an online guest plays it for its own predicted throws too).
+func (g *Game) playAreaEffectSpawnSound(kind int) {
+	switch kind {
+	case areaEffectFlash:
+		g.playRandomExplosionSound()
+	case areaEffectGas:
+		// Shock burst: a loud EMP crack plus the bolt snap of the arcs.
+		g.playSourceSFX("emp.wav", true)
+		g.playSourceSFX("bolt2.wav", false)
+	case areaEffectSmoke, areaEffectTear:
+		g.playSourceSFX("emp.wav", false)
 	}
 }
 

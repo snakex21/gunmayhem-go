@@ -92,6 +92,7 @@ type AreaEffect struct {
 	MaxLife   int     `cbor:",omitempty"`
 	Frame     int     `cbor:",omitempty"`
 	Dead      bool    `cbor:",omitempty"`
+	FXTag             // the throw that spawned it (protocol 31)
 }
 
 // All durations below are simulation ticks at TicksPerSecond (30).

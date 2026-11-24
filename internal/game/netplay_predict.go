@@ -46,6 +46,15 @@ const (
 	// netPredictSmoothKeep is the part of a small correction still shown
 	// one tick later (0.5 -> ~90 % hidden after 3 ticks / 100 ms).
 	netPredictSmoothKeep = 0.5
+	// netPredictBlendMaxStep / netPredictBlendMinShare: a larger correction
+	// (after a TCP stall, typically 10-45 px) is blended out at no more than
+	// netPredictBlendMaxStep px per tick unless that is less than
+	// netPredictBlendMinShare of what is left. With the plain halving a
+	// 40 px correction slid the character 20 px in one tick (measured over
+	// seeds 1-12: up to 21 px per tick); now it slides at most 7 px per tick
+	// and is 90 % gone in ~10 ticks. Small ones still halve each tick.
+	netPredictBlendMaxStep  = 5.0
+	netPredictBlendMinShare = 0.18
 )
 
 type netPredictInput struct {
@@ -197,10 +206,15 @@ func predictStepFX(p *Player, in PlayerInputState, env *netPredictEnv, fx *netPr
 		fx.add(p, shot, bullets, shells, flashes)
 	}
 	p.PendingSounds = p.PendingSounds[:0]
-	// Grenade wind-up (the charge indicator); a thrown grenade itself is
-	// the host's, so it goes to a scratch list.
+	// Grenade wind-up (the charge indicator) and release: a throwable
+	// released here goes to fx (the guest shows its own throws until the
+	// host's arrive, netplay_blast_predict.go).
 	var grenades []Grenade
+	throws := p.ThrowsMade
 	updateGrenadeInput(p, &grenades)
+	if fx != nil {
+		fx.addThrows(p, throws, grenades)
+	}
 	p.advanceLegTimelines(env.leg1, env.leg2)
 	p.advanceHeadTimeline(env.head)
 	p.updateSourceVisualState()
@@ -256,7 +270,8 @@ func (p *netPredictor) replayFX(pl *Player, ph *netPredictPhase, from, to uint32
 // frame is late repeats the previous one and does not acknowledge it
 // (netInputReplay.takeAt): the snapshot then already contains those repeated
 // steps. When the late frames arrive, the host skips the ones the repeated
-// input covers (settleRepeats). The guest does the same here so that its
+// input covers (settleRepeats; past netInputRepeatFireGrace repeats without
+// the trigger). The guest does the same here so that its
 // prediction stays on the host's track during a stall: the snapshot ticks
 // since the acknowledgement last moved are the repeated steps, frame ack holds
 // the repeated input, and repeats of a player standing still with no keys are
@@ -280,7 +295,10 @@ func (p *netPredictor) skipRepeated(base *Player, baseTick, ack, latest uint32, 
 		if in.seq <= from {
 			continue
 		}
-		if in.seq != from+1 || in.seq > latest || int64(from-ack) >= repeats || in.bits&^a != 0 {
+		if in.seq != from+1 || in.seq > latest || int64(from-ack) >= repeats {
+			break
+		}
+		if in.bits&^netInputRepeated(a, int(from-ack)) != 0 {
 			break
 		}
 		from = in.seq
@@ -427,8 +445,7 @@ func (p *netPredictor) predict(base Player, baseTick, ack, latest uint32, env ne
 		p.holdForward = false
 	}
 	p.stats.offset = math.Hypot(p.offX, p.offY)
-	p.offX *= netPredictSmoothKeep
-	p.offY *= netPredictSmoothKeep
+	p.offX, p.offY = netPredictBlend(p.offX, p.offY)
 	if math.Abs(p.offX) < 0.05 {
 		p.offX = 0
 	}
@@ -491,6 +508,7 @@ func (g *Game) applyNetPrediction(latest uint32) {
 	}
 	env := netPredictEnv{arena: arena, noDrop: g.zombieNoDropAreas(), clock: clock}
 	g.netShots.noteBase(&base, ack, arena)
+	g.netShots.own = g.netplay.ownFX(id, g.netShots.own)
 	g.netPredict.fx = &g.netShots.fx
 	if g.assets != nil {
 		env.leg1, env.leg2 = len(g.assets.Leg1Timeline), len(g.assets.Leg2Timeline)
@@ -588,4 +606,16 @@ func holdNoReverse(off, shown, lastShown, lastDrawn float64) float64 {
 		return lastDrawn - shown
 	}
 	return off
+}
+
+// netPredictBlend is the display offset one tick later (see
+// netPredictBlendMaxStep).
+func netPredictBlend(offX, offY float64) (float64, float64) {
+	d := math.Hypot(offX, offY)
+	if d == 0 {
+		return 0, 0
+	}
+	step := math.Max(math.Min(d*(1-netPredictSmoothKeep), netPredictBlendMaxStep), d*netPredictBlendMinShare)
+	k := (d - step) / d
+	return offX * k, offY * k
 }

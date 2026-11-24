@@ -56,6 +56,7 @@ type Player struct {
 	Kills             int         `cbor:",omitempty"`
 	Deaths            int         `cbor:",omitempty"`
 	ShotsFired        int         `cbor:",omitempty"`
+	ThrowsMade        int         `cbor:",omitempty"` // throwables released, numbering them (FXTag.ThrowNo, protocol 31)
 	HitsLanded        int         `cbor:",omitempty"`
 	CratesCollected   int         `cbor:",omitempty"`
 	PowerupsCollected int         `cbor:",omitempty"`

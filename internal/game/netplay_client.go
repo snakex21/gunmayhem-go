@@ -244,8 +244,9 @@ func (s *netplaySession) queueClientSFX(events []netSFXEvent) {
 		if !validSFXRate(ev.Rate) {
 			ev.Rate = 0 // a rate this build does not use plays at normal speed
 		}
-		if ev.ShotNo < 0 || ev.Shooter < 0 || ev.Shooter > maxOnlinePlayers {
-			ev.Shooter, ev.ShotNo = 0, 0 // not a guest's shot: always played
+		if ev.ShotNo < 0 || ev.ThrowNo < 0 || ev.Shooter < 0 || ev.Shooter > maxOnlinePlayers {
+			// Not a guest's shot or throw: always played.
+			ev.Shooter, ev.ShotNo, ev.ThrowNo, ev.Blast = 0, 0, 0, false
 		}
 		s.sfxPending = append(s.sfxPending, ev)
 	}

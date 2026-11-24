@@ -102,6 +102,9 @@ type Grenade struct {
 	FreePass       bool
 	HitGround      bool
 	Dead           bool
+	// FXTag (protocol 31): the player and throw (Player.ThrowsMade) that
+	// released it; everything it sets off carries the same tag.
+	FXTag
 }
 
 type FirePatch struct {
@@ -110,11 +113,13 @@ type FirePatch struct {
 	Life    int
 	Frame   int
 	Dead    bool
+	FXTag   // the throw that lit it (protocol 31)
 }
 
 type Explosion struct {
-	X, Y float64
-	Life int
+	X, Y  float64
+	Life  int
+	FXTag // the shot or throw that set it off (protocol 31)
 }
 
 type DynamiteEffect struct {
@@ -126,6 +131,7 @@ type DynamiteEffect struct {
 	Alpha    float64
 	Fresh    bool
 	Dead     bool
+	FXTag    // sparks of a throw (protocol 31)
 }
 
 func updateGrenadeInput(p *Player, grenades *[]Grenade) {
@@ -163,6 +169,10 @@ func updateGrenadeInput(p *Player, grenades *[]Grenade) {
 		thrown := throwSpawnGrenade(p.X, p.Y, p.Facing, p.GrenadePower, p.ThrowableType)
 		thrown.RotSpeed = rot
 		thrown.OwnerID = p.scoreOwnerID()
+		p.ThrowsMade++
+		if !p.IsDouble {
+			thrown.FXTag = FXTag{ShooterID: p.ID, ThrowNo: p.ThrowsMade}
+		}
 		*grenades = append(*grenades, thrown)
 		p.Grenades--
 		// Throw follow-through: the off hand snaps forward and the regular
@@ -221,51 +231,9 @@ func updateGrenadesWithAreas(arena Map, grenades []Grenade, players []*Player, e
 		}
 		goesOff, impact := grenadeGoesOff(arena, g, profile, previousX, previousY)
 		if goesOff {
-			switch profile.Behavior {
-			case throwableBehaviorShock:
-				g.Dead = true
-				spawnGasCloud(g, areas)
-				applyShockBurst(g.X, g.Y-shockCloudLift, g.OwnerID, players)
-				spawnMolotovSparks(dynamite, g.X, g.Y-6, 8)
-				continue
-			case throwableBehaviorFlash:
-				g.Dead = true
-				detonateFlashbang(arena, g, players, areas)
-				continue
-			case throwableBehaviorSmoke:
-				g.Dead = true
-				spawnSmokeCloud(g, areas)
-				spawnMolotovSparks(dynamite, g.X, g.Y-6, 4)
-				continue
-			case throwableBehaviorTearGas:
-				g.Dead = true
-				spawnTearGasCloud(g, areas)
-				spawnMolotovSparks(dynamite, g.X, g.Y-6, 4)
-				continue
-			}
-			if profile.Behavior == throwableBehaviorIgnite {
-				molotovImpact := impact
-				g.Dead = true
-				if !molotovImpact {
-					// Fuse ran out in mid-air: the burning bottle drops to the
-					// nearest surface below. With no surface in reach it fizzles
-					// instead of leaving a fire patch floating in the sky.
-					surfaceY, ok := molotovSurfaceBelow(arena, g.X, g.Y, molotovTimeoutDrop)
-					if !ok {
-						spawnMolotovSparks(dynamite, g.X, g.Y, 4)
-						continue
-					}
-					g.Y = surfaceY
-				}
-				if spawnMolotovFire(arena, g, players, fire) {
-					spawnMolotovSparks(dynamite, g.X, g.Y-6, 9)
-				}
-				continue
-			}
-			explodeGrenade(g, players)
-			*blast = append(*blast, spawnGrenadeBlastEffects(g.X, g.Y-20)...)
-			*explosions = append(*explosions, Explosion{X: g.X, Y: g.Y - 20, Life: 18})
-			g.Dead = true
+			marks := markFXLists(explosions, dynamite, blast, fire, areas)
+			detonateThrowable(arena, g, profile, impact, players, explosions, dynamite, blast, fire, areas)
+			marks.tag(g.FXTag, explosions, dynamite, blast, fire, areas)
 			continue
 		}
 
@@ -273,6 +241,55 @@ func updateGrenadesWithAreas(arena Map, grenades []Grenade, players []*Player, e
 			g.Dead = true
 		}
 	}
+}
+
+// detonateThrowable sets off g (its fuse ran out or it struck the ground).
+func detonateThrowable(arena Map, g *Grenade, profile throwableProfile, impact bool, players []*Player, explosions *[]Explosion, dynamite *[]DynamiteEffect, blast *[]BlastEffect, fire *[]FirePatch, areas *[]AreaEffect) {
+	switch profile.Behavior {
+	case throwableBehaviorShock:
+		g.Dead = true
+		spawnGasCloud(g, areas)
+		applyShockBurst(g.X, g.Y-shockCloudLift, g.OwnerID, players)
+		spawnMolotovSparks(dynamite, g.X, g.Y-6, 8)
+		return
+	case throwableBehaviorFlash:
+		g.Dead = true
+		detonateFlashbang(arena, g, players, areas)
+		return
+	case throwableBehaviorSmoke:
+		g.Dead = true
+		spawnSmokeCloud(g, areas)
+		spawnMolotovSparks(dynamite, g.X, g.Y-6, 4)
+		return
+	case throwableBehaviorTearGas:
+		g.Dead = true
+		spawnTearGasCloud(g, areas)
+		spawnMolotovSparks(dynamite, g.X, g.Y-6, 4)
+		return
+	}
+	if profile.Behavior == throwableBehaviorIgnite {
+		molotovImpact := impact
+		g.Dead = true
+		if !molotovImpact {
+			// Fuse ran out in mid-air: the burning bottle drops to the
+			// nearest surface below. With no surface in reach it fizzles
+			// instead of leaving a fire patch floating in the sky.
+			surfaceY, ok := molotovSurfaceBelow(arena, g.X, g.Y, molotovTimeoutDrop)
+			if !ok {
+				spawnMolotovSparks(dynamite, g.X, g.Y, 4)
+				return
+			}
+			g.Y = surfaceY
+		}
+		if spawnMolotovFire(arena, g, players, fire) {
+			spawnMolotovSparks(dynamite, g.X, g.Y-6, 9)
+		}
+		return
+	}
+	explodeGrenade(g, players)
+	*blast = append(*blast, spawnGrenadeBlastEffects(g.X, g.Y-20)...)
+	*explosions = append(*explosions, Explosion{X: g.X, Y: g.Y - 20, Life: 18})
+	g.Dead = true
 }
 
 // stepGrenadeFlight advances one live throwable by one frame of flight: spin,
@@ -297,7 +314,9 @@ func stepGrenadeFlight(arena Map, g *Grenade, dynamite *[]DynamiteEffect) (previ
 	dirX := math.Cos((g.Rotation-90)*math.Pi/180) * 25
 	dirY := math.Sin((g.Rotation-90)*math.Pi/180) * 25
 	if dynamite != nil && normalizedThrowableType(g.Type) == ThrowableDynamite {
-		*dynamite = append(*dynamite, newDynamiteEffect(g.X+dirX, g.Y+dirY))
+		spark := newDynamiteEffect(g.X+dirX, g.Y+dirY)
+		spark.FXTag = g.FXTag
+		*dynamite = append(*dynamite, spark)
 	}
 	previousX, previousY = g.X, g.Y
 	g.X += g.VX

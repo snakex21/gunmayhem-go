@@ -37,7 +37,11 @@ const (
 	// 30: guest shot prediction: Bullet/Shell/MuzzleFlash.ShooterID+ShotNo
 	// and netSFXEvent.Shooter/ShotNo tag a player's shots, so a guest
 	// replaces the shots it already showed itself with the host's.
-	netplayProtocolVersion = 30
+	// 31: guest prediction of its own explosions and throws: FXTag
+	// (ShooterID/ShotNo/ThrowNo) on Grenade, Explosion, BlastEffect,
+	// DynamiteEffect, FirePatch and AreaEffect, Player.ThrowsMade and
+	// netSFXEvent.ThrowNo/Blast (netplay_blast_predict.go).
+	netplayProtocolVersion = 31
 	maxOnlinePlayers       = 4
 )
 
@@ -94,6 +98,11 @@ type netSFXEvent struct {
 	// ShotNo (Bullet.ShotNo). The shooting guest has already played it.
 	Shooter int `cbor:",omitempty"`
 	ShotNo  int `cbor:",omitempty"`
+	// ThrowNo / Blast (protocol 31): Blast marks the sound of what player
+	// Shooter's shot ShotNo or throw ThrowNo set off (explosion, cloud,
+	// fire); a guest that showed that detonation itself skips it.
+	ThrowNo int  `cbor:",omitempty"`
+	Blast   bool `cbor:",omitempty"`
 	// Zone (host only, never sent): 0 for every peer, z+1 only for peers
 	// that view zone z of a multi-zone zombie match.
 	Zone int `net:"-"`

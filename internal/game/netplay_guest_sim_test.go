@@ -81,6 +81,8 @@ func runGuestGameSim(t *testing.T, cfg guestSimConfig) guestSimResult {
 	}
 	hostNext, clientNext := 0.0, 7.0
 	sfxShots := 0
+	var sfxSeq uint64
+	sfxBooms := map[[3]int]bool{} // kind, shot, throw
 	hostTick := 0
 	end := float64(cfg.ticks) * simTickMS
 	for now := 0.0; now < end; now += 0.5 {
@@ -119,9 +121,30 @@ func runGuestGameSim(t *testing.T, cfg guestSimConfig) guestSimResult {
 					if pl.ID == 2 && !pl.IsDouble {
 						for sfxShots < pl.ShotsFired {
 							sfxShots++
-							s.queueClientSFX([]netSFXEvent{{Seq: uint64(sfxShots), Name: "gun.wav", Shooter: 2, ShotNo: sfxShots}})
+							sfxSeq++
+							s.queueClientSFX([]netSFXEvent{{Seq: sfxSeq, Name: "gun.wav", Shooter: 2, ShotNo: sfxShots}})
 						}
 					}
+				}
+				// The sound of what player 2's shots and throws set off (one
+				// per detonation and kind of effect), tagged like the host's.
+				boom := func(kind int, tag FXTag) {
+					key := [3]int{kind, tag.ShotNo, tag.ThrowNo}
+					if !tag.of(2) || sfxBooms[key] {
+						return
+					}
+					sfxBooms[key] = true
+					sfxSeq++
+					s.queueClientSFX([]netSFXEvent{{Seq: sfxSeq, Name: "boom.wav", Shooter: 2, ShotNo: tag.ShotNo, ThrowNo: tag.ThrowNo, Blast: true}})
+				}
+				for _, e := range d.state.Explosions {
+					boom(netBoomExplosion, e.FXTag)
+				}
+				for _, a := range d.state.AreaEffects {
+					boom(netBoomArea, a.FXTag)
+				}
+				for _, f := range d.state.FirePatches {
+					boom(netBoomFire, f.FXTag)
 				}
 				s.playout.push(d.tick, d.state)
 				s.stateMu.Lock()

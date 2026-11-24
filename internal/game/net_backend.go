@@ -370,6 +370,16 @@ func (o *netplayOutbox) Next(stop, sessionDone <-chan struct{}) (netWireMessage,
 	if o == nil {
 		return netWireMessage{}, false
 	}
+	// Input first: a frame that lets go of the trigger must reach the host
+	// as early as possible (the host stops repeating a trigger soon after
+	// its input runs late, netInputRepeatFireGrace). Each input message
+	// repeats the last netInputHistoryFrames frames, so one that is
+	// replaced in the lane before it is written loses nothing.
+	select {
+	case msg := <-o.input:
+		return msg, true
+	default:
+	}
 	select {
 	case msg := <-o.control:
 		return msg, true

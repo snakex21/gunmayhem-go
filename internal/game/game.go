@@ -194,6 +194,9 @@ type Game struct {
 	// sfxShot (shooter ID, shot number) tags the gun sound of a player's
 	// shot for online guests (netSFXEvent.Shooter/ShotNo).
 	sfxShot [2]int
+	// sfxFX tags the sound of what a player's shot or throw set off
+	// (netSFXEvent.Blast).
+	sfxFX FXTag
 
 	// arenagamedata2 defaults used by the source Options screen.
 	musicOn                 bool
@@ -736,7 +739,9 @@ func (g *Game) simulateArenaTick(primary bool) {
 		g.playSourceSFX("bolt1.wav", false)
 	}
 	if len(g.blastFX) > projectileBlastBefore {
+		g.sfxFX = firstFXTag(g.blastFX[projectileBlastBefore:])
 		g.playRandomExplosionSound()
+		g.sfxFX = FXTag{}
 	}
 	hitsAfter := 0
 	for _, p := range targets {
@@ -764,7 +769,9 @@ func (g *Game) simulateArenaTick(primary bool) {
 	blastKnockback := beginAbilityKnockbackWindow(targets)
 	updateGrenadesWithAreas(runtimeArena, g.grenades, targets, &g.explosions, &g.dynamiteFX, &g.blastFX, &g.firePatches, &g.areaEffects)
 	if len(g.firePatches) > firePatchesBefore {
+		g.sfxFX = firstFXTag(g.firePatches[firePatchesBefore:])
 		g.playSourceSFXGain("dev_flame.wav", true, 1.6) // Molotov bottle bursting into flame
+		g.sfxFX = FXTag{}
 	}
 	g.playAreaEffectSpawnSounds(areaEffectsBefore)
 	g.updateAIFlashbangAwareness()
@@ -785,7 +792,9 @@ func (g *Game) simulateArenaTick(primary bool) {
 		}
 	}
 	if len(g.blastFX) > blastBefore {
+		g.sfxFX = firstFXTag(g.blastFX[blastBefore:])
 		g.playRandomExplosionSound()
+		g.sfxFX = FXTag{}
 	}
 	// Root frame10 attaches the campaign-level-5 falling grenade after the
 	// ordinary player/grenade updates; it begins moving on the following tick.

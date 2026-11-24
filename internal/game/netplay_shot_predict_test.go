@@ -96,6 +96,14 @@ func TestGuestFirePressesNotLostOverLatency(t *testing.T) {
 						if sc.name == "held" {
 							lower = want - extra
 						}
+						if sc.name == "rapid taps" {
+							// Taps on the late frames of a stall come after
+							// repeats without the trigger (netInputRepeatFireGrace):
+							// the stall gives the gun extra cooldown time, so a
+							// pistol tapped faster than it fires can gain a round
+							// per stall (pistol: 32 rounds for 28 locally).
+							extra = max(2, want/6)
+						}
 					}
 					if r.hostShots < lower || r.hostShots > want+extra {
 						t.Errorf("host fired %d shots, the same keys fire %d locally", r.hostShots, want)

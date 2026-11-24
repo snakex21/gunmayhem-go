@@ -817,11 +817,17 @@ func explodeDevelopedProjectileWithDirectHit(b *Bullet, direct *Player, players 
 		p.LastHitBy = b.OwnerID
 		p.HitByGrenade = true
 	}
+	tag := FXTag{}
+	if b.ShotNo > 0 {
+		tag = FXTag{ShooterID: b.ShooterID, ShotNo: b.ShotNo}
+	}
 	if explosions != nil {
-		*explosions = append(*explosions, Explosion{X: b.X, Y: b.Y - 20, Life: 18})
+		*explosions = append(*explosions, Explosion{X: b.X, Y: b.Y - 20, Life: 18, FXTag: tag})
 	}
 	if blast != nil {
+		n := len(*blast)
 		*blast = append(*blast, spawnGrenadeBlastEffects(b.X, b.Y-20)...)
+		tagFXFrom(*blast, n, tag)
 	}
 	b.Dead = true
 }

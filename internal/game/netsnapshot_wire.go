@@ -634,6 +634,19 @@ const (
 	// netInputRepeatMax bounds the repeated ticks remembered for one late
 	// stretch (the silent limit ends a longer one).
 	netInputRepeatMax = 15
+	// netInputRepeatFireGrace: dry ticks a held trigger is repeated for. A
+	// dry tick repeats the last frame (the next one is late), but past this
+	// many in a row it repeats it without the trigger: a trigger let go
+	// during a TCP stall kept firing until the stall ended (measured over
+	// seeds 1-12 at RTT 150 ms, 3 % loss: 25 MAC-11 / 20 AK-12 rounds fired
+	// after the release; grace 2: 6 / 4; grace 1: 1 / 0). One repeated tick
+	// covers a single late frame; held fire has no gaps up to 60 ms of
+	// jitter with grace 0, 1 or 2 (netplay_stall_test.go). Movement keys,
+	// the throwable (a release throws) and the ability (a re-press fires it
+	// again) are repeated as before. A trigger still held when the frames
+	// arrive is not covered by the trigger-less repeats: its frames are
+	// simulated (settleRepeats), so the rounds come late but none is lost.
+	netInputRepeatFireGrace = 1
 )
 
 // netInputButtonMask keeps the seven defined button bits (left, right, up,
@@ -710,10 +723,15 @@ type netInputReplay struct {
 	// appliedSeq (settleRepeats).
 	repeats     uint32
 	idleRepeats uint32
-	queue       []uint8
-	applied     uint8
-	newest      uint8
-	lastRecv    time.Time
+	// rep holds the input each pending repeat used (the trigger is dropped
+	// after netInputRepeatFireGrace); dryRun counts the dry ticks since
+	// the last frame consumed.
+	rep      [netInputRepeatMax]uint8
+	dryRun   int
+	queue    []uint8
+	applied  uint8
+	newest   uint8
+	lastRecv time.Time
 	// dryTicks, forgiven and dropped count events for the F6 overlay and
 	// tests: ticks without a frame, repeated ticks not counted as frames,
 	// and backlog frames dropped.
@@ -788,18 +806,23 @@ func (r *netInputReplay) takeAtGrounded(now time.Time, atRest, grounded bool) ui
 			// or the link stalled): never keep a key held.
 			r.applied = 0
 			r.repeats, r.idleRepeats = 0, 0
-		} else {
-			r.dryTicks++
-			switch {
-			case r.repeats+r.idleRepeats >= netInputRepeatMax:
-			case atRest && r.applied == 0:
-				r.idleRepeats++
-			default:
-				r.repeats++
-			}
+			r.dryRun = 0
+			return 0
 		}
-		return r.applied
+		r.dryTicks++
+		r.dryRun++
+		out := netInputRepeated(r.applied, r.dryRun-1)
+		switch {
+		case r.repeats+r.idleRepeats >= netInputRepeatMax:
+		case atRest && r.applied == 0:
+			r.idleRepeats++
+		default:
+			r.rep[r.repeats] = out
+			r.repeats++
+		}
+		return out
 	}
+	r.dryRun = 0
 	// Running behind (burst after jitter): drop frames that repeat the
 	// current state. They carry no press/release, so no input is lost.
 	// A backlog of up to netInputBacklogKeep frames is normal jitter and is
@@ -845,6 +868,8 @@ func (r *netInputReplay) takeAtGrounded(now time.Time, atRest, grounded bool) ui
 //     skipped, so the acknowledgement jumps over it and stays exact.
 //   - A late frame that presses a new key (a jump or a turn during a stall)
 //     is simulated on its own frame; the repeats left stay extra steps.
+//     A trigger held on after the repeats dropped it (netInputRepeatFireGrace)
+//     counts as a new key: those rounds are fired late, not lost.
 //
 // The old rule counted every repeated tick in the acknowledgement as the
 // next frame before it arrived. When that frame then pressed something, the
@@ -855,11 +880,13 @@ func (r *netInputReplay) takeAtGrounded(now time.Time, atRest, grounded bool) ui
 func (r *netInputReplay) settleRepeats() {
 	r.forgiven += int64(r.idleRepeats)
 	r.idleRepeats = 0
-	covered := func(f uint8) bool { return f&^r.applied == 0 }
-	for r.repeats > 0 && len(r.queue) > 0 && covered(r.queue[0]) {
+	skipped := uint32(0)
+	for skipped < r.repeats && len(r.queue) > 0 && r.queue[0]&^r.rep[skipped] == 0 {
 		r.queue = r.queue[1:]
-		r.repeats--
+		skipped++
 	}
+	copy(r.rep[:], r.rep[skipped:r.repeats])
+	r.repeats -= skipped
 	if r.repeats > 0 && len(r.queue) > 0 {
 		r.forgiven += int64(r.repeats)
 		r.repeats = 0
@@ -871,3 +898,14 @@ func (r *netInputReplay) settleRepeats() {
 func (r *netInputReplay) ackSeq() uint32 {
 	return r.appliedSeq
 }
+
+// netInputRepeated is the input a dry tick repeats: the last frame, without
+// the trigger once dry ticks earlier in the same late stretch already
+// repeated it netInputRepeatFireGrace times (netInputRepeatFireGrace).
+func netInputRepeated(last uint8, earlier int) uint8 {
+	if earlier >= netInputRepeatFireGrace {
+		return last &^ netInputBitShoot
+	}
+	return last
+}
+

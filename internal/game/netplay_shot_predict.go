@@ -72,6 +72,9 @@ type netPredictFX struct {
 	bullets []Bullet
 	shells  []Shell
 	flashes []MuzzleFlash
+	// Throws (netplay_blast_predict.go).
+	throws   []netPredictedThrow
+	grenades []Grenade
 }
 
 func (fx *netPredictFX) begin(after uint32) {
@@ -80,6 +83,8 @@ func (fx *netPredictFX) begin(after uint32) {
 	fx.bullets = fx.bullets[:0]
 	fx.shells = fx.shells[:0]
 	fx.flashes = fx.flashes[:0]
+	fx.throws = fx.throws[:0]
+	fx.grenades = fx.grenades[:0]
 }
 
 // add records one predicted step: the shot (if the step fired) with the
@@ -113,14 +118,15 @@ type netShotRecord struct {
 	rejected    bool // the host did not fire it
 	handover    bool // the host's projectile is shown instead of the guest's
 	lastEmit    int64
-	authSeen    int64 // last guest tick a host copy was in the playout (0: never)
+	authSeen    int64   // last guest tick a host copy was in the playout (0: never)
+	boom        netBoom // what the shot set off (rockets, netplay_blast_predict.go)
 }
 
 // hides reports that the host's copies of this shot are not drawn: the
 // guest drew the shot itself. A rejected shot the host then fired after all
 // (late) is drawn from the host; a handed-over projectile too.
 func (r *netShotRecord) hides() bool {
-	return r.local && !r.handover && !(r.rejected && r.confirmed)
+	return r.local && !r.handover && !(r.rejected && r.confirmed) && r.boom.verdict != netBoomHost
 }
 
 // netShotStats feeds the F6 overlay and the tests.
@@ -128,6 +134,12 @@ type netShotStats struct {
 	local, confirmed, rejected      int
 	soundsLocal, soundsHost, echoes int // echoes: host sounds skipped
 	lastConfirmMS, avgConfirmMS     float64
+	// Own detonations and throws (netplay_blast_predict.go): shown by the
+	// guest, matched with the host's, handed to the host's; their sounds
+	// played by the guest, skipped as host echoes, played from the host.
+	boomsLocal, boomsMatched, boomsHost                         int
+	boomSoundsLocal, boomEchoes, boomSoundsHost                 int
+	throwsLocal, throwsConfirmed, throwsRejected, throwsOffPath int
 }
 
 // netShotPredictor runs on the guest's game thread only.
@@ -141,11 +153,23 @@ type netShotPredictor struct {
 	trails  []InstagibTrailEffect
 	arena   Map
 
+	// Own throws and detonations (netplay_blast_predict.go), and the newest
+	// snapshot's view of them (own).
+	throws     []netThrowRecord
+	grenades   []Grenade
+	explosions []Explosion
+	blasts     []BlastEffect
+	sparks     []DynamiteEffect
+	fires      []FirePatch
+	areas      []AreaEffect
+	own        []netOwnFX
+
 	// The newest snapshot's view of the guest's own player.
-	baseOK                bool
-	baseShots, baseSerial int
-	baseAck               uint32
-	lastBaseShots         int
+	baseOK                     bool
+	baseShots, baseSerial      int
+	baseAck                    uint32
+	lastBaseShots              int
+	baseThrows, lastBaseThrows int
 	// sfxSeq: the newest host sound event looked at (sounds wait in
 	// Game.netClientSFXPending until the next Draw).
 	sfxSeq uint64
@@ -166,6 +190,7 @@ func (s *netShotPredictor) record(no int) *netShotRecord {
 func (s *netShotPredictor) noteBase(base *Player, ack uint32, arena Map) {
 	s.baseOK = true
 	s.baseShots, s.baseSerial, s.baseAck = base.ShotsFired, base.DeathSerial, ack
+	s.baseThrows = base.ThrowsMade
 	s.arena = arena
 }
 
@@ -176,8 +201,17 @@ func (s *netShotPredictor) clear() {
 	s.shells = s.shells[:0]
 	s.flashes = s.flashes[:0]
 	s.trails = s.trails[:0]
+	s.throws = s.throws[:0]
+	s.grenades = s.grenades[:0]
+	s.explosions = s.explosions[:0]
+	s.blasts = s.blasts[:0]
+	s.sparks = s.sparks[:0]
+	s.fires = s.fires[:0]
+	s.areas = s.areas[:0]
+	s.own = s.own[:0]
 	s.baseOK = false
 	s.lastBaseShots = 0
+	s.lastBaseThrows = 0
 	s.sfxSeq = 0
 }
 
@@ -188,17 +222,23 @@ func (s *netShotPredictor) clear() {
 func (g *Game) updateNetShots(id int) {
 	s := &g.netShots
 	s.tick++
-	if s.baseOK && s.baseShots < s.lastBaseShots {
+	if s.baseOK && (s.baseShots < s.lastBaseShots || s.baseThrows < s.lastBaseThrows) {
 		// The shot count restarted (new round): old numbers mean nothing.
 		s.clear()
 	}
 	if s.baseOK {
 		s.lastBaseShots = s.baseShots
+		s.lastBaseThrows = s.baseThrows
 	}
 	g.addPredictedShots(s)
+	s.addPredictedThrows()
 	s.advance(g, id)
+	g.advanceThrows(s)
+	s.settleBooms()
 	s.settle()
+	s.settleThrows()
 	g.filterOwnShotEcho(s, id)
+	g.filterOwnBoomEcho(s, id)
 	s.baseOK = false
 	s.fx.begin(s.fx.after)
 }
@@ -277,10 +317,11 @@ func (s *netShotPredictor) advance(g *Game, id int) {
 			cp.PendingSounds = nil
 			targets = append(targets, &cp)
 		}
-		var explosions []Explosion
-		var blasts []BlastEffect
 		var portals []Portal
-		updateBullets(s.arena, s.bullets, targets, &s.trails, &explosions, &blasts, &portals)
+		// A rocket copy that strikes goes off as drawn (netplay_blast_predict.go).
+		m := markFXLists(&s.explosions, &s.sparks, &s.blasts, &s.fires, &s.areas)
+		updateBullets(s.arena, s.bullets, targets, &s.trails, &s.explosions, &s.blasts, &portals)
+		g.noteLocalBooms(s, m)
 		for i := range s.bullets {
 			b := &s.bullets[i]
 			if r := s.record(b.ShotNo); r == nil || r.rejected {
@@ -369,6 +410,9 @@ func (s *netShotPredictor) dropRecord(no int) {
 }
 
 func (s *netShotPredictor) hasEffects(no int) bool {
+	if s.hasBoomEffects(FXTag{ShotNo: no}) {
+		return true
+	}
 	for i := range s.bullets {
 		if s.bullets[i].ShotNo == no {
 			return true
@@ -448,7 +492,14 @@ func (g *Game) filterOwnShotEcho(s *netShotPredictor, id int) {
 			continue
 		}
 		s.sfxSeq = ev.Seq
-		if ev.Shooter == id && ev.ShotNo > 0 {
+		if ev.Blast && ev.Shooter == id && (ev.ShotNo > 0 || ev.ThrowNo > 0) {
+			if !s.ownBoomSound(ev) {
+				continue
+			}
+			sfx = append(sfx, ev)
+			continue
+		}
+		if ev.Shooter == id && ev.ShotNo > 0 && !ev.Blast {
 			if r := s.record(ev.ShotNo); r != nil && r.local {
 				s.stats.echoes++
 				continue

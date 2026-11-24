@@ -447,8 +447,11 @@ func validateNetSnapshot(s netSnapshot) error {
 			return errors.New("invalid shot number in host snapshot")
 		}
 	}
+	if !validFXTags(&s) {
+		return errors.New("invalid shot or throw tag in host snapshot")
+	}
 	for _, ev := range s.SFXEvents {
-		if len(ev.Name) > 96 || !utf8.ValidString(ev.Name) || !validSFXRate(ev.Rate) || ev.ShotNo < 0 {
+		if len(ev.Name) > 96 || !utf8.ValidString(ev.Name) || !validSFXRate(ev.Rate) || ev.ShotNo < 0 || ev.ThrowNo < 0 {
 			return errors.New("invalid sound event in host snapshot")
 		}
 	}
@@ -502,4 +505,41 @@ func validateNetSnapshot(s netSnapshot) error {
 		}
 	}
 	return nil
+}
+
+// validFXTags: shot and throw numbers (FXTag, protocol 31) are never
+// negative.
+func validFXTags(s *netSnapshot) bool {
+	ok := func(t FXTag) bool { return t.ShotNo >= 0 && t.ThrowNo >= 0 && t.ShooterID >= 0 }
+	for i := range s.Grenades {
+		if !ok(s.Grenades[i].FXTag) {
+			return false
+		}
+	}
+	for i := range s.Explosions {
+		if !ok(s.Explosions[i].FXTag) {
+			return false
+		}
+	}
+	for i := range s.BlastFX {
+		if !ok(s.BlastFX[i].FXTag) {
+			return false
+		}
+	}
+	for i := range s.DynamiteFX {
+		if !ok(s.DynamiteFX[i].FXTag) {
+			return false
+		}
+	}
+	for i := range s.FirePatches {
+		if !ok(s.FirePatches[i].FXTag) {
+			return false
+		}
+	}
+	for i := range s.AreaEffects {
+		if !ok(s.AreaEffects[i].FXTag) {
+			return false
+		}
+	}
+	return true
 }

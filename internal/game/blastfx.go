@@ -26,6 +26,7 @@ type BlastEffect struct {
 	Level    int
 	Fresh    bool
 	Dead     bool
+	FXTag    // the shot or throw that set it off (protocol 31)
 }
 
 // Grenade source stack from DefineSprite_665_wep_grenade. The original saved
