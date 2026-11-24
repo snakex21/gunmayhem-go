@@ -319,6 +319,8 @@ func (g *Game) openCampaignOnlineHost() {
 		g.customPlayers[1].Type = 1
 	}
 	g.customHostSetupOpen = true
+	// English status text, translated where it is shown (trEnglish; id
+	// camp.on.configure).
 	g.multiplayerMessage = "CONFIGURE THE CAMPAIGN CO-OP SESSION"
 	g.beginFade(screenCustomGame, fadePurposeScreen)
 }
@@ -341,16 +343,16 @@ func (g *Game) onlineCampaignHumanCount() int {
 // ("" when it can). Guests see the same text from the snapshot's states.
 func (g *Game) onlineCampaignMissionProblem(set, level int) string {
 	if set < campaignSetGM1 || set > campaignSetExtra || level < 1 || level > campaignMissionCount(set) {
-		return "CHOOSE A MISSION"
+		return tr("camp.on.choose")
 	}
 	if g.onlineCampaignMissionState(set, level) == 0 {
-		return "LOCKED ON THE HOST'S SAVE"
+		return tr("camp.on.locked")
 	}
 	if campaignMissionSolo(set, level) {
-		return "SOLO MISSION - NOT AVAILABLE ONLINE"
+		return tr("camp.on.solo")
 	}
 	if limit, n := campaignMissionPlayerLimit(set, level), g.onlineCampaignHumanCount(); n > limit {
-		return fmt.Sprintf("THIS MISSION TAKES %d PLAYERS - %d IN THE SESSION", limit, n)
+		return trf("camp.on.too_many", "limit", limit, "n", n)
 	}
 	return ""
 }
@@ -431,7 +433,7 @@ func (g *Game) returnOnlineCampaignToLobby() {
 	g.campaignEnemySpecIDs = [maxOnlinePlayers + 1]int{}
 	g.resetOnlinePostGameReady()
 	g.clearDisconnectedOnlineHumanSlots()
-	g.openOnlineCustomSlots("MISSION OVER")
+	g.openOnlineCustomSlots("MISSION OVER") // English status (id camp.on.mission_over)
 	g.setCustomV2Page(customPageGame)
 }
 
@@ -544,7 +546,9 @@ func validateCampaignNetState(s CampaignNetState) error {
 	return nil
 }
 
-// onlineCampaignRuleSummary is the server browser's rules line.
+// onlineCampaignRuleSummary is the server browser's rules line. It goes over
+// the network (and onlineServerIsCampaign reads its prefix), so it stays
+// English whatever the host's language.
 func (g *Game) onlineCampaignRuleSummary() string {
 	set, level := g.onlineCampaignSet, g.onlineCampaignLevel
 	if set < campaignSetGM1 || set > campaignSetExtra {
@@ -552,7 +556,7 @@ func (g *Game) onlineCampaignRuleSummary() string {
 	}
 	s := "CAMPAIGN CO-OP - " + campaignSetLabels[set]
 	if level >= 1 && level <= campaignMissionCount(set) {
-		s += fmt.Sprintf(" - MISSION %d: %s", level, g.campaignMission(set, level).title)
+		s += fmt.Sprintf(" - MISSION %d: %s", level, campaignMissionTitleEnglish(set, level))
 	}
 	if len(s) > 120 {
 		s = s[:120]
@@ -570,7 +574,7 @@ func onlineServerIsCampaign(s multiplayerServerInfo) bool {
 // drawCampaignSessionBadge: an orange badge with a star and "CAMPAIGN".
 func drawCampaignSessionBadge(dst *ebiten.Image, r Rect, alpha float64) {
 	uiFillRound(dst, r, 3, uiWithAlpha(campaignTagColor, alpha))
-	uiTextIn(dst, "CAMPAIGN", true, uiSizeHint, uiWithAlpha(uiTextLight, alpha), r, uiAlignCenter, 2)
+	uiTextIn(dst, tr("camp.title"), true, uiSizeHint, uiWithAlpha(uiTextLight, alpha), r, uiAlignCenter, 2)
 }
 
 // ---------------------------------------------------------------------------
@@ -593,14 +597,14 @@ func campaignOnlineTileRect(set, i int) Rect {
 }
 
 func (g *Game) buildCampaignOnlineSettings(ctx *uiCtx) {
-	ctx.Panel(campaignOnlinePanel, "CAMPAIGN CO-OP")
+	ctx.Panel(campaignOnlinePanel, tr("camp.on.panel"))
 	set := g.onlineCampaignSet
 	if set < campaignSetGM1 || set > campaignSetExtra {
 		set = campaignSetGM1
 		g.onlineCampaignSet = set
 	}
-	if v := ctx.Segmented("on.camp.set", campaignOnlineSetRect, campaignSetLabels, set, false,
-		"CAMPAIGN", "GM1, GM2 or the EXTRA campaign. The host's save decides which missions are open."); v != set {
+	if v := ctx.Segmented("on.camp.set", campaignOnlineSetRect, campaignSetTabLabels(), set, false,
+		tr("camp.title"), tr("camp.on.set.info")); v != set {
 		g.onlineCampaignSet = v
 		g.onlineCampaignLevel = g.campaignNextMission(v)
 		if g.onlineCampaignLevel == 0 {
@@ -620,8 +624,8 @@ func (g *Game) buildCampaignOnlineSettings(ctx *uiCtx) {
 			g.onlineCampaignPage = (g.onlineCampaignLevel - 1) / extraCampaignPageSize
 		}
 		page := g.onlineCampaignPage
-		if d := ctx.Stepper("on.camp.page", campaignOnlinePageRect, fmt.Sprintf("PAGE %d / %d", page+1, pages), page > 0, page+1 < pages, false,
-			"PAGE", "More EXTRA missions."); d != 0 {
+		if d := ctx.Stepper("on.camp.page", campaignOnlinePageRect, trf("camp.page", "page", page+1, "pages", pages), page > 0, page+1 < pages, false,
+			tr("camp.page.title"), tr("camp.on.page.info")); d != 0 {
 			g.onlineCampaignPage = page + d
 		}
 		start, end := extraCampaignPageRange(g.onlineCampaignPage)
@@ -631,16 +635,16 @@ func (g *Game) buildCampaignOnlineSettings(ctx *uiCtx) {
 		level := level
 		info := g.campaignMission(set, level)
 		state := g.onlineCampaignMissionState(set, level)
-		body := info.mapName + ". " + info.briefing
+		body := trf("camp.tile.info", "map", info.mapName, "brief", info.briefing)
 		switch {
 		case state == 0:
-			body = "Locked on the host's save."
+			body = tr("camp.on.locked.info")
 		case campaignMissionSolo(set, level):
-			body = "Solo mission: not available online."
+			body = tr("camp.on.solo.info")
 		}
 		if ctx.Tile(fmt.Sprintf("on.camp.m.%d", level), campaignOnlineTileRect(set, level-first), "", uiTileOpts{
 			Selected: g.onlineCampaignLevel == level, Disabled: state == 0, Locked: state == 0,
-			InfoTitle: fmt.Sprintf("MISSION %d: %s", level, info.title), InfoBody: body,
+			InfoTitle: trf("camp.mission_title", "n", level, "title", info.title), InfoBody: body,
 			Art: func(dst *ebiten.Image, inner Rect) { g.drawCampaignMissionTile(dst, inner, set, level, info, state) },
 		}) {
 			g.onlineCampaignLevel = level
@@ -656,7 +660,7 @@ func (g *Game) drawCampaignOnlineInfo(ctx *uiCtx, set, level int) {
 	r := campaignOnlineInfoRect
 	uiFillRound(ctx.dst, r, 6, uiInk700)
 	if level < 1 || level > campaignMissionCount(set) {
-		uiText(ctx.dst, "CHOOSE A MISSION", true, uiSizeButton, uiTextLight, r.X+14, r.Y+30, uiAlignLeft)
+		uiText(ctx.dst, tr("camp.on.choose"), true, uiSizeButton, uiTextLight, r.X+14, r.Y+30, uiAlignLeft)
 		return
 	}
 	info := g.campaignMission(set, level)
@@ -665,23 +669,23 @@ func (g *Game) drawCampaignOnlineInfo(ctx *uiCtx, set, level int) {
 	uiFillRound(ctx.dst, art, 4, uiInk900)
 	g.drawCampaignMissionArt(ctx.dst, art, set, level, info.mapID)
 	y := art.Y + art.H + 20
-	uiText(ctx.dst, fmt.Sprintf("%s  /  MISSION %d", campaignSetLabels[set], level), true, uiSizeHint, uiOrange, x, y, uiAlignLeft)
+	uiText(ctx.dst, trf("camp.on.set_mission", "set", campaignSetLabel(set), "n", level), true, uiSizeHint, uiOrange, x, y, uiAlignLeft)
 	y += 22
 	uiText(ctx.dst, uiFit(info.title, true, uiSizeSection, w), true, uiSizeSection, uiTextLight, x, y, uiAlignLeft)
 	y += 24
 	limit := campaignMissionPlayerLimit(set, level)
-	players := fmt.Sprintf("UP TO %d", limit)
+	players := trf("camp.on.up_to", "n", limit)
 	if limit == 1 {
-		players = "SOLO ONLY"
+		players = tr("camp.on.solo_only")
 	}
-	rows := [][2]string{{"MAP", info.mapName}, {"MODE", info.mode}, {"LIVES", info.lives}, {"PLAYERS", players}}
+	rows := [][2]string{{tr("camp.row.map"), strings.ToUpper(info.mapName)}, {tr("camp.row.mode"), info.mode}, {tr("camp.row.lives"), info.lives}, {tr("camp.row.players"), players}}
 	for _, row := range rows {
 		uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMuted, x, y, uiAlignLeft)
-		uiText(ctx.dst, uiFit(strings.ToUpper(row[1]), true, uiSizeHint, w-70), true, uiSizeHint, uiTextLight, x+70, y, uiAlignLeft)
+		uiText(ctx.dst, uiFit(row[1], true, uiSizeHint, w-70), true, uiSizeHint, uiTextLight, x+70, y, uiAlignLeft)
 		y += 19
 	}
 	y += 4
-	uiText(ctx.dst, "OPPONENTS", true, uiSizeHint, uiOrange, x, y, uiAlignLeft)
+	uiText(ctx.dst, tr("camp.row.opponents"), true, uiSizeHint, uiOrange, x, y, uiAlignLeft)
 	y += 19
 	for i, line := range info.opponents {
 		if i >= 3 {
@@ -690,7 +694,7 @@ func (g *Game) drawCampaignOnlineInfo(ctx *uiCtx, set, level int) {
 		uiText(ctx.dst, uiFit(line, false, uiSizeHint, w), false, uiSizeHint, uiTextLight, x, y, uiAlignLeft)
 		y += 17
 	}
-	note := "Progress and unlocks are saved on the host's game."
+	note := tr("camp.on.note")
 	clr := uiTextMuted
 	if problem := g.onlineCampaignMissionProblem(set, level); problem != "" {
 		note, clr = problem, uiOrange
@@ -704,30 +708,30 @@ func (g *Game) buildOnlineCampaignActions(ctx *uiCtx, host bool) bool {
 	ready, total := g.onlineCampaignReady()
 	if host {
 		problem := g.onlineCampaignMissionProblem(g.onlineCampaignSet, g.onlineCampaignLevel)
-		info := "Start the mission with everyone in the session."
+		info := tr("camp.on.start.info")
 		switch {
 		case problem != "":
 			info = problem
 		case ready < total:
-			info = fmt.Sprintf("Waiting for every player to press READY (%d / %d).", ready, total)
+			info = trf("camp.on.waiting", "ready", ready, "total", total)
 		}
-		if ctx.Button("on.start", uiActionPrimaryRect(220), "START MISSION", uiButtonOpts{Kind: uiButtonPrimary,
-			Disabled: problem != "" || ready < total, InfoTitle: "START MISSION", InfoBody: info}) {
+		if ctx.Button("on.start", uiActionPrimaryRect(220), tr("camp.start"), uiButtonOpts{Kind: uiButtonPrimary,
+			Disabled: problem != "" || ready < total, InfoTitle: tr("camp.start"), InfoBody: info}) {
 			g.startOnlineCampaignMission(g.onlineCampaignSet, g.onlineCampaignLevel)
 			return true
 		}
 		if ctx.drawing() && total > 1 {
-			uiText(ctx.dst, fmt.Sprintf("READY %d / %d", ready, total), true, uiSizeHint, uiTextMuted, uiActionPrimaryRect(220).X-12, uiActionTop+uiButtonH/2, uiAlignRight)
+			uiText(ctx.dst, trf("camp.on.ready_count", "ready", ready, "total", total), true, uiSizeHint, uiTextMuted, uiActionPrimaryRect(220).X-12, uiActionTop+uiButtonH/2, uiAlignRight)
 		}
 		return false
 	}
 	mine := g.localPostGameReady()
-	label, kind := "READY", uiButtonPrimary
+	label, kind := tr("common.ready"), uiButtonPrimary
 	if mine {
-		label, kind = "NOT READY", uiButtonPaper
+		label, kind = tr("camp.on.not_ready"), uiButtonPaper
 	}
 	if ctx.Button("on.ready", uiActionPrimaryRect(220), label, uiButtonOpts{Kind: kind,
-		InfoTitle: "READY", InfoBody: "Tell the host you are ready. The host starts the mission."}) && g.netplay != nil {
+		InfoTitle: tr("common.ready"), InfoBody: tr("camp.on.ready.info")}) && g.netplay != nil {
 		g.netplay.queuePostGameReady(!mine)
 		id := g.onlineLocalPlayerID()
 		if id >= 1 && id <= len(g.postGameReady) {
@@ -735,7 +739,7 @@ func (g *Game) buildOnlineCampaignActions(ctx *uiCtx, host bool) bool {
 		}
 	}
 	if ctx.drawing() {
-		uiText(ctx.dst, fmt.Sprintf("READY %d / %d", ready, total), true, uiSizeHint, uiTextMuted, uiActionPrimaryRect(220).X-12, uiActionTop+uiButtonH/2, uiAlignRight)
+		uiText(ctx.dst, trf("camp.on.ready_count", "ready", ready, "total", total), true, uiSizeHint, uiTextMuted, uiActionPrimaryRect(220).X-12, uiActionTop+uiButtonH/2, uiAlignRight)
 	}
 	return false
 }
@@ -753,28 +757,24 @@ func (g *Game) onlineCampaignNextLevel(res campaignResultInfo) int {
 func (g *Game) buildOnlineCampaignResult(ctx *uiCtx) {
 	res := g.campaignResult
 	r := campaignResultRect
-	title := "MISSION COMPLETE"
-	if !res.won {
-		title = "MISSION FAILED"
-	}
 	host := g.onlineLobbyIsHost()
-	ctx.BeginModal(r, title)
+	ctx.BeginModal(r, campaignResultTitle(res.won))
 	g.drawCampaignResultBody(ctx, r, res, !host)
 	bw := (r.W - 16*4) / 3
 	row := Rect{X: r.X + 16, Y: r.Y + r.H - 60, W: bw, H: 44}
 	if host {
-		if ctx.Button("on.camp.res.retry", row, "RETRY", uiButtonOpts{InfoTitle: "RETRY", InfoBody: "Play this mission again with everyone."}) {
+		if ctx.Button("on.camp.res.retry", row, tr("camp.res.retry"), uiButtonOpts{InfoTitle: tr("camp.res.retry"), InfoBody: tr("camp.on.retry.info")}) {
 			g.startOnlineCampaignMission(res.set, res.level)
 			ctx.EndModal()
 			return
 		}
 		next := g.onlineCampaignNextLevel(res)
-		nextInfo := "Start the next mission of this campaign."
+		nextInfo := tr("camp.on.next.info")
 		problem := ""
 		if next == 0 {
-			problem = "There is no next mission to start."
+			problem = tr("camp.on.no_next")
 			if !res.won {
-				problem = "Win this mission first."
+				problem = tr("camp.on.win_first")
 			}
 		} else if p := g.onlineCampaignMissionProblem(res.set, next); p != "" {
 			problem = p
@@ -783,14 +783,14 @@ func (g *Game) buildOnlineCampaignResult(ctx *uiCtx) {
 			nextInfo = problem
 		}
 		row.X += bw + 16
-		if ctx.Button("on.camp.res.next", row, "NEXT MISSION", uiButtonOpts{Kind: uiButtonPrimary, Disabled: problem != "",
-			InfoTitle: "NEXT MISSION", InfoBody: nextInfo}) {
+		if ctx.Button("on.camp.res.next", row, tr("camp.next_mission"), uiButtonOpts{Kind: uiButtonPrimary, Disabled: problem != "",
+			InfoTitle: tr("camp.next_mission"), InfoBody: nextInfo}) {
 			g.startOnlineCampaignMission(res.set, next)
 			ctx.EndModal()
 			return
 		}
 		row.X += bw + 16
-		if ctx.Button("on.camp.res.lobby", row, "BACK TO LOBBY", uiButtonOpts{InfoTitle: "BACK TO LOBBY", InfoBody: "Close the results for everyone."}) || ctx.Back() {
+		if ctx.Button("on.camp.res.lobby", row, tr("camp.on.lobby"), uiButtonOpts{InfoTitle: tr("camp.on.lobby"), InfoBody: tr("camp.on.lobby.info")}) || ctx.Back() {
 			if next > 0 && g.onlineCampaignMissionState(res.set, next) != 0 {
 				g.onlineCampaignLevel = next
 			}
@@ -799,10 +799,10 @@ func (g *Game) buildOnlineCampaignResult(ctx *uiCtx) {
 		ctx.EndModal()
 		return
 	}
-	ctx.Button("on.camp.res.wait", Rect{X: r.X + 16, Y: row.Y, W: (r.W - 48) / 2, H: 44}, "WAITING FOR HOST", uiButtonOpts{Disabled: true,
-		InfoTitle: "WAITING FOR HOST", InfoBody: "The host chooses RETRY, NEXT MISSION or BACK TO LOBBY."})
-	if ctx.Button("on.camp.res.leave", Rect{X: r.X + 32 + (r.W-48)/2, Y: row.Y, W: (r.W - 48) / 2, H: 44}, "LEAVE", uiButtonOpts{Kind: uiButtonDanger,
-		InfoTitle: "LEAVE", InfoBody: "Disconnect from the host and return to the server browser."}) {
+	ctx.Button("on.camp.res.wait", Rect{X: r.X + 16, Y: row.Y, W: (r.W - 48) / 2, H: 44}, tr("camp.on.wait_host"), uiButtonOpts{Disabled: true,
+		InfoTitle: tr("camp.on.wait_host"), InfoBody: trf("camp.on.wait_host.info", "retry", tr("camp.res.retry"), "next", tr("camp.next_mission"), "lobby", tr("camp.on.lobby"))})
+	if ctx.Button("on.camp.res.leave", Rect{X: r.X + 32 + (r.W-48)/2, Y: row.Y, W: (r.W - 48) / 2, H: 44}, tr("common.leave"), uiButtonOpts{Kind: uiButtonDanger,
+		InfoTitle: tr("common.leave"), InfoBody: tr("camp.on.leave.info")}) {
 		ctx.EndModal()
 		g.onlineLeave()
 		return
@@ -860,7 +860,7 @@ func (g *Game) drawOnlineCampaignSpectator(screen *ebiten.Image) {
 	if !g.onlineCampaignSpectating() || g.teamGameWin {
 		return
 	}
-	const text = "SPECTATING - YOU JOIN AT THE NEXT MISSION"
+	text := tr("camp.on.spectating")
 	w := measureMenuText(menuFontCondensedExtraBold, 18, text)
 	x := (ScreenWidth - w) / 2
 	ebitenutil.DrawRect(screen, x-16, 118, w+32, 32, color.NRGBA{R: 0x10, G: 0x14, B: 0x1c, A: 0xd8})

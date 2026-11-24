@@ -119,6 +119,9 @@ func heliPhaseFor(hp, maxHP int) int {
 	return 0
 }
 
+// heliPhaseBanners stay English: g.bossBanner goes to online guests
+// (netSnapshot.BossBanner) and bossBannerText translates it for display
+// (boss.heli.* in i18n/en.campaign.json).
 var heliPhaseBanners = [3]string{"", "ROCKET PODS ARMED", "MAYDAY - DEPLOYING TROOPS"}
 
 func (g *Game) updateHeli(e *CampaignEnemy, arena Map) {

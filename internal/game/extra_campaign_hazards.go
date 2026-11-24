@@ -60,11 +60,11 @@ func (h extraCampaignHazard) interval() int {
 func (h extraCampaignHazard) label() string {
 	switch h {
 	case extraCampaignHazardDynamiteRain:
-		return "DYNAMITE RAIN"
+		return tr("camp.hazard.dynamite_rain")
 	case extraCampaignHazardShockPulse:
-		return "REACTOR PULSE"
+		return tr("camp.hazard.reactor_pulse")
 	case extraCampaignHazardWind:
-		return "CROSSWIND"
+		return tr("camp.hazard.crosswind")
 	default:
 		return ""
 	}
@@ -275,7 +275,7 @@ func (g *Game) drawExtraCampaignHazardHUD(screen *ebiten.Image) {
 		fill = color.NRGBA{R: 0x72, G: 0x18, B: 0x10, A: 0xee}
 		accent = color.NRGBA{R: 0xff, G: 0x78, B: 0x32, A: 0xff}
 	}
-	text := hazard.label() + "  " + formatOneDecimal(seconds) + "s"
+	text := trf("camp.hazard.timer", "name", hazard.label(), "secs", formatOneDecimal(seconds))
 	if hazard == extraCampaignHazardWind {
 		next := 1
 		if g.extraWindDir > 0 {
@@ -283,9 +283,9 @@ func (g *Game) drawExtraCampaignHazardHUD(screen *ebiten.Image) {
 		}
 		switch {
 		case g.extraWindTime > 0:
-			text = "GUST " + windArrows(g.extraWindDir)
+			text = trf("camp.hazard.gust", "arrows", windArrows(g.extraWindDir))
 		case remaining <= windWarningFrames:
-			text = "GUST INCOMING " + windArrows(next) + "  " + formatOneDecimal(seconds) + "s"
+			text = trf("camp.hazard.gust_incoming", "arrows", windArrows(next), "secs", formatOneDecimal(seconds))
 		}
 	}
 	ebitenutil.DrawRect(screen, 330, 72, 240, 35, fill)

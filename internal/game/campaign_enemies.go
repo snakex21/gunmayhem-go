@@ -145,6 +145,22 @@ func (k campaignEnemyKind) defaultName() string {
 	return "Enemy"
 }
 
+// i18nKey names the kind in i18n ids (enemy.<key>.name). defaultName stays
+// English: it is the bot body's name (network, wave bookkeeping).
+func (k campaignEnemyKind) i18nKey() string {
+	switch k {
+	case campaignEnemyDrone:
+		return "drone"
+	case campaignEnemyShieldBearer:
+		return "shield_bearer"
+	case campaignEnemyMech:
+		return "mech"
+	case campaignEnemyHelicopter:
+		return "gunship"
+	}
+	return "generic"
+}
+
 func (k campaignEnemyKind) defaultGun() int {
 	switch k {
 	case campaignEnemyDrone:

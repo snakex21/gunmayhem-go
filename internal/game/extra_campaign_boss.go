@@ -3,7 +3,7 @@ package game
 import (
 	"image/color"
 	"math"
-	"strconv"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -169,11 +169,23 @@ func (g *Game) drawExtraCampaignBossHUD(screen *ebiten.Image) {
 	g.drawCampaignBigEnemyBars(screen, y)
 	if g.bossBannerFrame > 0 && g.bossBanner != "" {
 		a := math.Min(1, float64(g.bossBannerFrame)/25)
-		w := measureMenuText(menuFontCondensedExtraBold, 22, g.bossBanner)
+		banner := bossBannerText(g.bossBanner)
+		w := measureMenuText(menuFontCondensedExtraBold, 22, banner)
 		x := (ScreenWidth - w) / 2
 		ebitenutil.DrawRect(screen, x-18, 186, w+36, 38, color.NRGBA{R: 0x60, G: 0x08, B: 0x08, A: uint8(220 * a)})
-		drawSourceMenuText(screen, g.bossBanner, menuFontCondensedExtraBold, 22, color.NRGBA{R: 0xff, G: 0xe0, B: 0x60, A: uint8(255 * a)}, x, 193)
+		drawSourceMenuText(screen, banner, menuFontCondensedExtraBold, 22, color.NRGBA{R: 0xff, G: 0xe0, B: 0x60, A: uint8(255 * a)}, x, 193)
 	}
+}
+
+// bossBannerText translates a boss banner for display. g.bossBanner is
+// "<boss name>: <BANNER>" in English (it goes to online guests in
+// netSnapshot.BossBanner); the banner part is the English text of a boss.*
+// id (i18n/en.campaign.json), the name stays as it is.
+func bossBannerText(s string) string {
+	if i := strings.Index(s, ": "); i >= 0 {
+		return trf("boss.banner", "name", s[:i], "text", trEnglish(s[i+2:]))
+	}
+	return trEnglish(s)
 }
 
 // drawBossBar draws one named boss health bar; frac is 0..1, ticks are the
@@ -184,12 +196,14 @@ func drawBossBar(screen *ebiten.Image, name, title string, frac float64, ticks [
 	ebitenutil.DrawRect(screen, x-6, y, w+12, 40, color.NRGBA{R: 0x14, G: 0x16, B: 0x1a, A: 0xd8})
 	label := name
 	if title != "" {
-		label = title + "  -  " + name
+		// Boss titles are English data (mission tables, snapshot); the
+		// display translates them through their boss.* ids.
+		label = trf("boss.bar", "title", trEnglish(title), "name", name)
 	}
 	drawSourceMenuText(screen, label, menuFontCondensedExtraBold, 13, color.White, x, y+3)
-	phaseText := "PHASE " + strconv.Itoa(phase+1)
+	phaseText := trf("boss.phase", "n", phase+1)
 	if !alive {
-		phaseText = "DEFEATED"
+		phaseText = tr("boss.defeated")
 	}
 	pw := measureMenuText(menuFontCondensedExtraBold, 12, phaseText)
 	drawSourceMenuText(screen, phaseText, menuFontCondensedExtraBold, 12, color.NRGBA{R: 0xff, G: 0xb0, B: 0x40, A: 0xff}, x+w-pw, y+4)

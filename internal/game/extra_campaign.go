@@ -1,9 +1,5 @@
 package game
 
-import (
-	"strconv"
-)
-
 const (
 	extraCampaignMissionCount = 28
 	extraCampaignPageSize     = 12
@@ -265,37 +261,51 @@ func extraCampaignUnitCount(spec extraCampaignMission) int {
 	return total
 }
 
-// extraCampaignOpponentLines lists bots (with boss titles) and enemy waves.
+// extraCampaignOpponentLines lists bots (with boss titles) and enemy waves
+// (display text; bot names and weapon names stay English).
 func extraCampaignOpponentLines(spec extraCampaignMission) []string {
 	lines := make([]string, 0, len(spec.Enemies)+len(spec.Units))
 	for _, enemy := range spec.Enemies {
-		line := enemy.Name + " - " + weaponDisplayName(enemy.Gun) + " x" + strconv.Itoa(enemy.Lives)
+		line := trf("enemy.line", "name", enemy.Name, "gun", weaponDisplayName(enemy.Gun), "n", enemy.Lives)
 		if enemy.Boss != nil {
-			line = "BOSS " + line
+			line = trf("enemy.line.boss", "line", line)
 		}
 		lines = append(lines, line)
 	}
 	for _, u := range spec.Units {
-		line := unitName(u) + " x" + strconv.Itoa(u.Count)
+		id := ""
 		switch u.Kind {
 		case campaignEnemyDrone:
-			line += " - flying, light"
+			id = "enemy.unit.drone"
 		case campaignEnemyShieldBearer:
-			line += " - front riot shield"
+			id = "enemy.unit.shield_bearer"
 		case campaignEnemyMech:
-			line += " - walker, weak back"
+			id = "enemy.unit.mech"
 			if u.Rockets {
-				line += ", mortar"
+				id = "enemy.unit.mech_mortar"
 			}
 		case campaignEnemyHelicopter:
-			line += " - rockets, strafing, drops troops"
+			id = "enemy.unit.helicopter"
+		default:
+			id = "enemy.unit"
 		}
+		line := trf(id, "name", campaignUnitDisplayName(u), "n", u.Count)
 		if u.Title != "" {
-			line = "BOSS " + line
+			line = trf("enemy.line.boss", "line", line)
 		}
 		lines = append(lines, line)
 	}
 	return lines
+}
+
+// campaignUnitDisplayName: the generic kind names (Drone, Shield-Bearer, ...)
+// are translated, named units (Strider, Black Kite) keep their name.
+func campaignUnitDisplayName(u extraCampaignUnit) string {
+	name := unitName(u)
+	if name == u.Kind.defaultName() {
+		return tr("enemy." + u.Kind.i18nKey() + ".name")
+	}
+	return name
 }
 
 func extraCampaignEnemyRespawns(spec extraCampaignMission) int {

@@ -5,6 +5,8 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -31,6 +33,9 @@ const (
 var campaignSetLabels = []string{"GM1", "GM2", "EXTRA"}
 
 var campaignSetNames = [3]string{"GUN MAYHEM", "GUN MAYHEM 2", "EXTRA"}
+
+// campaignSetKeys name the sets in i18n ids (mission.<key>.<level>.title).
+var campaignSetKeys = [3]string{"gm1", "gm2", "extra"}
 
 var (
 	campaignTabBarRect   = Rect{X: 470, Y: 30, W: 410, H: 40}
@@ -212,42 +217,44 @@ func (g *Game) campaignMission(set, level int) campaignMissionInfo {
 	case campaignSetGM2:
 		spec := gm2CampaignMissions[level-1]
 		info := campaignMissionInfo{
-			title: strings.ToUpper(gm2CampaignTitles[level-1]), mapName: gm2MapDisplayNames[spec.MapNumber], mapID: gm2MapID(spec.MapNumber),
-			mode: "LAST MAN STANDING", lives: fmt.Sprint(spec.Lives),
-			pickups: "CRATES " + onOff(spec.Crates) + "  /  POWERUPS " + onOff(spec.Powerups),
+			title: tr(campaignMissionTextID(set, level, "title")), mapName: gm2MapDisplayNames[spec.MapNumber], mapID: gm2MapID(spec.MapNumber),
+			mode: tr("camp.mode.lms"), lives: fmt.Sprint(spec.Lives),
+			pickups: campaignPickupsText(spec.Crates, spec.Powerups),
 			solo:    level == 1 || level == 16, boss: level == 16,
 		}
 		if spec.Lives > 9999 {
-			info.lives = "UNLIMITED"
+			info.lives = tr("camp.lives.unlimited")
 		}
 		for _, e := range spec.Enemies {
-			info.opponents = append(info.opponents, e.Name+" - "+weaponDisplayName(e.Gun))
+			info.opponents = append(info.opponents, trf("camp.opponent", "name", e.Name, "gun", weaponDisplayName(e.Gun)))
 		}
 		if len(info.opponents) == 0 {
-			info.opponents = []string{"None: training only"}
+			info.opponents = []string{tr("camp.opponent.none")}
 		}
 		switch {
 		case len(spec.Enemies) == 0:
-			info.briefing = "Tutorial / training mission: learn to move, jump and shoot."
+			info.briefing = tr("camp.brief.training")
 		case len(spec.Enemies) == 1:
-			info.briefing = "Defeat your opponent."
+			info.briefing = tr("camp.brief.one")
 		default:
-			info.briefing = fmt.Sprintf("Defeat all %d opponents.", len(spec.Enemies))
+			info.briefing = trn("camp.brief.all", len(spec.Enemies))
 		}
 		return info
 	case campaignSetExtra:
 		spec := extraCampaignMissions[level-1]
 		info := campaignMissionInfo{
-			title: strings.ToUpper(extraCampaignTitles[level-1]), mapName: sourceMapDisplayNames[spec.MapNumber], mapID: spec.MapNumber,
-			mode: spec.Mode, lives: fmt.Sprint(spec.PlayerLives),
-			pickups:   "CRATES " + onOff(spec.Crates) + "  /  POWERUPS " + onOff(spec.Powerups),
-			rules:     spec.RuleText,
+			title: tr(campaignMissionTextID(set, level, "title")), mapName: sourceMapDisplayNames[spec.MapNumber], mapID: spec.MapNumber,
+			mode: tr(campaignMissionTextID(set, level, "mode")), lives: fmt.Sprint(spec.PlayerLives),
+			pickups:   campaignPickupsText(spec.Crates, spec.Powerups),
 			opponents: extraCampaignOpponentLines(spec),
-			briefing:  spec.Briefing,
+			briefing:  tr(campaignMissionTextID(set, level, "brief")),
 			returns:   fmt.Sprint(extraCampaignEnemyRespawns(spec)),
 		}
+		if spec.RuleText != "" {
+			info.rules = tr(campaignMissionTextID(set, level, "rules"))
+		}
 		if units := extraCampaignUnitCount(spec); units > 0 {
-			info.returns += fmt.Sprintf("  /  %d UNITS", units)
+			info.returns = trn("camp.returns.units", units, "returns", info.returns)
 		}
 		for _, e := range spec.Enemies {
 			info.boss = info.boss || e.Boss != nil
@@ -258,15 +265,11 @@ func (g *Game) campaignMission(set, level int) campaignMissionInfo {
 		return info
 	}
 	spec := gm1CampaignSpecs[level-1]
-	title := campaignLevelTitles[level]
-	if i := strings.Index(title, ": "); i >= 0 {
-		title = title[i+2:]
-	}
 	info := campaignMissionInfo{
-		title: strings.ToUpper(title), mapName: strings.TrimPrefix(campaignMapTitles[level], "Map: "), mapID: spec.mapNumber,
-		mode: developedModeTitle(spec.mode), lives: fmt.Sprint(spec.lives),
-		pickups:  "CRATES " + onOff(spec.crate) + "  /  POWERUPS " + onOff(spec.power),
-		briefing: strings.Join(campaignDescriptions[level], " "),
+		title: tr(campaignMissionTextID(set, level, "title")), mapName: strings.TrimPrefix(campaignMapTitles[level], "Map: "), mapID: spec.mapNumber,
+		mode: trEnglish(developedModeTitle(spec.mode)), lives: fmt.Sprint(spec.lives),
+		pickups:  campaignPickupsText(spec.crate, spec.power),
+		briefing: tr(campaignMissionTextID(set, level, "brief")),
 		boss:     strings.HasPrefix(campaignLevelTitles[level], "BOSS"),
 	}
 	gun := spec.gun
@@ -275,11 +278,11 @@ func (g *Game) campaignMission(set, level int) campaignMissionInfo {
 	}
 	opponent := spec.name
 	if gun > 0 {
-		opponent += " - " + weaponDisplayName(gun)
+		opponent = trf("camp.opponent", "name", spec.name, "gun", weaponDisplayName(gun))
 	}
 	info.opponents = []string{opponent}
 	if level == 6 {
-		info.opponents = append(info.opponents, "Mafia Dude - "+weaponDisplayName(3))
+		info.opponents = append(info.opponents, trf("camp.opponent", "name", "Mafia Dude", "gun", weaponDisplayName(3)))
 	}
 	for _, idx := range gm1CampaignRewards[level-1] {
 		info.rewards = append(info.rewards, idx+10)
@@ -287,14 +290,76 @@ func (g *Game) campaignMission(set, level int) campaignMissionInfo {
 	return info
 }
 
+// campaignMissionTextID is the i18n id of a mission table text: mission.
+// <gm1|gm2|extra>.<level>.<title|brief|mode|rules> (i18n/en.campaign.json).
+func campaignMissionTextID(set, level int, field string) string {
+	return "mission." + campaignSetKeys[set] + "." + strconv.Itoa(level) + "." + field
+}
+
+// campaignMissionTitleEnglish is the mission title in English, from the
+// mission tables (the server browser's rules line goes over the network and
+// stays language-independent).
+func campaignMissionTitleEnglish(set, level int) string {
+	if level < 1 || level > campaignMissionCount(set) {
+		return ""
+	}
+	switch set {
+	case campaignSetGM2:
+		return strings.ToUpper(gm2CampaignTitles[level-1])
+	case campaignSetExtra:
+		return strings.ToUpper(extraCampaignTitles[level-1])
+	}
+	title := campaignLevelTitles[level]
+	if i := strings.Index(title, ": "); i >= 0 {
+		title = title[i+2:]
+	}
+	return strings.ToUpper(title)
+}
+
+func campaignPickupsText(crates, powerups bool) string {
+	return trf("camp.pickups", "crates", campaignOnOff(crates), "powerups", campaignOnOff(powerups))
+}
+
+func campaignOnOff(v bool) string {
+	if v {
+		return tr("common.on")
+	}
+	return tr("common.off")
+}
+
+// campaignSetName is the set's display name (GUN MAYHEM / GUN MAYHEM 2 stay
+// English: the game's name).
+func campaignSetName(set int) string {
+	if set == campaignSetExtra {
+		return tr("camp.set.extra")
+	}
+	return campaignSetNames[set]
+}
+
+// campaignSetLabel is the set's short tab label (GM1 / GM2 / EXTRA).
+func campaignSetLabel(set int) string {
+	if set == campaignSetExtra {
+		return tr("camp.set.extra")
+	}
+	return campaignSetLabels[set]
+}
+
+func campaignSetTabLabels() []string {
+	out := make([]string, len(campaignSetLabels))
+	for i := range out {
+		out[i] = campaignSetLabel(i)
+	}
+	return out
+}
+
 func campaignStateLabel(state int) string {
 	switch state {
 	case 2:
-		return "COMPLETED"
+		return tr("camp.state.completed")
 	case 1:
-		return "AVAILABLE"
+		return tr("camp.state.available")
 	}
-	return "LOCKED"
+	return tr("common.locked")
 }
 
 func campaignStateColor(state int) (fill, text color.NRGBA) {
@@ -424,8 +489,8 @@ func (g *Game) buildCampaignList(ctx *uiCtx) {
 	}
 	set := g.campaignSet()
 	done := g.campaignCompletedCount(set)
-	ctx.Header("CAMPAIGN", fmt.Sprintf("MAIN MENU  /  CAMPAIGN  /  %s  -  %d / %d COMPLETED", campaignSetNames[set], done, campaignMissionCount(set)))
-	if t := ctx.TabBar("camp.set", campaignTabBarRect, campaignSetLabels, set); t != set {
+	ctx.Header(tr("camp.title"), trf("camp.list.trail", "set", campaignSetName(set), "done", done, "total", campaignMissionCount(set)))
+	if t := ctx.TabBarIDs("camp.set", campaignTabBarRect, campaignSetLabels, campaignSetTabLabels(), set); t != set {
 		g.selectCampaignSet(t)
 		return
 	}
@@ -438,13 +503,13 @@ func (g *Game) buildCampaignList(ctx *uiCtx) {
 		info := g.campaignMission(set, level)
 		state := g.campaignMissionState(set, level)
 		id := campaignMissionID(level)
-		body := info.mapName + ". " + info.briefing
+		body := trf("camp.tile.info", "map", info.mapName, "brief", info.briefing)
 		if state == 0 {
-			body = "Locked: complete the previous mission first."
+			body = tr("camp.tile.locked")
 		}
 		if ctx.Tile(id, campaignTileRect(set, level-first), "", uiTileOpts{
 			Selected: g.campaignLevel == level, Disabled: state == 0, Locked: state == 0,
-			InfoTitle: fmt.Sprintf("MISSION %d: %s", level, info.title), InfoBody: body,
+			InfoTitle: trf("camp.mission_title", "n", level, "title", info.title), InfoBody: body,
 			Art: func(dst *ebiten.Image, inner Rect) { g.drawCampaignMissionTile(dst, inner, set, level, info, state) },
 		}) {
 			g.openCampaignMission(level)
@@ -466,33 +531,34 @@ func (g *Game) buildCampaignList(ctx *uiCtx) {
 	}
 	g.drawCampaignListInfo(ctx, set, infoLevel)
 
-	if ctx.Button("camp.back", uiActionBackRect(), "MAIN MENU", uiButtonOpts{InfoTitle: "MAIN MENU"}) {
+	if ctx.Button("camp.back", uiActionBackRect(), tr("camp.main_menu"), uiButtonOpts{InfoTitle: tr("camp.main_menu")}) {
 		g.campaignBackToMainMenu()
 		return
 	}
 	if set == campaignSetExtra {
 		pages := extraCampaignPageCount()
 		page := g.extraCampaignPage
-		if d := ctx.Stepper("camp.page", campaignPageRect, fmt.Sprintf("PAGE %d / %d", page+1, pages), page > 0, page+1 < pages, false,
-			"PAGE", "LEFT / RIGHT or the arrows: more EXTRA missions."); d != 0 {
+		if d := ctx.Stepper("camp.page", campaignPageRect, trf("camp.page", "page", page+1, "pages", pages), page > 0, page+1 < pages, false,
+			tr("camp.page.title"), tr("camp.page.info")); d != 0 {
 			g.extraCampaignPage = page + d
 			g.playSourceSFX("menu.wav", false)
 		}
 	}
 	next := g.campaignNextMission(set)
-	nextLabel := "ALL COMPLETED"
+	nextLabel := tr("camp.all_completed")
 	if next > 0 {
-		nextLabel = fmt.Sprintf("NEXT: MISSION %d", next)
+		nextLabel = trf("camp.next", "n", next)
 	}
 	if ctx.Button("camp.next", uiActionPrimaryRect(240), nextLabel, uiButtonOpts{Kind: uiButtonPrimary, Disabled: next == 0,
-		InfoTitle: "NEXT MISSION", InfoBody: "Open the first mission you have not completed yet."}) {
+		InfoTitle: tr("camp.next_mission"), InfoBody: tr("camp.next.info")}) {
 		g.openCampaignMission(next)
 		g.campaignUI.focus = ""
 		return
 	}
-	hints := []uiKeyHint{{"ESC", "Main menu"}, {"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Move"}, {"ENTER", "Briefing"}, {"Q", "Prev set"}, {"E", "Next set"}}
+	hints := []uiKeyHint{{"ESC", tr("camp.hint.main_menu")}, {"UP/DOWN", tr("camp.hint.move")}, {"LEFT/RIGHT", tr("camp.hint.move")},
+		{"ENTER", tr("camp.hint.briefing")}, {"Q", tr("camp.hint.prev_set")}, {"E", tr("camp.hint.next_set")}}
 	if g.allowCheats {
-		hints = append(hints, uiKeyHint{"F10", "Unlock all"})
+		hints = append(hints, uiKeyHint{"F10", tr("camp.hint.unlock_all")})
 	}
 	ctx.KeyHintBar(hints)
 
@@ -523,10 +589,11 @@ func (g *Game) drawCampaignMissionTile(dst *ebiten.Image, r Rect, set, level int
 	uiFillRound(dst, badge, 3, uiInk900)
 	uiTextIn(dst, fmt.Sprint(level), true, uiSizeHint, uiTextLight, badge, uiAlignCenter, 2)
 	if info.boss {
-		w := uiMeasure(true, uiSizeHint, "BOSS") + 12
+		boss := tr("camp.boss")
+		w := uiMeasure(true, uiSizeHint, boss) + 12
 		b := Rect{X: r.X + r.W - w - 4, Y: r.Y + bandH - 24, W: w, H: 20}
 		uiFillRound(dst, b, 3, uiDanger)
-		uiTextIn(dst, "BOSS", true, uiSizeHint, uiTextLight, b, uiAlignCenter, 2)
+		uiTextIn(dst, boss, true, uiSizeHint, uiTextLight, b, uiAlignCenter, 2)
 	}
 	y := r.Y + bandH + 14
 	lines := wrapTextToWidth(info.title, r.W-8, func(s string) float64 { return uiMeasure(true, uiSizeBody, s) })
@@ -544,12 +611,12 @@ func (g *Game) drawCampaignMissionTile(dst *ebiten.Image, r Rect, set, level int
 		uiText(dst, line, true, uiSizeBody, uiTextDark, r.X+4, y, uiAlignLeft)
 		y += 17
 	}
-	sub := info.mapName
+	sub := strings.ToUpper(info.mapName)
 	if set == campaignSetExtra {
 		sub = info.mode
 	}
 	if r.Y+r.H-y > 30 {
-		uiText(dst, uiFit(strings.ToUpper(sub), false, uiSizeHint, r.W-8), false, uiSizeHint, uiTextMutedDk, r.X+4, y, uiAlignLeft)
+		uiText(dst, uiFit(sub, false, uiSizeHint, r.W-8), false, uiSizeHint, uiTextMutedDk, r.X+4, y, uiAlignLeft)
 	}
 	drawCampaignStateChip(dst, r.X+4, r.Y+r.H-20, 18, state, false)
 }
@@ -616,21 +683,21 @@ func (g *Game) drawCampaignListInfo(ctx *uiCtx, set, level int) {
 	uiFillRound(ctx.dst, art, 4, uiInk900)
 	g.drawCampaignMissionArt(ctx.dst, art, set, level, info.mapID)
 	y := art.Y + art.H + 22
-	uiText(ctx.dst, fmt.Sprintf("MISSION %d", level), true, uiSizeHint, uiOrange, r.X+14, y, uiAlignLeft)
+	uiText(ctx.dst, trf("camp.mission_n", "n", level), true, uiSizeHint, uiOrange, r.X+14, y, uiAlignLeft)
 	drawCampaignStateChip(ctx.dst, r.X+r.W-14, y-10, 20, state, true)
 	y += 24
 	uiText(ctx.dst, uiFit(info.title, true, uiSizeSection, r.W-28), true, uiSizeSection, uiTextLight, r.X+14, y, uiAlignLeft)
 	y += 24
 	uiText(ctx.dst, uiFit(strings.ToUpper(info.mapName), true, uiSizeHint, r.W-28), true, uiSizeHint, uiTextMuted, r.X+14, y, uiAlignLeft)
 	y += 24
-	rows := [][2]string{{"MODE", info.mode}, {"LIVES", info.lives}}
+	rows := [][2]string{{tr("camp.row.mode"), info.mode}, {tr("camp.row.lives"), info.lives}}
 	for _, row := range rows {
 		uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMuted, r.X+14, y, uiAlignLeft)
-		uiText(ctx.dst, uiFit(strings.ToUpper(row[1]), true, uiSizeHint, r.W-90), true, uiSizeHint, uiTextLight, r.X+76, y, uiAlignLeft)
+		uiText(ctx.dst, uiFit(row[1], true, uiSizeHint, r.W-90), true, uiSizeHint, uiTextLight, r.X+76, y, uiAlignLeft)
 		y += 19
 	}
 	y += 6
-	uiText(ctx.dst, "OPPONENTS", true, uiSizeHint, uiOrange, r.X+14, y, uiAlignLeft)
+	uiText(ctx.dst, tr("camp.row.opponents"), true, uiSizeHint, uiOrange, r.X+14, y, uiAlignLeft)
 	y += 19
 	for i, line := range info.opponents {
 		if i >= 4 {
@@ -640,7 +707,7 @@ func (g *Game) drawCampaignListInfo(ctx *uiCtx, set, level int) {
 		y += 18
 	}
 	if state == 0 {
-		uiParagraph(ctx.dst, "Complete the previous mission to unlock it.", false, uiSizeHint, uiTextMuted, r.X+14, y+8, r.W-28, 17, 2)
+		uiParagraph(ctx.dst, tr("camp.locked.info"), false, uiSizeHint, uiTextMuted, r.X+14, y+8, r.W-28, 17, 2)
 		return
 	}
 	left := int((r.Y + r.H - 10 - y) / 17)
@@ -654,17 +721,17 @@ func (g *Game) buildCampaignBriefing(ctx *uiCtx) {
 	set := g.campaignSet()
 	level := g.campaignLevel
 	info := g.campaignMission(set, level)
-	ctx.Header(info.title, fmt.Sprintf("CAMPAIGN  /  %s  /  MISSION %d", campaignSetNames[set], level))
+	ctx.Header(info.title, trf("camp.trail", "set", campaignSetName(set), "n", level))
 
 	coop := 0
 	if g.campaignPlayers[1].Type != 0 {
 		coop = 1
 	}
-	coopBody := "SOLO: player 1 only. CO-OP: player 2 joins on the same keyboard."
+	coopBody := tr("camp.coop.info")
 	if !g.campaignCoopAllowed() {
-		coopBody = "This mission is played solo."
+		coopBody = tr("camp.coop.solo_info")
 	}
-	if v := ctx.Segmented("camp.coop", campaignCoopRect, []string{"SOLO", "CO-OP"}, coop, !g.campaignCoopAllowed(), "PLAYERS", coopBody); v != coop {
+	if v := ctx.Segmented("camp.coop", campaignCoopRect, []string{tr("camp.coop.solo"), tr("camp.coop.coop")}, coop, !g.campaignCoopAllowed(), tr("camp.row.players"), coopBody); v != coop {
 		g.setCampaignCoop(v == 1)
 	}
 
@@ -673,28 +740,29 @@ func (g *Game) buildCampaignBriefing(ctx *uiCtx) {
 	}
 	g.drawCampaignBriefingCard(ctx, set, level, info)
 
-	if ctx.Button("camp.brief.back", uiActionBackRect(), "MISSIONS", uiButtonOpts{InfoTitle: "BACK", InfoBody: "Back to the mission list."}) {
+	if ctx.Button("camp.brief.back", uiActionBackRect(), tr("camp.missions"), uiButtonOpts{InfoTitle: tr("common.back"), InfoBody: tr("camp.missions.info")}) {
 		g.playSourceSFX("menu.wav", false)
 		g.closeCampaignBriefing()
 		return
 	}
-	hostBody := "Play this mission online with friends (LAN or Internet). You host; progress is saved on your game."
+	hostBody := tr("camp.host.info")
 	hostDisabled := g.campaignMissionState(set, level) == 0 || g.fadeActive
 	if campaignMissionSolo(set, level) {
-		hostDisabled, hostBody = true, "This mission is played solo, so it cannot be hosted online."
+		hostDisabled, hostBody = true, tr("camp.host.solo_info")
 	}
-	if ctx.Button("camp.host", campaignHostBtnRect, "HOST ONLINE", uiButtonOpts{Disabled: hostDisabled,
-		InfoTitle: "HOST ONLINE", InfoBody: hostBody}) {
+	if ctx.Button("camp.host", campaignHostBtnRect, tr("camp.host"), uiButtonOpts{Disabled: hostDisabled,
+		InfoTitle: tr("camp.host"), InfoBody: hostBody}) {
 		g.playSourceSFX("menu.wav", false)
 		g.openCampaignOnlineHost()
 		return
 	}
-	if ctx.Button("camp.start", campaignStartBtnRect, "START MISSION", uiButtonOpts{Kind: uiButtonPrimary,
-		Disabled: g.campaignMissionState(set, level) == 0 || g.fadeActive, InfoTitle: "START MISSION"}) {
+	if ctx.Button("camp.start", campaignStartBtnRect, tr("camp.start"), uiButtonOpts{Kind: uiButtonPrimary,
+		Disabled: g.campaignMissionState(set, level) == 0 || g.fadeActive, InfoTitle: tr("camp.start")}) {
 		g.startSelectedCampaignMission()
 		return
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"ESC", "Missions"}, {"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Move"}, {"ENTER", "Select"}, {"TAB", "Next control"}})
+	ctx.KeyHintBar([]uiKeyHint{{"ESC", tr("camp.hint.missions")}, {"UP/DOWN", tr("camp.hint.move")}, {"LEFT/RIGHT", tr("camp.hint.move")},
+		{"ENTER", tr("camp.hint.select")}, {"TAB", tr("camp.hint.next_control")}})
 
 	if ret := g.campaignLoadoutReturn; ret > 0 && ctx.pass == uiPassUpdate {
 		g.campaignLoadoutReturn = 0
@@ -725,23 +793,23 @@ func (g *Game) buildCampaignPlayerCard(ctx *uiCtx, slot int) {
 	r := campaignPlayerCardRect(slot)
 	x, w := r.X+12, r.W-24
 	empty := cfg.Type == 0
-	kind := "HUMAN"
+	kind := tr("camp.card.human")
 	if empty {
-		kind = "EMPTY"
+		kind = tr("camp.card.empty")
 	}
 	ctx.PlayerCard(r, slot, cfg.Color, empty, kind)
 	if empty {
 		allowed := g.campaignCoopAllowed()
 		if ctx.drawing() {
-			title, body := "PLAYER 2", "Add a second player on this keyboard: co-op against the mission's enemies."
+			title, body := trf("common.player_n", "n", 2), tr("camp.card.p2.info")
 			if !allowed {
-				title, body = "SOLO MISSION", "This mission is played by player 1 alone."
+				title, body = tr("camp.card.solo"), tr("camp.card.solo.info")
 			}
 			uiText(ctx.dst, title, true, uiSizeSection, uiTextDark, x, r.Y+70, uiAlignLeft)
 			uiParagraph(ctx.dst, body, false, uiSizeBody, uiTextMutedDk, x, r.Y+102, w, 19, 5)
 		}
-		if ctx.Button("camp.p2.add", Rect{X: x, Y: r.Y + r.H - 56, W: w, H: 40}, "ADD PLAYER 2", uiButtonOpts{Kind: uiButtonPrimary, Size: uiSizeBody,
-			Disabled: !allowed, InfoTitle: "CO-OP", InfoBody: "Player 2 uses the second key set from Options."}) {
+		if ctx.Button("camp.p2.add", Rect{X: x, Y: r.Y + r.H - 56, W: w, H: 40}, tr("camp.card.add_p2"), uiButtonOpts{Kind: uiButtonPrimary, Size: uiSizeBody,
+			Disabled: !allowed, InfoTitle: tr("camp.coop.coop"), InfoBody: tr("camp.card.add_p2.info")}) {
 			g.setCampaignCoop(true)
 		}
 		return
@@ -749,7 +817,7 @@ func (g *Game) buildCampaignPlayerCard(ctx *uiCtx, slot int) {
 	if ctx.drawing() {
 		name := strings.TrimSpace(cfg.Name)
 		if name == "" {
-			name = fmt.Sprintf("Player %d", slot+1)
+			name = trf("common.player_n", "n", slot+1)
 		}
 		uiText(ctx.dst, uiFit(strings.ToUpper(name), true, uiSizeButton, w), true, uiSizeButton, uiTextDark, x, r.Y+62, uiAlignLeft)
 		preview := Rect{X: x, Y: r.Y + 80, W: w, H: 120}
@@ -761,14 +829,14 @@ func (g *Game) buildCampaignPlayerCard(ctx *uiCtx, slot int) {
 	editY := r.Y + r.H - 56
 	if slot == 1 {
 		editY = r.Y + r.H - 100
-		if ctx.Button("camp.p2.remove", Rect{X: x, Y: r.Y + r.H - 52, W: w, H: 36}, "REMOVE PLAYER 2", uiButtonOpts{Kind: uiButtonDanger, Size: uiSizeBody,
-			InfoTitle: "SOLO", InfoBody: "Play this mission alone."}) {
+		if ctx.Button("camp.p2.remove", Rect{X: x, Y: r.Y + r.H - 52, W: w, H: 36}, tr("camp.card.remove_p2"), uiButtonOpts{Kind: uiButtonDanger, Size: uiSizeBody,
+			InfoTitle: tr("camp.coop.solo"), InfoBody: tr("camp.card.remove_p2.info")}) {
 			g.setCampaignCoop(false)
 			return
 		}
 	}
-	if ctx.Button(fmt.Sprintf("camp.p%d.edit", slot), Rect{X: x, Y: editY, W: w, H: 40}, "EDIT LOADOUT", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "EDIT LOADOUT", InfoBody: "Character, colour, starting handgun, perk, ability / gear and throwable."}) {
+	if ctx.Button(fmt.Sprintf("camp.p%d.edit", slot), Rect{X: x, Y: editY, W: w, H: 40}, tr("camp.card.edit"), uiButtonOpts{Size: uiSizeBody,
+		InfoTitle: tr("camp.card.edit"), InfoBody: tr("camp.card.edit.info")}) {
 		g.openCampaignLoadout(slot)
 	}
 }
@@ -787,22 +855,22 @@ func (g *Game) drawCampaignBriefingCard(ctx *uiCtx, set, level int, info campaig
 
 	x, w := r.X+16, r.W-32
 	y := art.Y + art.H + 22
-	uiText(ctx.dst, fmt.Sprintf("MISSION %d  /  %s", level, strings.ToUpper(info.mapName)), true, uiSizeHint, uiTextMutedDk, x, y, uiAlignLeft)
+	uiText(ctx.dst, trf("camp.brief.mission_map", "n", level, "map", strings.ToUpper(info.mapName)), true, uiSizeHint, uiTextMutedDk, x, y, uiAlignLeft)
 	y += 24
-	rows := [][2]string{{"MODE", info.mode}, {"YOUR LIVES", info.lives}, {"PICKUPS", info.pickups}}
+	rows := [][2]string{{tr("camp.row.mode"), info.mode}, {tr("camp.row.your_lives"), info.lives}, {tr("camp.row.pickups"), info.pickups}}
 	if info.rules != "" {
-		rows = append(rows, [2]string{"RULES", info.rules})
+		rows = append(rows, [2]string{tr("camp.row.rules"), info.rules})
 	}
 	if info.returns != "" {
-		rows = append(rows, [2]string{"ENEMY RETURNS", info.returns})
+		rows = append(rows, [2]string{tr("camp.row.returns"), info.returns})
 	}
 	for _, row := range rows {
 		uiText(ctx.dst, row[0], true, uiSizeHint, uiTextMutedDk, x, y, uiAlignLeft)
-		uiText(ctx.dst, uiFit(strings.ToUpper(row[1]), true, uiSizeHint, w-96), true, uiSizeHint, uiTextDark, x+96, y, uiAlignLeft)
+		uiText(ctx.dst, uiFit(row[1], true, uiSizeHint, w-96), true, uiSizeHint, uiTextDark, x+96, y, uiAlignLeft)
 		y += 19
 	}
 	y += 6
-	uiText(ctx.dst, "OPPONENTS", true, uiSizeHint, uiOrangePress, x, y, uiAlignLeft)
+	uiText(ctx.dst, tr("camp.row.opponents"), true, uiSizeHint, uiOrangePress, x, y, uiAlignLeft)
 	y += 19
 	for _, line := range info.opponents {
 		uiText(ctx.dst, uiFit(line, true, uiSizeHint, w), true, uiSizeHint, uiTextDark, x, y, uiAlignLeft)
@@ -814,7 +882,7 @@ func (g *Game) drawCampaignBriefingCard(ctx *uiCtx, set, level int, info campaig
 			names = append(names, weaponDisplayName(gun))
 		}
 		y += 4
-		uiText(ctx.dst, "REWARD", true, uiSizeHint, uiOrangePress, x, y, uiAlignLeft)
+		uiText(ctx.dst, tr("camp.row.reward"), true, uiSizeHint, uiOrangePress, x, y, uiAlignLeft)
 		uiText(ctx.dst, uiFit(strings.ToUpper(strings.Join(names, " + ")), true, uiSizeHint, w-96), true, uiSizeHint, uiTextDark, x+96, y, uiAlignLeft)
 		y += 18
 	}
@@ -876,14 +944,14 @@ func (g *Game) buildCampaignLoadout(ctx *uiCtx) {
 	other := 1 - slot
 	switchable := g.campaignPlayers[other].Type != 0 || other == 0
 	g.buildLoadoutScreen(ctx, g.campaignLoadoutBinding(slot), loadoutScreenOpts{
-		trail:      fmt.Sprintf("CAMPAIGN  /  %s  /  MISSION %d", campaignSetNames[g.campaignSet()], g.campaignLevel),
+		trail:      trf("camp.trail", "set", campaignSetName(g.campaignSet()), "n", g.campaignLevel),
 		switchable: switchable,
 		onSwitch: func(int) {
 			g.campaignNameFocus = 0
 			g.campaignLoadoutSlot = other + 1
 		},
 		onClose:  g.closeCampaignLoadout,
-		doneInfo: "Back to the mission briefing.",
+		doneInfo: tr("camp.loadout.done_info"),
 	})
 }
 
@@ -911,7 +979,7 @@ func (g *Game) recordCampaignResult(won bool) {
 		if name == "" {
 			name = fmt.Sprintf("Player %d", p.ID)
 		}
-		res.lines = append(res.lines, fmt.Sprintf("%s:  %d KILLS  /  %d DEATHS  /  %d%% ACCURACY", strings.ToUpper(name), p.Kills, p.Deaths, acc))
+		res.lines = append(res.lines, campaignResultLineWire(strings.ToUpper(name), p.Kills, p.Deaths, acc))
 	}
 	g.campaignResult = res
 }
@@ -937,15 +1005,11 @@ func (g *Game) buildCampaignResult(ctx *uiCtx) {
 		}
 	}
 	r := campaignResultRect
-	title := "MISSION COMPLETE"
-	if !res.won {
-		title = "MISSION FAILED"
-	}
-	ctx.BeginModal(r, title)
+	ctx.BeginModal(r, campaignResultTitle(res.won))
 	g.drawCampaignResultBody(ctx, r, res, false)
 	bw := (r.W - 16*3) / 2
-	if ctx.Button("camp.res.retry", Rect{X: r.X + 16, Y: r.Y + r.H - 60, W: bw, H: 44}, "RETRY", uiButtonOpts{
-		InfoTitle: "RETRY", InfoBody: "Play this mission again with the same players."}) {
+	if ctx.Button("camp.res.retry", Rect{X: r.X + 16, Y: r.Y + r.H - 60, W: bw, H: 44}, tr("camp.res.retry"), uiButtonOpts{
+		InfoTitle: tr("camp.res.retry"), InfoBody: tr("camp.res.retry.info")}) {
 		g.closeCampaignResult()
 		g.campaignSetGM2 = res.set == campaignSetGM2
 		g.campaignSetExtra = res.set == campaignSetExtra
@@ -954,7 +1018,7 @@ func (g *Game) buildCampaignResult(ctx *uiCtx) {
 		ctx.EndModal()
 		return
 	}
-	if ctx.Button("camp.res.ok", Rect{X: r.X + 32 + bw, Y: r.Y + r.H - 60, W: bw, H: 44}, "CONTINUE", uiButtonOpts{Kind: uiButtonPrimary}) {
+	if ctx.Button("camp.res.ok", Rect{X: r.X + 32 + bw, Y: r.Y + r.H - 60, W: bw, H: 44}, tr("common.continue"), uiButtonOpts{Kind: uiButtonPrimary}) {
 		g.closeCampaignResult()
 	}
 	ctx.EndModal()
@@ -973,17 +1037,17 @@ func (g *Game) drawCampaignResultBody(ctx *uiCtx, r Rect, res campaignResultInfo
 			accent = uiDanger
 		}
 		uiFillRect(ctx.dst, Rect{X: r.X, Y: r.Y + 44, W: r.W, H: 4}, accent)
-		uiText(ctx.dst, fmt.Sprintf("%s  /  MISSION %d: %s", campaignSetNames[res.set], res.level, info.title), true, uiSizeBody, uiTextMutedDk, r.X+16, r.Y+68, uiAlignLeft)
+		uiText(ctx.dst, trf("camp.res.mission", "set", campaignSetName(res.set), "n", res.level, "title", info.title), true, uiSizeBody, uiTextMutedDk, r.X+16, r.Y+68, uiAlignLeft)
 		y := r.Y + 100
 		for _, line := range res.lines {
-			uiText(ctx.dst, uiFit(line, true, uiSizeBody, r.W-32), true, uiSizeBody, uiTextDark, r.X+16, y, uiAlignLeft)
+			uiText(ctx.dst, uiFit(campaignResultLineText(line), true, uiSizeBody, r.W-32), true, uiSizeBody, uiTextDark, r.X+16, y, uiAlignLeft)
 			y += 22
 		}
 		if res.unlock[0] != 0 {
 			y += 8
-			label := "NEW WEAPONS UNLOCKED"
+			label := tr("camp.res.unlocked")
 			if guest {
-				label = "UNLOCKED ON THE HOST'S GAME"
+				label = tr("camp.res.unlocked_host")
 			}
 			uiText(ctx.dst, label, true, uiSizeButton, uiOrangePress, r.X+16, y, uiAlignLeft)
 			y += 18
@@ -995,13 +1059,38 @@ func (g *Game) drawCampaignResultBody(ctx *uiCtx, r Rect, res campaignResultInfo
 				uiTextIn(ctx.dst, strings.ToUpper(weaponDisplayName(gun)), true, uiSizeHint, uiTextDark, Rect{X: cell.X, Y: cell.Y + 66, W: cell.W, H: 22}, uiAlignCenter, 4)
 			}
 		} else if guest && res.won {
-			uiParagraph(ctx.dst, "Completed with the host. Progress is saved on the host's game.", false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, r.W-32, 19, 2)
+			uiParagraph(ctx.dst, tr("camp.res.host_saved"), false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, r.W-32, 19, 2)
 		} else if !res.won {
-			uiParagraph(ctx.dst, "The enemy won this time. Retry with another loadout or a co-op partner.", false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, r.W-32, 19, 3)
+			uiParagraph(ctx.dst, tr("camp.res.lost"), false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, r.W-32, 19, 3)
 		} else if next := g.campaignNextMission(res.set); next > 0 {
-			uiText(ctx.dst, fmt.Sprintf("Mission %d is available.", next), false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, uiAlignLeft)
+			uiText(ctx.dst, trf("camp.res.next_available", "n", next), false, uiSizeBody, uiTextMutedDk, r.X+16, y+10, uiAlignLeft)
 		}
 	}
+}
+
+func campaignResultTitle(won bool) string {
+	if won {
+		return tr("camp.res.complete")
+	}
+	return tr("camp.res.failed")
+}
+
+// campaignResultLineWire is one player's result line as the host records it.
+// The line goes to online guests (CampaignNetResult.Lines), so its format is
+// part of the wire protocol and stays English; campaignResultLineText
+// translates it for display.
+func campaignResultLineWire(name string, kills, deaths, accuracy int) string {
+	return fmt.Sprintf("%s:  %d KILLS  /  %d DEATHS  /  %d%% ACCURACY", name, kills, deaths, accuracy)
+}
+
+var campaignResultLineRe = regexp.MustCompile(`^(.*):  (-?\d+) KILLS  /  (-?\d+) DEATHS  /  (-?\d+)% ACCURACY$`)
+
+func campaignResultLineText(line string) string {
+	m := campaignResultLineRe.FindStringSubmatch(line)
+	if m == nil {
+		return line
+	}
+	return trf("camp.res.line", "name", m[1], "kills", m[2], "deaths", m[3], "accuracy", m[4])
 }
 
 // preloadCampaignMapThumbs renders at most one missing arena thumbnail per
