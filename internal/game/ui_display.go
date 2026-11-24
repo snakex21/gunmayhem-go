@@ -30,9 +30,20 @@ const (
 	displayFilterCount
 )
 
-var displayScalingLabels = []string{"FIT", "INTEGER", "STRETCH"}
-var displayFilterLabels = []string{"AUTO", "SHARP", "PIXEL", "SMOOTH"}
-var displayQualityLabels = []string{"LOW", "MEDIUM", "HIGH"}
+// Text IDs of the SCALING / SCALING FILTER / QUALITY choices (shown through
+// coreTrList).
+var displayScalingLabels = []string{"disp.scaling.fit", "disp.scaling.integer", "disp.scaling.stretch"}
+var displayFilterLabels = []string{"disp.filter.auto", "disp.filter.sharp", "disp.filter.pixel", "disp.filter.smooth"}
+var displayQualityLabels = []string{"disp.quality.low", "disp.quality.medium", "disp.quality.high"}
+
+// coreTrList translates a list of text IDs.
+func coreTrList(ids []string) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = tr(id)
+	}
+	return out
+}
 
 // displayWindowPresets are window scales of the 900x600 logical screen in
 // device-independent pixels.
@@ -291,7 +302,7 @@ func (g *Game) displaySizeLabel(w, h int) string {
 	_, _, dsf, _ := g.currentMonitorInfo()
 	label := fmt.Sprintf("%d x %d", w, h)
 	if dsf != 1 {
-		label += fmt.Sprintf(" (%d x %d px at %d%% scaling)", int(math.Round(float64(w)*dsf)), int(math.Round(float64(h)*dsf)), int(math.Round(dsf*100)))
+		label = trf("disp.size.hidpi", "w", w, "h", h, "pw", int(math.Round(float64(w)*dsf)), "ph", int(math.Round(float64(h)*dsf)), "pct", int(math.Round(dsf*100)))
 	}
 	return label
 }

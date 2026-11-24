@@ -26,51 +26,51 @@ func (g *Game) pauseIsGuest() bool { return g.netplay != nil && g.netplay.mode =
 func (g *Game) pauseRestart() (bool, string) {
 	switch {
 	case g.pauseIsGuest():
-		return false, "Only the host can restart."
+		return false, tr("pause.restart.host_only")
 	case g.zombie != nil:
-		return false, "A zombie run ends on the results screen: use END RUN."
+		return false, tr("pause.restart.zombie")
 	case g.onlineMatchSetup && (g.netplay == nil || g.netplay.mode != netplayHost):
-		return false, "Only the host can restart."
+		return false, tr("pause.restart.host_only")
 	}
-	return true, "Start this round again from the beginning with the same players and rules."
+	return true, tr("pause.restart.info")
 }
 
 // pauseContext is the line under the PAUSED title.
 func (g *Game) pauseContext() string {
 	switch {
 	case g.gototest:
-		return "GUN LIBRARY  /  TEST RANGE"
+		return tr("pause.context.test")
 	case g.zombie != nil:
-		return "ZOMBIE"
+		return tr("main.zombie")
 	case g.campaignMode:
-		return fmt.Sprintf("CAMPAIGN  /  %s  /  MISSION %d", campaignSetNames[g.campaignSet()], g.campaignLevel)
+		return trf("pause.context.campaign", "set", campaignSetNames[g.campaignSet()], "n", g.campaignLevel)
 	case g.onlineMatchSetup:
-		return fmt.Sprintf("ONLINE  /  ROUND %d / %d", g.customSeriesRound, clampCustomSeriesRounds(g.customSeriesRounds))
+		return trf("pause.context.online", "round", g.customSeriesRound, "rounds", clampCustomSeriesRounds(g.customSeriesRounds))
 	case g.customSeriesRound > 0:
-		return fmt.Sprintf("VERSUS  /  ROUND %d / %d", g.customSeriesRound, clampCustomSeriesRounds(g.customSeriesRounds))
+		return trf("pause.context.versus", "round", g.customSeriesRound, "rounds", clampCustomSeriesRounds(g.customSeriesRounds))
 	}
-	return "MATCH"
+	return tr("pause.context.match")
 }
 
 // pauseQuitLabel names the old "exit game" action for the current mode.
 func (g *Game) pauseQuitLabel() (string, string) {
 	switch {
 	case g.zombie != nil:
-		return "END RUN", "End the run now and see the results (the record still counts)."
+		return tr("pause.quit.end_run"), tr("pause.quit.end_run.info")
 	case g.gototest:
-		return "BACK TO LIBRARY", "Leave the test range."
+		return tr("pause.quit.library"), tr("pause.quit.library.info")
 	case g.campaignMode && g.campaignQuitCompletes():
-		return "FINISH MISSION", "Every enemy in this mission is down, so leaving now counts as completed."
+		return tr("pause.quit.finish_mission"), tr("pause.quit.finish_mission.info")
 	case g.campaignMode && g.onlineCampaignHosting():
-		return "QUIT MISSION", "Everybody returns to the lobby. The mission is not completed."
+		return tr("pause.quit.mission"), tr("pause.quit.mission.info_online")
 	case g.campaignMode:
-		return "QUIT MISSION", "Back to the mission list. The mission is not completed."
+		return tr("pause.quit.mission"), tr("pause.quit.mission.info")
 	case g.onlineMatchSetup:
-		return "END MATCH", "Abort the match: everybody returns to the lobby, the session stays open."
+		return tr("pause.quit.end_match"), tr("pause.quit.end_match.info")
 	case g.customSeriesRound > 0:
-		return "QUIT TO SETUP", "Abort the match and return to the Custom Game setup."
+		return tr("pause.quit.setup"), tr("pause.quit.setup.info")
 	}
-	return "QUIT", "Leave the match."
+	return tr("common.quit"), tr("pause.quit.info")
 }
 
 // ---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ func (g *Game) restartFromPause() {
 			g.paused = true
 			g.gototest = test
 			g.testGunDisabled, g.testGunRespawn, g.testGunFrame = testDisabled, testRespawn, testFrame
-			g.pauseUI.pushToast("CANNOT RESTART THIS MATCH", uiToastWarning)
+			g.pauseUI.pushToast(tr("pause.toast.cannot_restart"), uiToastWarning)
 		}
 	}()
 	switch {
@@ -185,8 +185,8 @@ func drawHostPauseBanner(dst *ebiten.Image) {
 	r := Rect{X: 300, Y: 250, W: 300, H: 100}
 	uiFillRound(dst, r, 8, uiPaper)
 	uiFillRect(dst, Rect{X: r.X, Y: r.Y + 46, W: r.W, H: 4}, uiOrange)
-	uiText(dst, "PAUSED BY HOST", true, uiSizeSection, uiTextDark, r.X+r.W/2, r.Y+26, uiAlignCenter)
-	uiText(dst, "The match continues when the host resumes.", false, uiSizeBody, uiTextMutedDk, r.X+r.W/2, r.Y+74, uiAlignCenter)
+	uiText(dst, uiFit(tr("pause.host_paused"), true, uiSizeSection, r.W-16), true, uiSizeSection, uiTextDark, r.X+r.W/2, r.Y+26, uiAlignCenter)
+	uiText(dst, uiFit(tr("pause.host_paused.info"), false, uiSizeBody, r.W-16), false, uiSizeBody, uiTextMutedDk, r.X+r.W/2, r.Y+74, uiAlignCenter)
 }
 
 // buildPauseFrame draws the dimmed match and the menu card: paper for the
@@ -215,19 +215,19 @@ func (g *Game) buildPause(ctx *uiCtx) {
 		return
 	}
 	r := pauseCardRect
-	g.buildPauseFrame(ctx, r, "PAUSED", g.pauseContext(), false)
+	g.buildPauseFrame(ctx, r, tr("pause.title"), g.pauseContext(), false)
 	x, w := r.X+20, r.W-40
 	row := func(i int) Rect { return Rect{X: x, Y: r.Y + 100 + float64(i)*56, W: w, H: 46} }
-	if ctx.Button("pause.resume", row(0), "RESUME", uiButtonOpts{Kind: uiButtonPrimary, InfoTitle: "RESUME", InfoBody: "Back to the match (ESC)."}) {
+	if ctx.Button("pause.resume", row(0), tr("pause.resume"), uiButtonOpts{Kind: uiButtonPrimary, InfoTitle: tr("pause.resume"), InfoBody: tr("pause.resume.info")}) {
 		g.resumeFromPause()
 		return
 	}
 	canRestart, restartInfo := g.pauseRestart()
-	if ctx.Button("pause.restart", row(1), "RESTART", uiButtonOpts{Disabled: !canRestart, InfoTitle: "RESTART", InfoBody: restartInfo}) {
+	if ctx.Button("pause.restart", row(1), tr("pause.restart"), uiButtonOpts{Disabled: !canRestart, InfoTitle: tr("pause.restart"), InfoBody: restartInfo}) {
 		g.restartFromPause()
 		return
 	}
-	if ctx.Button("pause.options", row(2), "OPTIONS", uiButtonOpts{InfoTitle: "OPTIONS", InfoBody: "Volumes, fullscreen and screen shake."}) {
+	if ctx.Button("pause.options", row(2), tr("main.options"), uiButtonOpts{InfoTitle: tr("main.options"), InfoBody: tr("pause.options.info")}) {
 		g.pauseOptions = true
 		g.pauseUI.focus = ""
 		return
@@ -243,7 +243,7 @@ func (g *Game) buildPause(ctx *uiCtx) {
 			uiParagraph(ctx.dst, body, false, uiSizeHint, uiTextMutedDk, x, r.Y+r.H-36, w, 16, 2)
 		}
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"ESC", "Resume"}, {"UP/DOWN", "Move"}, {"ENTER", "Select"}})
+	ctx.KeyHintBar([]uiKeyHint{{"ESC", tr("ctl.hint.resume")}, {"UP/DOWN", tr("ctl.hint.move")}, {"ENTER", tr("ctl.hint.select")}})
 	ctx.Toasts()
 	if ctx.Back() {
 		g.resumeFromPause()
@@ -256,33 +256,33 @@ func (g *Game) buildGuestMenu(ctx *uiCtx) {
 		return
 	}
 	r := pauseCardRect
-	sub := "ONLINE  /  THE MATCH KEEPS RUNNING"
+	sub := tr("guest.sub.running")
 	if g.paused {
-		sub = "ONLINE  /  PAUSED BY HOST"
+		sub = tr("guest.sub.paused")
 	}
-	g.buildPauseFrame(ctx, r, "MENU", sub, false)
+	g.buildPauseFrame(ctx, r, tr("guest.title"), sub, false)
 	x, w := r.X+20, r.W-40
 	row := func(i int) Rect { return Rect{X: x, Y: r.Y + 100 + float64(i)*56, W: w, H: 46} }
-	if ctx.Button("guest.resume", row(0), "RESUME", uiButtonOpts{Kind: uiButtonPrimary, InfoTitle: "RESUME"}) {
+	if ctx.Button("guest.resume", row(0), tr("pause.resume"), uiButtonOpts{Kind: uiButtonPrimary, InfoTitle: tr("pause.resume")}) {
 		g.closeGuestMenu()
 		return
 	}
-	ctx.Button("guest.restart", row(1), "RESTART", uiButtonOpts{Disabled: true, InfoTitle: "RESTART", InfoBody: "Only the host can restart."})
-	if ctx.Button("guest.options", row(2), "OPTIONS", uiButtonOpts{InfoTitle: "OPTIONS", InfoBody: "Volumes, fullscreen and screen shake."}) {
+	ctx.Button("guest.restart", row(1), tr("pause.restart"), uiButtonOpts{Disabled: true, InfoTitle: tr("pause.restart"), InfoBody: tr("pause.restart.host_only")})
+	if ctx.Button("guest.options", row(2), tr("main.options"), uiButtonOpts{InfoTitle: tr("main.options"), InfoBody: tr("pause.options.info")}) {
 		g.pauseOptions = true
 		g.pauseUI.focus = ""
 		return
 	}
-	if ctx.Button("guest.leave", row(3), "LEAVE SESSION", uiButtonOpts{Kind: uiButtonDanger,
-		InfoTitle: "LEAVE SESSION", InfoBody: "Disconnect from the host and return to the server browser."}) {
+	if ctx.Button("guest.leave", row(3), tr("guest.leave"), uiButtonOpts{Kind: uiButtonDanger,
+		InfoTitle: tr("guest.leave"), InfoBody: tr("guest.leave.info")}) {
 		g.closeGuestMenu()
 		g.guestLeaveSession()
 		return
 	}
 	if ctx.drawing() {
-		uiParagraph(ctx.dst, "Your player stands still while this menu is open.", false, uiSizeHint, uiTextMutedDk, x, r.Y+r.H-36, w, 16, 2)
+		uiParagraph(ctx.dst, tr("guest.note"), false, uiSizeHint, uiTextMutedDk, x, r.Y+r.H-36, w, 16, 2)
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"ESC", "Resume"}, {"UP/DOWN", "Move"}, {"ENTER", "Select"}})
+	ctx.KeyHintBar([]uiKeyHint{{"ESC", tr("ctl.hint.resume")}, {"UP/DOWN", tr("ctl.hint.move")}, {"ENTER", tr("ctl.hint.select")}})
 	if ctx.Back() {
 		g.closeGuestMenu()
 	}
@@ -303,21 +303,21 @@ func (g *Game) closeGuestMenu() {
 // screen's setters and saves the config the same way.
 func (g *Game) buildPauseOptions(ctx *uiCtx, prefix string) {
 	r := pauseOptionRect
-	g.buildPauseFrame(ctx, r, "OPTIONS", "AUDIO AND DISPLAY  /  MORE IN THE MAIN MENU OPTIONS", true)
+	g.buildPauseFrame(ctx, r, tr("main.options"), tr("pause.options.sub"), true)
 	x, w := r.X+20, r.W-40
 	labelW := 150.0
 	rowY := func(i int) float64 { return r.Y + 100 + float64(i)*52 }
 	label := func(i int, s string) {
 		if ctx.drawing() {
-			uiText(ctx.dst, s, true, uiSizeButton, uiTextLight, x, rowY(i)+20, uiAlignLeft)
+			uiText(ctx.dst, uiFit(s, true, uiSizeButton, labelW-8), true, uiSizeButton, uiTextLight, x, rowY(i)+20, uiAlignLeft)
 		}
 	}
 	control := func(i int) Rect { return Rect{X: x + labelW, Y: rowY(i), W: w - labelW, H: 40} }
 
-	label(0, "MUSIC")
+	label(0, tr("opt.music"))
 	sr := control(0)
 	sr.W -= 52
-	if v, changed, done := ctx.Slider(prefix+".music", sr, g.musicVolume, false, "MUSIC VOLUME", "Drag or use LEFT / RIGHT (5% steps)."); changed || done {
+	if v, changed, done := ctx.Slider(prefix+".music", sr, g.musicVolume, false, tr("opt.music.title"), tr("opt.slider.info")); changed || done {
 		g.setMusicVolume(v)
 		if done {
 			_ = g.saveConfig()
@@ -325,10 +325,10 @@ func (g *Game) buildPauseOptions(ctx *uiCtx, prefix string) {
 	}
 	ctx.Label(fmt.Sprintf("%d%%", int(g.musicVolume*100+0.5)), true, uiSizeButton, uiTextLight, x+w, rowY(0)+20, uiAlignRight)
 
-	label(1, "SOUND EFFECTS")
+	label(1, tr("opt.sfx"))
 	sr = control(1)
 	sr.W -= 52
-	if v, changed, done := ctx.Slider(prefix+".sfx", sr, g.soundVolume, false, "SOUND EFFECTS VOLUME", "Drag or use LEFT / RIGHT (5% steps)."); changed || done {
+	if v, changed, done := ctx.Slider(prefix+".sfx", sr, g.soundVolume, false, tr("opt.sfx.title"), tr("opt.slider.info")); changed || done {
 		g.setSoundVolume(v)
 		if done {
 			_ = g.saveConfig()
@@ -336,22 +336,22 @@ func (g *Game) buildPauseOptions(ctx *uiCtx, prefix string) {
 	}
 	ctx.Label(fmt.Sprintf("%d%%", int(g.soundVolume*100+0.5)), true, uiSizeButton, uiTextLight, x+w, rowY(1)+20, uiAlignRight)
 
-	label(2, "FULLSCREEN")
-	if on := ctx.Toggle(prefix+".full", control(2), ebiten.IsFullscreen(), false, "FULLSCREEN", "F11 toggles it anywhere."); on != ebiten.IsFullscreen() {
+	label(2, tr("opt.mode.fullscreen"))
+	if on := ctx.Toggle(prefix+".full", control(2), ebiten.IsFullscreen(), false, tr("opt.mode.fullscreen"), tr("pause.fullscreen.info")); on != ebiten.IsFullscreen() {
 		g.setFullscreen(on)
 		_ = g.saveConfig()
 	}
-	label(3, "SCREEN SHAKE")
-	if on := ctx.Toggle(prefix+".shake", control(3), g.displayScreenShake, false, "SCREEN SHAKE", "Explosions jolt the screen."); on != g.displayScreenShake {
+	label(3, tr("opt.shake"))
+	if on := ctx.Toggle(prefix+".shake", control(3), g.displayScreenShake, false, tr("opt.shake"), tr("pause.shake.info")); on != g.displayScreenShake {
 		g.displayScreenShake = on
 		_ = g.saveConfig()
 	}
-	if ctx.Button(prefix+".optback", Rect{X: x, Y: r.Y + r.H - 64, W: w, H: 44}, "BACK", uiButtonOpts{InfoTitle: "BACK"}) {
+	if ctx.Button(prefix+".optback", Rect{X: x, Y: r.Y + r.H - 64, W: w, H: 44}, tr("common.back"), uiButtonOpts{InfoTitle: tr("common.back")}) {
 		g.pauseOptions = false
 		g.pauseUI.focus = ""
 		return
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"ESC", "Back"}, {"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Change"}, {"ENTER", "Select"}})
+	ctx.KeyHintBar([]uiKeyHint{{"ESC", tr("ctl.hint.back")}, {"UP/DOWN", tr("ctl.hint.move")}, {"LEFT/RIGHT", tr("ctl.hint.change")}, {"ENTER", tr("ctl.hint.select")}})
 	if ctx.Back() {
 		g.pauseOptions = false
 		g.pauseUI.focus = ""

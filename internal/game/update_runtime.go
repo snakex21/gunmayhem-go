@@ -2,7 +2,6 @@ package game
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -34,6 +33,8 @@ type updateProgress struct {
 	total int64
 }
 
+// updateRuntimeState: message is a raw error text; messageID a text ID
+// ({tag} = release.Tag) shown instead when set.
 type updateRuntimeState struct {
 	phase       int
 	release     updater.Release
@@ -43,6 +44,7 @@ type updateRuntimeState struct {
 	done        int64
 	total       int64
 	message     string
+	messageID   string
 	manualCheck bool
 }
 
@@ -52,13 +54,13 @@ func (g *Game) startUpdateCheck(manual bool) {
 	}
 	if !updater.IsReleaseBuild() {
 		if manual {
-			g.updateRuntime.message = "DEV BUILD - UPDATE CHECKS ARE ENABLED IN TAGGED RELEASES"
+			g.updateRuntime.setMessageID("upd.dev_build_checks")
 		}
 		return
 	}
 	g.updateRuntime.phase = updatePhaseChecking
 	g.updateRuntime.manualCheck = manual
-	g.updateRuntime.message = ""
+	g.updateRuntime.setMessageID("")
 	g.updateRuntime.checkCh = make(chan updateCheckResult, 1)
 	ch := g.updateRuntime.checkCh
 	go func() {
@@ -95,21 +97,21 @@ func (g *Game) updateUpdaterRuntime() (terminate bool) {
 				// report the failure inside Settings instead of creating a popup.
 				g.updateRuntime.phase = updatePhaseIdle
 				if manual {
-					g.updateRuntime.message = "CHECK FAILED - TRY AGAIN"
+					g.updateRuntime.setMessageID("upd.check_failed")
 				} else {
-					g.updateRuntime.message = ""
+					g.updateRuntime.setMessageID("")
 				}
 			} else if result.available {
 				g.updateRuntime.phase = updatePhaseAvailable
 				g.updateRuntime.release = result.release
-				g.updateRuntime.message = "UPDATE AVAILABLE: " + result.release.Tag
+				g.updateRuntime.setMessageID("upd.available_tag")
 			} else {
 				g.updateRuntime.phase = updatePhaseIdle
 				g.updateRuntime.release = updater.Release{}
 				if manual {
-					g.updateRuntime.message = "YOU ARE UP TO DATE"
+					g.updateRuntime.setMessageID("upd.up_to_date")
 				} else {
-					g.updateRuntime.message = ""
+					g.updateRuntime.setMessageID("")
 				}
 			}
 		default:
@@ -135,12 +137,12 @@ progressDone:
 			g.updateRuntime.progressCh = nil
 			if result.err != nil {
 				g.updateRuntime.phase = updatePhaseFailed
-				g.updateRuntime.message = result.err.Error()
+				g.updateRuntime.setMessage(result.err.Error())
 				return false
 			}
 			if err := updater.LaunchApply(result.path); err != nil {
 				g.updateRuntime.phase = updatePhaseFailed
-				g.updateRuntime.message = err.Error()
+				g.updateRuntime.setMessage(err.Error())
 				return false
 			}
 			// The helper is now waiting for this PID to exit. Returning Ebiten's
@@ -163,14 +165,14 @@ func (g *Game) beginUpdateDownload() {
 	exe, err := os.Executable()
 	if err != nil {
 		g.updateRuntime.phase = updatePhaseFailed
-		g.updateRuntime.message = err.Error()
+		g.updateRuntime.setMessage(err.Error())
 		return
 	}
 	updateDir := filepath.Join(filepath.Dir(exe), "data", "update")
 	g.updateRuntime.phase = updatePhaseDownloading
 	g.updateRuntime.done = 0
 	g.updateRuntime.total = release.Asset.Size
-	g.updateRuntime.message = ""
+	g.updateRuntime.setMessageID("")
 	g.updateRuntime.downloadCh = make(chan updateDownloadResult, 1)
 	g.updateRuntime.progressCh = make(chan updateProgress, 16)
 	downloadCh := g.updateRuntime.downloadCh
@@ -188,11 +190,29 @@ func (g *Game) beginUpdateDownload() {
 	}()
 }
 
+// setMessage sets a raw (untranslated) status text, e.g. an error.
+func (s *updateRuntimeState) setMessage(text string) {
+	s.message, s.messageID = text, ""
+}
+
+// setMessageID sets the status text by ID ("" clears it).
+func (s *updateRuntimeState) setMessageID(id string) {
+	s.message, s.messageID = "", id
+}
+
+// statusMessage is the current status text in the active language.
+func (s *updateRuntimeState) statusMessage() string {
+	if s.messageID != "" {
+		return trf(s.messageID, "tag", s.release.Tag)
+	}
+	return s.message
+}
+
 func currentUpdateVersionLabel() string {
 	if updater.IsReleaseBuild() {
 		return updater.CurrentVersion
 	}
-	return "DEV BUILD"
+	return tr("upd.dev_build")
 }
 
 func (g *Game) settingsUpdateStatus() string {
@@ -201,9 +221,9 @@ func (g *Game) settingsUpdateStatus() string {
 	}
 	switch g.updateRuntime.phase {
 	case updatePhaseChecking:
-		return "CHECKING GITHUB..."
+		return tr("upd.checking")
 	case updatePhaseAvailable:
-		return "NEW VERSION: " + g.updateRuntime.release.Tag
+		return trf("upd.new_version", "tag", g.updateRuntime.release.Tag)
 	case updatePhaseDownloading:
 		if g.updateRuntime.total > 0 {
 			pct := int(float64(g.updateRuntime.done) * 100 / float64(g.updateRuntime.total))
@@ -213,19 +233,19 @@ func (g *Game) settingsUpdateStatus() string {
 			if pct > 100 {
 				pct = 100
 			}
-			return fmt.Sprintf("DOWNLOADING %s - %d%%", g.updateRuntime.release.Tag, pct)
+			return trf("upd.downloading_pct", "tag", g.updateRuntime.release.Tag, "pct", pct)
 		}
-		return "DOWNLOADING " + g.updateRuntime.release.Tag
+		return trf("upd.downloading", "tag", g.updateRuntime.release.Tag)
 	case updatePhaseFailed:
-		return "UPDATE FAILED - TRY AGAIN"
+		return tr("upd.failed")
 	default:
-		if g.updateRuntime.message != "" {
-			return g.updateRuntime.message
+		if msg := g.updateRuntime.statusMessage(); msg != "" {
+			return msg
 		}
 		if !updater.IsReleaseBuild() {
-			return "TAGGED RELEASES CAN UPDATE AUTOMATICALLY"
+			return tr("upd.tagged_only")
 		}
-		return "READY TO CHECK"
+		return tr("upd.ready")
 	}
 }
 
@@ -252,7 +272,7 @@ func (g *Game) updateNoticeLabel() string {
 	tag := g.updateRuntime.release.Tag
 	switch g.updateRuntime.phase {
 	case updatePhaseAvailable:
-		return "UPDATE AVAILABLE " + tag + "  -  DOWNLOAD & UPDATE"
+		return trf("upd.notice.available", "tag", tag)
 	case updatePhaseDownloading:
 		if g.updateRuntime.total > 0 {
 			pct := int(float64(g.updateRuntime.done) * 100 / float64(g.updateRuntime.total))
@@ -262,11 +282,11 @@ func (g *Game) updateNoticeLabel() string {
 			if pct > 100 {
 				pct = 100
 			}
-			return fmt.Sprintf("DOWNLOADING UPDATE %s  %d%%", tag, pct)
+			return trf("upd.notice.downloading_pct", "tag", tag, "pct", pct)
 		}
-		return "DOWNLOADING UPDATE " + tag
+		return trf("upd.notice.downloading", "tag", tag)
 	case updatePhaseFailed:
-		return "UPDATE FAILED - CLICK TO RETRY"
+		return tr("upd.notice.failed")
 	default:
 		return ""
 	}

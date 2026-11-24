@@ -89,7 +89,7 @@ func (g *Game) drawSlowMoBar(screen *ebiten.Image) {
 	ebitenutil.DrawRect(screen, r.X, r.Y, r.W, r.H, panel)
 	ebitenutil.DrawRect(screen, r.X, r.Y, r.W, 3, accent)
 	drawToonFit(screen, "pu.slowmo", hourglassArt, Rect{X: r.X + 5, Y: r.Y + 4, W: 24, H: 24}, a)
-	drawSourceMenuText(screen, "SLOW-MO", menuFontCondensedExtraBold, 15, withAlpha(color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, a), r.X+32, r.Y+7)
+	drawSourceMenuText(screen, tr("slowmo.banner"), menuFontCondensedExtraBold, 15, withAlpha(color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, a), r.X+32, r.Y+7)
 	barX, barW := r.X+110, r.W-122
 	ebitenutil.DrawRect(screen, barX, r.Y+12, barW, 8, track)
 	left := float64(g.slowMo.left) / slowMoRealTicks

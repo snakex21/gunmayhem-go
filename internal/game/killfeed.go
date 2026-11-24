@@ -115,22 +115,27 @@ func (g *Game) drawKillFeeds(screen *ebiten.Image) {
 		}
 		drawSourceMenuText(screen, e.Killer, menuFontCondensedExtraBold, 24, white, x, y)
 		verbX := float64(len(e.Killer))*11 + 23
-		verb := "KILLED"
+		verb := tr("killfeed.killed")
 		verbOffset := 80.0
 		verbColor := color.NRGBA{R: 0x99, A: uint8(e.Alpha * 255)}
 		switch e.Mod {
 		case 2:
-			verb = "CHEAPSHOT'd"
+			verb = tr("killfeed.cheapshot")
 			verbOffset = 140
 			verbColor = color.NRGBA{R: 0xff, G: 0xcc, A: uint8(e.Alpha * 255)}
 		case 3:
-			verb = "EXPLODED"
+			verb = tr("killfeed.exploded")
 			verbOffset = 110
 			verbColor = color.NRGBA{R: 0xff, G: 0x66, A: uint8(e.Alpha * 255)}
 		case 4:
-			verb = "GREEDYKILLED"
+			verb = tr("killfeed.greedykilled")
 			verbOffset = 150
 			verbColor = color.NRGBA{G: 0x66, A: uint8(e.Alpha * 255)}
+		}
+		// Longer translated verbs push the victim right (the source offsets
+		// leave at least 23 px after the English verbs).
+		if w := measureSourceMenuText(menuFontCondensedExtraBold, 24, verb) + 23; w > verbOffset {
+			verbOffset = w
 		}
 		drawSourceMenuText(screen, verb, menuFontCondensedExtraBold, 24, verbColor, verbX, y)
 		drawSourceMenuText(screen, e.Victim, menuFontCondensedExtraBold, 24, white, verbX+verbOffset, y)

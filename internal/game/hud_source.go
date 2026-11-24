@@ -259,11 +259,11 @@ func (g *Game) drawSourceHUDCard(screen *ebiten.Image, p *Player, x, y float64) 
 			switch {
 			case frame >= 90 && frame < 180:
 				// Symbol1453 DOMStaticText: tx=-95.3, ty=-39.2, leftMargin=19.
-				g.drawSourceHUDWarningText(screen, frame, "GAME OVER", hudGameOverTextSize,
+				g.drawSourceHUDWarningText(screen, frame, tr("hud.game_over"), hudGameOverTextSize,
 					-95.3+19, -82.2, x+1.85, y+3.9)
 			case frame >= 180:
 				// Symbol1455 DOMStaticText: tx=-95.3, ty=-39.2, leftMargin=34.
-				g.drawSourceHUDWarningText(screen, frame, "LEVEL UP", hudLevelUpTextSize,
+				g.drawSourceHUDWarningText(screen, frame, tr("hud.level_up"), hudLevelUpTextSize,
 					-95.3+34, -39.2, x+1.85, y+3.9)
 			default:
 				drawSourceRaster(screen, g.assets.HUDLastLifeFrame(frame), x+1.85, y+3.9, 1, 1, 1)
@@ -285,11 +285,11 @@ func (g *Game) drawSourceHUDCard(screen *ebiten.Image, p *Player, x, y float64) 
 	}
 
 	// displayheader Symbol1476: frame1=LIVES, frame2=LEVEL, frame3=HEALTH.
-	header := "LIVES:"
+	header := tr("hud.lives")
 	if g.GameMode == SourceGameModeGunGame {
-		header = "LEVEL"
+		header = tr("hud.level")
 	} else if g.GameMode == SourceGameModeSurvival {
-		header = "HEALTH"
+		header = tr("hud.health")
 	}
 	drawSourceHUDText(screen, header, 13.15, color.NRGBA{A: 255}, x-34.35, y-9.3)
 

@@ -76,62 +76,62 @@ func (g *Game) buildMainMenu(ctx *uiCtx) {
 	ctx.Page(0.55)
 	if ctx.drawing() {
 		g.drawMainMenuLogo(ctx.dst)
-		uiText(ctx.dst, "GO EDITION  /  "+currentUpdateVersionLabel(), true, uiSizeHint, uiOrange, uiMargin+4, 124, uiAlignLeft)
+		uiText(ctx.dst, trf("main.edition", "version", currentUpdateVersionLabel()), true, uiSizeHint, uiOrange, uiMargin+4, 124, uiAlignLeft)
 	}
 
-	if ctx.ModeTile("main.versus", mainTileVersusRect, "VERSUS", uiModeTileOpts{
-		Primary: true, TitleSize: 58, Tag: "CUSTOM GAME",
-		Subtitle:  "Local match: 2-4 players and AI bots, your rules, map playlist",
-		InfoTitle: "VERSUS", InfoBody: "Local Custom Game on this computer.",
+	if ctx.ModeTile("main.versus", mainTileVersusRect, tr("main.versus"), uiModeTileOpts{
+		Primary: true, TitleSize: 58, Tag: tr("main.versus.tag"),
+		Subtitle:  tr("main.versus.subtitle"),
+		InfoTitle: tr("main.versus"), InfoBody: tr("main.versus.info"),
 		Art: g.drawMainVersusArt,
 	}) {
 		g.mainMenuSelectSound()
 		g.openLocalCustomGame()
 	}
-	if ctx.ModeTile("main.campaign", mainTileCampaignRect, "CAMPAIGN", uiModeTileOpts{
-		Tag: "GM1 / GM2 / EXTRA", Subtitle: "Missions, solo or co-op",
-		InfoTitle: "CAMPAIGN", InfoBody: "Gun Mayhem 1 and 2 missions plus the EXTRA set.",
+	if ctx.ModeTile("main.campaign", mainTileCampaignRect, tr("main.campaign"), uiModeTileOpts{
+		Tag: tr("main.campaign.tag"), Subtitle: tr("main.campaign.subtitle"),
+		InfoTitle: tr("main.campaign"), InfoBody: tr("main.campaign.info"),
 		Art: g.drawMainCampaignArt,
 	}) {
 		g.mainMenuSelectSound()
 		g.beginFade(screenCampaign, fadePurposeScreen)
 	}
-	if ctx.ModeTile("main.online", mainTileOnlineRect, "ONLINE", uiModeTileOpts{
-		Tag: "NET", TagFill: uiNetBlue, Subtitle: "Servers, invite codes, host",
-		InfoTitle: "ONLINE", InfoBody: "Browse sessions, join with a code or host your own.",
+	if ctx.ModeTile("main.online", mainTileOnlineRect, tr("main.online"), uiModeTileOpts{
+		Tag: tr("main.online.tag"), TagFill: uiNetBlue, Subtitle: tr("main.online.subtitle"),
+		InfoTitle: tr("main.online"), InfoBody: tr("main.online.info"),
 		Art: drawMainOnlineArt,
 	}) {
 		g.mainMenuSelectSound()
 		g.openOnlineFromMainMenu()
 	}
-	if ctx.ModeTile("main.library", mainTileLibraryRect, "GUN LIBRARY", uiModeTileOpts{
-		Subtitle: "Every weapon, test range", TitleSize: 28,
-		InfoTitle: "GUN LIBRARY", InfoBody: "Browse and test every weapon.",
+	if ctx.ModeTile("main.library", mainTileLibraryRect, tr("main.library"), uiModeTileOpts{
+		Subtitle: tr("main.library.subtitle"), TitleSize: 28,
+		InfoTitle: tr("main.library"), InfoBody: tr("main.library.info"),
 		Art: g.drawMainLibraryArt,
 	}) {
 		g.mainMenuSelectSound()
 		g.beginFade(screenGunLibrary, fadePurposeScreen)
 	}
-	if ctx.ModeTile("main.zombie", mainTileZombieRect, "ZOMBIE", uiModeTileOpts{
-		Tag: "CO-OP", TagFill: zombieTagColor, Subtitle: "Survive the waves, 1-4 players",
-		InfoTitle: "ZOMBIE", InfoBody: "Co-op survival against waves of zombies: points, shop, mystery box. Local or online.",
+	if ctx.ModeTile("main.zombie", mainTileZombieRect, tr("main.zombie"), uiModeTileOpts{
+		Tag: tr("main.zombie.tag"), TagFill: zombieTagColor, Subtitle: tr("main.zombie.subtitle"),
+		InfoTitle: tr("main.zombie"), InfoBody: tr("main.zombie.info"),
 		Art: g.drawMainZombieArt,
 	}) {
 		g.mainMenuSelectSound()
 		g.openZombieSetup()
 	}
 
-	if ctx.Button("main.credits", mainCreditsRect, "CREDITS", uiButtonOpts{Size: uiSizeBody}) {
+	if ctx.Button("main.credits", mainCreditsRect, tr("main.credits"), uiButtonOpts{Size: uiSizeBody}) {
 		g.mainMenuSelectSound()
 		g.beginFade(screenCredits, fadePurposeScreen)
 	}
-	if ctx.Button("main.more", mainMoreGamesRect, "MORE GAMES", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "MORE GAMES", InfoBody: "Opens armorgames.com in the browser, like the original button."}) {
+	if ctx.Button("main.more", mainMoreGamesRect, tr("main.more_games"), uiButtonOpts{Size: uiSizeBody,
+		InfoTitle: tr("main.more_games"), InfoBody: tr("main.more_games.info")}) {
 		// Exact source action: getURL("http://armorgames.com", _blank). The
 		// original btn6 deliberately plays no menu.wav.
 		openExternalURL("http://armorgames.com")
 	}
-	if ctx.Button("main.quit", mainQuitRect, "QUIT", uiButtonOpts{Size: uiSizeBody}) {
+	if ctx.Button("main.quit", mainQuitRect, tr("common.quit"), uiButtonOpts{Size: uiSizeBody}) {
 		g.mainMenuSelectSound()
 		g.mainMenuQuitOpen = true
 	}
@@ -143,7 +143,7 @@ func (g *Game) buildMainMenu(ctx *uiCtx) {
 		}
 		downloading := g.updateRuntime.phase == updatePhaseDownloading
 		if ctx.Button("main.update", mainUpdateRect, g.updateNoticeLabel(), uiButtonOpts{Kind: kind, Disabled: downloading, Size: uiSizeBody,
-			InfoTitle: "UPDATE", InfoBody: "Download and install the new version, then restart."}) {
+			InfoTitle: tr("main.update"), InfoBody: tr("main.update.info")}) {
 			g.beginUpdateDownload()
 		}
 		if ctx.drawing() && downloading && g.updateRuntime.total > 0 {
@@ -152,12 +152,12 @@ func (g *Game) buildMainMenu(ctx *uiCtx) {
 			uiFillRect(ctx.dst, Rect{X: r.X + 4, Y: r.Y + r.H - 7, W: (r.W - 8) * frac, H: 3}, uiOrange)
 		}
 	}
-	if ctx.Button("main.options", mainOptionsRect, "OPTIONS", uiButtonOpts{}) {
+	if ctx.Button("main.options", mainOptionsRect, tr("main.options"), uiButtonOpts{}) {
 		g.mainMenuSelectSound()
 		g.beginFade(screenOptions, fadePurposeScreen)
 	}
 
-	ctx.KeyHintBar([]uiKeyHint{{"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Move"}, {"ENTER", "Open"}, {"ESC", "Quit"}, {"F11", "Fullscreen"}})
+	ctx.KeyHintBar([]uiKeyHint{{"UP/DOWN", tr("ctl.hint.move")}, {"LEFT/RIGHT", tr("ctl.hint.move")}, {"ENTER", tr("ctl.hint.open")}, {"ESC", tr("ctl.hint.quit")}, {"F11", tr("ctl.hint.fullscreen")}})
 
 	if g.mainMenuQuitOpen {
 		g.buildMainQuitModal(ctx)
@@ -170,15 +170,15 @@ func (g *Game) buildMainMenu(ctx *uiCtx) {
 
 func (g *Game) buildMainQuitModal(ctx *uiCtx) {
 	r := mainQuitModalRect
-	ctx.BeginModal(r, "QUIT GUN MAYHEM?")
+	ctx.BeginModal(r, tr("main.quit.title"))
 	if ctx.drawing() {
-		uiText(ctx.dst, "Settings are already saved.", false, uiSizeBody, uiTextMutedDk, r.X+14, r.Y+60, uiAlignLeft)
+		uiText(ctx.dst, tr("main.quit.body"), false, uiSizeBody, uiTextMutedDk, r.X+14, r.Y+60, uiAlignLeft)
 	}
 	bw := (r.W - 14*3) / 2
-	if ctx.Button("main.quit.no", Rect{X: r.X + 14, Y: r.Y + r.H - 58, W: bw, H: 44}, "CANCEL", uiButtonOpts{}) {
+	if ctx.Button("main.quit.no", Rect{X: r.X + 14, Y: r.Y + r.H - 58, W: bw, H: 44}, tr("common.cancel"), uiButtonOpts{}) {
 		g.mainMenuQuitOpen = false
 	}
-	if ctx.Button("main.quit.yes", Rect{X: r.X + 28 + bw, Y: r.Y + r.H - 58, W: bw, H: 44}, "QUIT", uiButtonOpts{Kind: uiButtonDanger}) {
+	if ctx.Button("main.quit.yes", Rect{X: r.X + 28 + bw, Y: r.Y + r.H - 58, W: bw, H: 44}, tr("common.quit"), uiButtonOpts{Kind: uiButtonDanger}) {
 		g.quitRequested = true
 	}
 	ctx.EndModal()

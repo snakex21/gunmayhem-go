@@ -15,7 +15,8 @@ import (
 // existing flow (continueFromPostGame, markLocalPostGameReady) and the online
 // ready countdown stays in updateOnlineHostPostGame.
 
-var postGameRowLabels = [...]string{"KILLS", "DEATHS", "K/D RATIO", "SHOTS FIRED", "SHOTS HIT", "ACCURACY", "CRATES", "POWERUPS", "TOTAL POINTS"}
+// postGameRowLabels are the text IDs of the stat rows.
+var postGameRowLabels = [...]string{"res.row.kills", "res.row.deaths", "res.row.kd", "res.row.shots_fired", "res.row.shots_hit", "res.row.accuracy", "res.row.crates", "res.row.powerups", "res.row.total_points"}
 
 // postGameBestRow maps postGameWinnerSlots criteria to rows (values 1..9).
 var postGameBestRow = [4]int{1, 3, 6, 9}
@@ -98,14 +99,14 @@ func (g *Game) buildResults(ctx *uiCtx) {
 
 func (g *Game) postGameTitle() (string, string) {
 	mode := developedModeTitle(g.GameMode)
-	trail := []string{"VERSUS"}
+	trail := []string{tr("main.versus")}
 	if g.onlineMatchSetup {
-		trail[0] = "ONLINE"
+		trail[0] = tr("main.online")
 	}
 	trail = append(trail, mode, strings.ToUpper(onlineMapNumberLabel(g.arena.Number)))
-	title := "MATCH RESULTS"
+	title := tr("res.title")
 	if g.customSeriesRound > 0 && clampCustomSeriesRounds(g.customSeriesRounds) > 1 {
-		title = fmt.Sprintf("ROUND %d / %d RESULTS", g.customSeriesRound, clampCustomSeriesRounds(g.customSeriesRounds))
+		title = trf("res.title.round", "round", g.customSeriesRound, "rounds", clampCustomSeriesRounds(g.customSeriesRounds))
 		if leader := g.customSeriesLeaderText(); leader != "" {
 			trail = append(trail, leader)
 		}
@@ -120,21 +121,21 @@ func (g *Game) buildPostGame(ctx *uiCtx) {
 
 	online := g.resultsOnline()
 	guest := g.resultsIsGuest()
-	label, info := "CONTINUE", "Back to the Custom Game setup."
+	label, info := tr("common.continue"), tr("res.continue.info")
 	if g.customSeriesRound > 0 {
-		info = "See the match summary."
+		info = tr("res.continue.summary_info")
 		if g.customSeriesIsFinalRound() && clampCustomSeriesRounds(g.customSeriesRounds) > 1 {
-			label, info = "SERIES SUMMARY", "See the series ranking."
+			label, info = tr("res.series"), tr("res.series.info")
 		} else if !g.customSeriesIsFinalRound() {
-			label, info = "NEXT ROUND", fmt.Sprintf("Start round %d.", g.customSeriesRound+1)
+			label, info = tr("res.next_round"), trf("res.next_round.info", "n", g.customSeriesRound+1)
 		}
 	}
 	ready := false
 	if online {
 		ready = g.localPostGameReady()
-		label, info = "READY", "The next step starts when every player is ready."
+		label, info = tr("common.ready"), tr("res.ready.info")
 		if ready {
-			label = "READY!"
+			label = tr("res.ready.done")
 		}
 	}
 	if ctx.Button("res.continue", uiActionPrimaryRect(240), label, uiButtonOpts{Kind: uiButtonPrimary, Disabled: ready, InfoTitle: label, InfoBody: info}) {
@@ -147,8 +148,8 @@ func (g *Game) buildPostGame(ctx *uiCtx) {
 		return
 	}
 	if guest {
-		if ctx.Button("res.leave", uiActionBackRect(), "LEAVE SESSION", uiButtonOpts{Kind: uiButtonDanger,
-			InfoTitle: "LEAVE SESSION", InfoBody: "Disconnect from the host (ESC)."}) {
+		if ctx.Button("res.leave", uiActionBackRect(), tr("guest.leave"), uiButtonOpts{Kind: uiButtonDanger,
+			InfoTitle: tr("guest.leave"), InfoBody: tr("res.leave.info")}) {
 			g.guestLeaveSession()
 			return
 		}
@@ -162,9 +163,9 @@ func (g *Game) buildPostGame(ctx *uiCtx) {
 	hints := []uiKeyHint{{"ENTER", label}}
 	switch {
 	case guest:
-		hints = append(hints, uiKeyHint{"ESC", "Leave session"})
+		hints = append(hints, uiKeyHint{"ESC", tr("ctl.hint.leave_session")})
 	case !online:
-		hints = append(hints, uiKeyHint{"ESC", "Continue"})
+		hints = append(hints, uiKeyHint{"ESC", tr("ctl.hint.continue")})
 	}
 	ctx.KeyHintBar(hints)
 	g.resultsDefaultFocus(ctx, "res.continue")
@@ -181,13 +182,13 @@ func (g *Game) drawPostGameTable(ctx *uiCtx) {
 	}
 	labels := Rect{X: uiMargin, Y: resultsRowTop - 6, W: resultsLabelW, H: float64(len(postGameRowLabels))*resultsRowH + 8}
 	uiFillRound(ctx.dst, labels, 6, uiInk700)
-	for i, label := range postGameRowLabels {
+	for i, labelID := range postGameRowLabels {
 		mid := resultsRowTop + float64(i)*resultsRowH + resultsRowH/2 - 2
 		clr := uiTextMuted
 		if i == len(postGameRowLabels)-1 {
 			clr = uiOrange
 		}
-		uiText(ctx.dst, label, true, uiSizeBody, clr, uiMargin+14, mid, uiAlignLeft)
+		uiText(ctx.dst, uiFit(tr(labelID), true, uiSizeBody, resultsLabelW-20), true, uiSizeBody, clr, uiMargin+14, mid, uiAlignLeft)
 	}
 	best := g.postGameWinnerSlots()
 	for slot := 0; slot < 4; slot++ {
@@ -196,14 +197,14 @@ func (g *Game) drawPostGameTable(ctx *uiCtx) {
 		if p == nil {
 			// Symbol1016 frame 2 is empty for a missing player.
 			uiStrokeRound(ctx.dst, r, 8, 2, uiWithAlpha(uiInk500, 0.6))
-			uiText(ctx.dst, fmt.Sprintf("P%d", slot+1), true, uiSizeSection, uiWithAlpha(uiTextMuted, 0.5), r.X+r.W/2, r.Y+40, uiAlignCenter)
+			uiText(ctx.dst, trf("res.player_short", "n", slot+1), true, uiSizeSection, uiWithAlpha(uiTextMuted, 0.5), r.X+r.W/2, r.Y+40, uiAlignCenter)
 			continue
 		}
 		values := postGameSourceValues(p)
 		ctx.PlayerCard(r, slot, p.PlayerColor, false, "")
 		name := strings.TrimSpace(values[0])
 		if name == "" {
-			name = fmt.Sprintf("Player %d", slot+1)
+			name = trf("res.player_name", "n", slot+1)
 		}
 		uiText(ctx.dst, uiFit(strings.ToUpper(name), true, uiSizeButton, r.W-60), true, uiSizeButton, uiTextDark, r.X+50, r.Y+27, uiAlignLeft)
 		stage := Rect{X: r.X + 10, Y: r.Y + 44, W: r.W - 20, H: 52}
@@ -221,7 +222,7 @@ func (g *Game) drawPostGameTable(ctx *uiCtx) {
 			clr := uiTextDark
 			if isBest {
 				uiFillRound(ctx.dst, cell, 4, uiOrange)
-				uiText(ctx.dst, "BEST", true, uiSizeHint, uiTextDark, cell.X+8, cell.Y+cell.H/2, uiAlignLeft)
+				uiText(ctx.dst, tr("res.best"), true, uiSizeHint, uiTextDark, cell.X+8, cell.Y+cell.H/2, uiAlignLeft)
 			} else if i%2 == 1 {
 				uiFillRound(ctx.dst, cell, 4, uiWithAlpha(uiPaperShade, 0.6))
 			}
@@ -265,7 +266,7 @@ func (g *Game) seriesRanking() []seriesRow {
 
 func seriesRowName(r seriesRow) string {
 	if r.stat.Name == "" {
-		return fmt.Sprintf("Player %d", r.slot+1)
+		return trf("res.player_name", "n", r.slot+1)
 	}
 	return r.stat.Name
 }
@@ -291,33 +292,34 @@ func (g *Game) updateSeriesSummaryMenu() {
 	g.runResultsUpdate(g.readUIInput(&g.resultsUI))
 }
 
+// seriesColumns: label is a text ID.
 var seriesColumns = []struct {
 	label string
 	x     float64
-}{{"MAP WINS", 420}, {"KILLS", 500}, {"DEATHS", 570}, {"K/D", 640}, {"ACC", 710}, {"POINTS", 860}}
+}{{"res.col.map_wins", 420}, {"res.col.kills", 500}, {"res.col.deaths", 570}, {"res.col.kd", 640}, {"res.col.acc", 710}, {"res.col.points", 860}}
 
 func (g *Game) buildSeriesSummary(ctx *uiCtx) {
 	rounds := clampCustomSeriesRounds(g.customSeriesRounds)
-	ctx.Header("SERIES SUMMARY", fmt.Sprintf("%d MAPS PLAYED  /  RANKING: MAP WINS > KILLS > POINTS", rounds))
+	ctx.Header(tr("res.series"), trn("res.series.trail", rounds))
 	rows := g.seriesRanking()
 	if ctx.drawing() {
 		win := Rect{X: uiMargin, Y: uiContentTop, W: ScreenWidth - 2*uiMargin, H: 92}
 		ctx.Card(win, "")
 		uiFillRound(ctx.dst, Rect{X: win.X, Y: win.Y, W: 10, H: win.H}, 4, uiOrange)
-		uiText(ctx.dst, "SERIES WINNER", true, uiSizeHint, uiTextMutedDk, win.X+28, win.Y+26, uiAlignLeft)
-		winner := "NO ROUNDS PLAYED"
+		uiText(ctx.dst, tr("res.series.winner"), true, uiSizeHint, uiTextMutedDk, win.X+28, win.Y+26, uiAlignLeft)
+		winner := tr("res.series.no_rounds")
 		if len(rows) > 0 {
 			winner = strings.ToUpper(seriesRowName(rows[0]))
 			s := rows[0].stat
-			uiText(ctx.dst, fmt.Sprintf("%d MAP WINS  /  %d KILLS  /  %d POINTS", s.MapWins, s.Kills, s.Score), true, uiSizeBody, uiTextMutedDk, win.X+win.W-20, win.Y+win.H/2, uiAlignRight)
+			uiText(ctx.dst, trn("res.stat.map_wins", s.MapWins)+"  /  "+trn("res.stat.kills", s.Kills)+"  /  "+trn("res.stat.points", s.Score), true, uiSizeBody, uiTextMutedDk, win.X+win.W-20, win.Y+win.H/2, uiAlignRight)
 		}
 		uiText(ctx.dst, uiFit(winner, true, uiSizeTitle, 480), true, uiSizeTitle, uiTextDark, win.X+28, win.Y+58, uiAlignLeft)
 
 		head := Rect{X: uiMargin, Y: 200, W: ScreenWidth - 2*uiMargin, H: 30}
 		uiFillRound(ctx.dst, head, 4, uiInk700)
-		uiText(ctx.dst, "PLAYER", true, uiSizeHint, uiTextMuted, head.X+60, head.Y+15, uiAlignLeft)
+		uiText(ctx.dst, tr("res.col.player"), true, uiSizeHint, uiTextMuted, head.X+60, head.Y+15, uiAlignLeft)
 		for _, c := range seriesColumns {
-			uiText(ctx.dst, c.label, true, uiSizeHint, uiTextMuted, c.x, head.Y+15, uiAlignRight)
+			uiText(ctx.dst, tr(c.label), true, uiSizeHint, uiTextMuted, c.x, head.Y+15, uiAlignRight)
 		}
 		for i, row := range rows {
 			r := Rect{X: uiMargin, Y: 238 + float64(i)*62, W: ScreenWidth - 2*uiMargin, H: 54}
@@ -343,23 +345,23 @@ func (g *Game) buildSeriesSummary(ctx *uiCtx) {
 	}
 
 	if g.resultsIsGuest() {
-		ctx.Button("res.wait", uiActionPrimaryRect(240), "WAITING FOR HOST", uiButtonOpts{Kind: uiButtonPrimary, Disabled: true})
-		if ctx.Button("res.leave", uiActionBackRect(), "LEAVE SESSION", uiButtonOpts{Kind: uiButtonDanger,
-			InfoTitle: "LEAVE SESSION", InfoBody: "Disconnect from the host (ESC)."}) {
+		ctx.Button("res.wait", uiActionPrimaryRect(240), tr("res.waiting_host"), uiButtonOpts{Kind: uiButtonPrimary, Disabled: true})
+		if ctx.Button("res.leave", uiActionBackRect(), tr("guest.leave"), uiButtonOpts{Kind: uiButtonDanger,
+			InfoTitle: tr("guest.leave"), InfoBody: tr("res.leave.info")}) {
 			g.guestLeaveSession()
 		}
-		ctx.KeyHintBar([]uiKeyHint{{"ESC", "Leave session"}})
+		ctx.KeyHintBar([]uiKeyHint{{"ESC", tr("ctl.hint.leave_session")}})
 		return
 	}
-	label := "BACK TO VERSUS"
+	label := tr("res.back_versus")
 	if g.onlineMatchSetup {
-		label = "BACK TO MATCH SETUP"
+		label = tr("res.back_setup")
 	}
 	if ctx.Button("res.done", uiActionPrimaryRect(240), label, uiButtonOpts{Kind: uiButtonPrimary, InfoTitle: label}) {
 		g.backFromSeriesSummary()
 		return
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"ENTER", label}, {"ESC", "Back"}})
+	ctx.KeyHintBar([]uiKeyHint{{"ENTER", label}, {"ESC", tr("ctl.hint.back")}})
 	g.resultsDefaultFocus(ctx, "res.done")
 	if ctx.Back() {
 		g.backFromSeriesSummary()

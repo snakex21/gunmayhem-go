@@ -75,7 +75,7 @@ func (g *Game) updateMenu() error {
 		g.updateCreditsMenu()
 	case screenMultiplayerLobby:
 		// Retired UI compatibility: never show the standalone lobby again.
-		g.openOnlineCustomSlots("SESSION ACTIVE - WAITING FOR PLAYER / ADD AI")
+		g.openOnlineCustomSlots(tr("game.msg.session_waiting"))
 	case screenZombieSetup:
 		g.updateZombieSetupMenu()
 	case screenZombieResults:
@@ -121,12 +121,12 @@ func (g *Game) startCustomGame() {
 	}
 	if g.onlineMatchSetup {
 		if g.netplay == nil || g.netplay.mode != netplayHost {
-			g.multiplayerMessage = "ONLY THE HOST CAN START"
+			g.multiplayerMessage = tr("game.msg.host_only_start")
 			return
 		}
 		g.syncOnlineHostState()
 		if g.onlineActiveParticipantCount() < 2 {
-			g.multiplayerMessage = "ADD AN ONLINE PLAYER OR AI BOT"
+			g.multiplayerMessage = tr("game.msg.add_player")
 			g.playCustomWarning(2)
 			return
 		}

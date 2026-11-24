@@ -27,24 +27,28 @@ var (
 	creditsDoodleArvin = Rect{X: 72, Y: 279, W: 268, H: 290}
 )
 
+// creditsLine is one credit: role is a text ID; name and quote are shown as
+// written (people, products, the original quotes) unless nameID / quoteID
+// give a text ID instead.
 type creditsLine struct {
 	role, name, quote string
+	nameID, quoteID   string
 }
 
 var creditsOriginal = []creditsLine{
-	{"CODE / DESIGN", "Kevin Gu", "\"Don't touch the screen!\""},
-	{"ART GUY", "Arvin Eksiri", "\"I can finish drawing 20 maps in one week\""},
-	{"MUSIC", "Kevin MacLeod", "incompetech.com"},
-	{"TESTING", "TimmyFool, Lufas, Arfizzy", "\"I've got this in the bag\" / \"Get Owned!\""},
+	{role: "cred.role.code_design", name: "Kevin Gu", quote: "\"Don't touch the screen!\""},
+	{role: "cred.role.art", name: "Arvin Eksiri", quote: "\"I can finish drawing 20 maps in one week\""},
+	{role: "cred.role.music", name: "Kevin MacLeod", quote: "incompetech.com"},
+	{role: "cred.role.testing", name: "TimmyFool, Lufas, Arfizzy", quote: "\"I've got this in the bag\" / \"Get Owned!\""},
 }
 
 var creditsPort = []creditsLine{
-	{"GAMES", "Gun Mayhem and Gun Mayhem 2", "Kevin Gu, Armor Games"},
-	{"ENGINE", "Go + Ebitengine", "Port of the Flash / ActionScript original"},
-	{"UI FONT", "Barlow Condensed", "SIL Open Font License"},
-	{"LANGUAGE FONTS", "Roboto Condensed, Noto Sans JP/KR/SC/TC/Thai/Arabic", "SIL Open Font License"},
-	{"TRANSLATIONS", "AI-assisted", "Corrections welcome: docs/localization.md"},
-	{"ONLINE", "Cloudflare Quick Tunnel", "cloudflared, bundled"},
+	{role: "cred.role.games", nameID: "cred.games.name", quote: "Kevin Gu, Armor Games"},
+	{role: "cred.role.engine", name: "Go + Ebitengine", quoteID: "cred.engine.desc"},
+	{role: "cred.role.ui_font", name: "Barlow Condensed", quote: "SIL Open Font License"},
+	{role: "cred.role.language_fonts", name: "Roboto Condensed, Noto Sans JP/KR/SC/TC/Thai/Arabic", quote: "SIL Open Font License"},
+	{role: "cred.role.translations", nameID: "cred.translations.name", quoteID: "cred.translations.desc"},
+	{role: "cred.role.online", name: "Cloudflare Quick Tunnel", quoteID: "cred.online.desc"},
 }
 
 func (g *Game) updateCreditsMenu() {
@@ -72,7 +76,7 @@ func (g *Game) leaveCredits() {
 
 func (g *Game) buildCredits(ctx *uiCtx) {
 	ctx.Page(0.9)
-	ctx.Header("CREDITS", "MAIN MENU  /  CREDITS  /  "+currentUpdateVersionLabel())
+	ctx.Header(tr("main.credits"), trf("cred.trail", "version", currentUpdateVersionLabel()))
 	if ctx.drawing() {
 		r := creditsOriginalCard
 		ctx.Card(r, "GUN MAYHEM")
@@ -91,24 +95,24 @@ func (g *Game) buildCredits(ctx *uiCtx) {
 		drawCreditsLines(ctx.dst, creditsOriginal, r.X+16, r.Y+58, r.W-260, 56)
 
 		p := creditsPortCard
-		ctx.Card(p, "THIS PORT")
+		ctx.Card(p, tr("cred.this_port"))
 		drawCreditsLines(ctx.dst, creditsPort, p.X+16, p.Y+58, p.W-32, 56)
-		uiParagraph(ctx.dst, "A private, non-commercial fan port. All original art, sounds and music belong to their authors.", false, uiSizeHint, uiTextMutedDk,
+		uiParagraph(ctx.dst, tr("cred.disclaimer"), false, uiSizeHint, uiTextMutedDk,
 			p.X+16, p.Y+p.H-48, p.W-32, 17, 3)
 	}
 	if ctx.Button("cred.kevin", creditsKevinRect, "THEKEVINGU.COM", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "KEVIN GU", InfoBody: "Opens thekevingu.com in the browser."}) {
+		InfoTitle: "KEVIN GU", InfoBody: trf("cred.open_site", "site", "thekevingu.com")}) {
 		openExternalURL("http://www.thekevingu.com")
 	}
 	if ctx.Button("cred.music", creditsMusicRect, "INCOMPETECH.COM", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "MUSIC", InfoBody: "Opens incompetech.com in the browser."}) {
+		InfoTitle: tr("cred.role.music"), InfoBody: trf("cred.open_site", "site", "incompetech.com")}) {
 		openExternalURL("http://www.incompetech.com")
 	}
-	if ctx.Button("cred.back", uiActionBackRect(), "MAIN MENU", uiButtonOpts{InfoTitle: "MAIN MENU"}) {
+	if ctx.Button("cred.back", uiActionBackRect(), tr("cred.main_menu"), uiButtonOpts{InfoTitle: tr("cred.main_menu")}) {
 		g.leaveCredits()
 		return
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"ESC", "Main menu"}, {"UP/DOWN", "Move"}, {"ENTER", "Open link"}})
+	ctx.KeyHintBar([]uiKeyHint{{"ESC", tr("ctl.hint.main_menu")}, {"UP/DOWN", tr("ctl.hint.move")}, {"ENTER", tr("ctl.hint.open_link")}})
 	if ctx.Back() {
 		g.leaveCredits()
 	}
@@ -117,10 +121,17 @@ func (g *Game) buildCredits(ctx *uiCtx) {
 func drawCreditsLines(dst *ebiten.Image, lines []creditsLine, x, y, w, step float64) {
 	for i, l := range lines {
 		top := y + float64(i)*step
-		uiText(dst, l.role, true, uiSizeHint, uiOrangePress, x, top, uiAlignLeft)
-		uiText(dst, uiFit(l.name, true, uiSizeSection, w), true, uiSizeSection, uiTextDark, x, top+20, uiAlignLeft)
-		if l.quote != "" {
-			uiText(dst, uiFit(l.quote, false, uiSizeHint, w), false, uiSizeHint, uiTextMutedDk, x, top+40, uiAlignLeft)
+		name, quote := l.name, l.quote
+		if l.nameID != "" {
+			name = tr(l.nameID)
+		}
+		if l.quoteID != "" {
+			quote = tr(l.quoteID)
+		}
+		uiText(dst, tr(l.role), true, uiSizeHint, uiOrangePress, x, top, uiAlignLeft)
+		uiText(dst, uiFit(name, true, uiSizeSection, w), true, uiSizeSection, uiTextDark, x, top+20, uiAlignLeft)
+		if quote != "" {
+			uiText(dst, uiFit(quote, false, uiSizeHint, w), false, uiSizeHint, uiTextMutedDk, x, top+40, uiAlignLeft)
 		}
 	}
 }

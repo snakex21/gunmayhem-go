@@ -50,7 +50,7 @@ func drawHUDPowerupBadge(screen *ebiten.Image, p *Player, kind int, r Rect) {
 	case powerupAkimbo:
 		frac := math.Max(0, math.Min(1, float64(p.AkimboTime)/akimboFrames))
 		fill := color.NRGBA{R: 0xff, G: 0xc0, B: 0x30, A: 0xe8}
-		label := "AKIMBO"
+		label := tr("hud.akimbo")
 		if !akimboActive(p) {
 			// Suspended by a two-handed gun or the bat: the timer still runs.
 			fill = color.NRGBA{R: 0x8a, G: 0x7a, B: 0x50, A: 0xc0}
@@ -67,7 +67,7 @@ func drawHUDPowerupBadge(screen *ebiten.Image, p *Player, kind int, r Rect) {
 	case powerupBallisticShield:
 		ebitenutil.DrawRect(screen, r.X+1, r.Y+1, r.W-2, r.H-2, color.NRGBA{R: 0x9c, G: 0xb4, B: 0xcc, A: 0xe0})
 		drawBallisticShieldIcon(screen, r.X+8, r.Y+r.H/2, 6, 1)
-		drawSourceHUDText(screen, "SHIELD", 9, textClr, r.X+16, r.Y+2)
+		drawSourceHUDText(screen, tr("hud.shield"), 9, textClr, r.X+16, r.Y+2)
 	}
 }
 

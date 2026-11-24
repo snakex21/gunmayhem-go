@@ -21,7 +21,13 @@ const (
 	optionsTabCount
 )
 
+// optionsTabLabels are the language-independent tab keys (widget ids
+// "opt.tabs/GAME", ...); optionsTabTitles is the shown text.
 var optionsTabLabels = []string{"GAME", "DISPLAY", "AUDIO", "CONTROLS"}
+
+func optionsTabTitles() []string {
+	return []string{tr("opt.tab.game"), tr("opt.tab.display"), tr("opt.tab.audio"), tr("opt.tab.controls")}
+}
 
 var (
 	optionsTabBarRect = Rect{X: 440, Y: 30, W: 440, H: 40}
@@ -41,7 +47,9 @@ func optionsControlRect(i int) Rect {
 	return Rect{X: 232, Y: row.Y + 3, W: 380, H: 32}
 }
 
-var optionControlLabels = [...]string{"JUMP", "LEFT", "DOWN", "RIGHT", "SHOOT", "BOMB", "ABILITY"}
+// optionControlLabels are the text IDs of the bindable actions (in the
+// controlByIndex order); <id>.lower is the action inside a sentence.
+var optionControlLabels = [...]string{"ctl.jump", "ctl.left", "ctl.down", "ctl.right", "ctl.shoot", "ctl.bomb", "ctl.ability"}
 
 func optionsPlayerCardRect(player int) Rect {
 	return Rect{X: uiMargin + float64(player)*217, Y: uiContentTop + 4, W: 209, H: 408}
@@ -115,14 +123,14 @@ func (g *Game) assignOptionsKey(vk int) {
 		g.players[player].Controls = g.controlConfigs[player]
 	}
 	_ = g.saveConfig()
-	g.optionsUI.pushToast(fmt.Sprintf("PLAYER %d %s = %s", player+1, optionControlLabels[index], optionsKeyName(vk)), uiToastOK)
+	g.optionsUI.pushToast(trf("opt.key.toast", "n", player+1, "action", tr(optionControlLabels[index]), "key", optionsKeyName(vk)), uiToastOK)
 	g.cancelOptionsKeyCapture()
 }
 
 func (g *Game) buildOptions(ctx *uiCtx) {
 	ctx.Page(0.9)
-	ctx.Header("OPTIONS", "MAIN MENU  /  OPTIONS")
-	if tab := ctx.TabBar("opt.tabs", optionsTabBarRect, optionsTabLabels, g.optionsTab); tab != g.optionsTab {
+	ctx.Header(tr("main.options"), tr("opt.trail"))
+	if tab := ctx.TabBarIDs("opt.tabs", optionsTabBarRect, optionsTabLabels, optionsTabTitles(), g.optionsTab); tab != g.optionsTab {
 		g.optionsTab = tab
 	}
 
@@ -137,39 +145,39 @@ func (g *Game) buildOptions(ctx *uiCtx) {
 		g.buildOptionsGame(ctx)
 	}
 
-	if ctx.Button("opt.back", uiActionBackRect(), "BACK", uiButtonOpts{InfoTitle: "BACK", InfoBody: "Return to the main menu. Settings are saved immediately."}) {
+	if ctx.Button("opt.back", uiActionBackRect(), tr("common.back"), uiButtonOpts{InfoTitle: tr("common.back"), InfoBody: tr("opt.back.info")}) {
 		g.leaveOptionsMenu()
 		return
 	}
-	resetLabel, resetInfo := "RESET ALL SETTINGS", "Restore every setting except key bindings to its default."
+	resetLabel, resetInfo := tr("opt.reset_all"), tr("opt.reset_all.info")
 	switch g.optionsTab {
 	case optionsTabDisplay:
-		resetLabel, resetInfo = "RESET DISPLAY", "Restore window size, scaling, filter, quality and the other display settings."
+		resetLabel, resetInfo = tr("opt.reset_display"), tr("opt.reset_display.info")
 	case optionsTabAudio:
-		resetLabel, resetInfo = "RESET AUDIO", "Music and sound effects back to 100%, loudness EQ off."
+		resetLabel, resetInfo = tr("opt.reset_audio"), tr("opt.reset_audio.info")
 	case optionsTabControls:
-		resetLabel, resetInfo = "RESET CONTROLS", "Restore the original keys of all four players."
+		resetLabel, resetInfo = tr("opt.reset_controls"), tr("opt.reset_controls.info")
 	}
 	if ctx.Button("opt.reset", uiActionPrimaryRect(230), resetLabel, uiButtonOpts{Kind: uiButtonDanger, InfoTitle: resetLabel, InfoBody: resetInfo}) {
 		switch g.optionsTab {
 		case optionsTabDisplay:
 			g.resetDisplaySettings()
-			g.optionsUI.pushToast("DISPLAY SETTINGS RESET", uiToastOK)
+			g.optionsUI.pushToast(tr("opt.toast.display_reset"), uiToastOK)
 		case optionsTabAudio:
 			g.resetAudioSettings()
-			g.optionsUI.pushToast("AUDIO SETTINGS RESET", uiToastOK)
+			g.optionsUI.pushToast(tr("opt.toast.audio_reset"), uiToastOK)
 		case optionsTabControls:
 			g.resetOptionControls()
-			g.optionsUI.pushToast("CONTROLS RESET", uiToastOK)
+			g.optionsUI.pushToast(tr("opt.toast.controls_reset"), uiToastOK)
 		default:
 			g.resetOptionSettings()
-			g.optionsUI.pushToast("ALL SETTINGS RESET", uiToastOK)
+			g.optionsUI.pushToast(tr("opt.toast.all_reset"), uiToastOK)
 		}
 		_ = g.saveConfig()
 	}
 	ctx.KeyHintBar([]uiKeyHint{
-		{"ESC", "Back"}, {"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Change"}, {"ENTER", "Select"},
-		{"Q", "Prev tab"}, {"E", "Next tab"}, {"F11", "Fullscreen"},
+		{"ESC", tr("ctl.hint.back")}, {"UP/DOWN", tr("ctl.hint.move")}, {"LEFT/RIGHT", tr("ctl.hint.change")}, {"ENTER", tr("ctl.hint.select")},
+		{"Q", tr("ctl.hint.prev_tab")}, {"E", tr("ctl.hint.next_tab")}, {"F11", tr("ctl.hint.fullscreen")},
 	})
 	ctx.Toasts()
 
@@ -211,9 +219,9 @@ func (g *Game) optionsInfo(ctx *uiCtx, fallbackTitle, fallbackBody string) {
 
 func (g *Game) buildOptionsGame(ctx *uiCtx) {
 	g.buildOptionsLanguage(ctx, 0)
-	r := g.optionsRow(ctx, 1, "ALLOW CHEATS", "opt.cheats")
-	if on := ctx.Toggle("opt.cheats", r, g.allowCheats, false, "ALLOW CHEATS",
-		"Enables the developer keys: F1 collisions, F2/F3 change map, R resets the arena, F4 toggles AI for P2. Off by default."); on != g.allowCheats {
+	r := g.optionsRow(ctx, 1, tr("opt.cheats"), "opt.cheats")
+	if on := ctx.Toggle("opt.cheats", r, g.allowCheats, false, tr("opt.cheats"),
+		tr("opt.cheats.info")); on != g.allowCheats {
 		g.allowCheats = on
 		if !on {
 			g.showCollisions = false
@@ -222,9 +230,9 @@ func (g *Game) buildOptionsGame(ctx *uiCtx) {
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 2, "PUBLIC LIST (INTERNET)", "opt.publist")
-	if on := ctx.Toggle("opt.publist", r, g.publicListHTTPS, false, "PUBLIC LIST VIA INTERNET SERVICES (MQTT, ntfy.sh)",
-		"Your OPEN Internet sessions are also announced on public MQTT brokers (broker.emqx.io, test.mosquitto.org; secure WebSockets) and on the public ntfy.sh service, and the server browser reads those lists, so sessions show up on networks that block the P2P (DHT) list. Sent: session name, mode, player count, the temporary tunnel address and the game version - no player names or IP addresses. INVITE and LAN sessions are never announced. Off: the game never contacts those services."); on != g.publicListHTTPS {
+	r = g.optionsRow(ctx, 2, tr("opt.publist"), "opt.publist")
+	if on := ctx.Toggle("opt.publist", r, g.publicListHTTPS, false, tr("opt.publist.title"),
+		tr("opt.publist.info")); on != g.publicListHTTPS {
 		g.publicListHTTPS = on
 		g.syncPublicListAnnouncer()
 		_ = g.saveConfig()
@@ -233,29 +241,29 @@ func (g *Game) buildOptionsGame(ctx *uiCtx) {
 		uiText(ctx.dst, "MQTT + NTFY.SH", true, uiSizeHint, uiTextMuted, r.X+120, r.Y+r.H/2, uiAlignLeft)
 	}
 
-	r = g.optionsRow(ctx, 3, "GAME VERSION", "")
+	r = g.optionsRow(ctx, 3, tr("opt.version"), "")
 	ctx.Label(currentUpdateVersionLabel(), true, uiSizeButton, uiOrange, r.X+4, r.Y+r.H/2, uiAlignLeft)
 
-	r = g.optionsRow(ctx, 4, "UPDATES", "opt.check")
-	checkLabel := "CHECK FOR UPDATES"
+	r = g.optionsRow(ctx, 4, tr("opt.updates"), "opt.check")
+	checkLabel := tr("opt.check")
 	switch g.updateRuntime.phase {
 	case updatePhaseChecking:
-		checkLabel = "CHECKING..."
+		checkLabel = tr("opt.check.checking")
 	case updatePhaseDownloading:
-		checkLabel = "DOWNLOADING..."
+		checkLabel = tr("opt.check.downloading")
 	}
 	busy := g.updateRuntime.phase == updatePhaseChecking || g.updateRuntime.phase == updatePhaseDownloading
 	if ctx.Button("opt.check", Rect{X: r.X, Y: r.Y, W: 186, H: r.H}, checkLabel, uiButtonOpts{Disabled: busy, Size: uiSizeBody,
-		InfoTitle: "CHECK FOR UPDATES", InfoBody: "Ask the release server for a newer version. Tagged releases also check automatically at start."}) {
+		InfoTitle: tr("opt.check"), InfoBody: tr("opt.check.info")}) {
 		g.beginManualUpdateCheck()
 	}
 	available := g.settingsUpdateActionAvailable()
-	updateLabel := "UPDATE NOW"
+	updateLabel := tr("opt.update_now")
 	if g.updateRuntime.phase == updatePhaseDownloading {
-		updateLabel = "INSTALLING..."
+		updateLabel = tr("opt.update_now.installing")
 	}
 	if ctx.Button("opt.update", Rect{X: r.X + 194, Y: r.Y, W: 186, H: r.H}, updateLabel, uiButtonOpts{Kind: uiButtonPrimary, Disabled: !available, Size: uiSizeBody,
-		InfoTitle: "UPDATE NOW", InfoBody: "Download and install the newer version, then restart. Available after a successful check."}) {
+		InfoTitle: tr("opt.update_now"), InfoBody: tr("opt.update_now.info")}) {
 		g.beginUpdateDownload()
 	}
 
@@ -263,11 +271,11 @@ func (g *Game) buildOptionsGame(ctx *uiCtx) {
 	statusRow := Rect{X: row.X, Y: row.Y, W: row.W, H: 86}
 	if ctx.drawing() {
 		uiFillRound(ctx.dst, statusRow, 5, uiWithAlpha(uiInk700, 0.75))
-		uiText(ctx.dst, "UPDATE STATUS", true, uiSizeHint, uiTextMuted, row.X+16, row.Y+18, uiAlignLeft)
+		uiText(ctx.dst, tr("opt.update_status"), true, uiSizeHint, uiTextMuted, row.X+16, row.Y+18, uiAlignLeft)
 		uiParagraph(ctx.dst, g.settingsUpdateStatus(), false, uiSizeBody, uiTextLight, row.X+16, row.Y+42, statusRow.W-32, 20, 2)
 	}
 
-	g.optionsInfo(ctx, "GAME", "General settings and updates. Use the tabs for display, audio and key bindings.")
+	g.optionsInfo(ctx, tr("opt.tab.game"), tr("opt.game.info"))
 }
 
 // buildOptionsLanguage is the LANGUAGE row: a stepper through every shipped
@@ -289,13 +297,13 @@ func (g *Game) buildOptionsLanguage(ctx *uiCtx, row int) {
 
 func (g *Game) buildOptionsDisplay(ctx *uiCtx) {
 	fullscreen := ebiten.IsFullscreen()
-	r := g.optionsRow(ctx, 0, "DISPLAY MODE", "opt.mode")
+	r := g.optionsRow(ctx, 0, tr("opt.mode"), "opt.mode")
 	mode := 0
 	if fullscreen {
 		mode = 1
 	}
-	if v := ctx.Segmented("opt.mode", r, []string{"WINDOWED", "FULLSCREEN"}, mode, false, "DISPLAY MODE",
-		"FULLSCREEN is borderless at the desktop resolution (the monitor mode is never changed). F11 toggles it anywhere."); v != mode {
+	if v := ctx.Segmented("opt.mode", r, []string{tr("opt.mode.windowed"), tr("opt.mode.fullscreen")}, mode, false, tr("opt.mode"),
+		tr("opt.mode.info")); v != mode {
 		g.setFullscreen(v == 1)
 		_ = g.saveConfig()
 	}
@@ -315,17 +323,17 @@ func (g *Game) buildOptionsDisplay(ctx *uiCtx) {
 		labels = append(labels, p.label)
 		presetOf = append(presetOf, i)
 	}
-	labels = append(labels, "CUSTOM")
+	labels = append(labels, tr("opt.size.custom"))
 	presetOf = append(presetOf, -1)
 	if selected < 0 {
 		selected = len(labels) - 1
 	}
-	sizeInfo := "Window " + g.displaySizeLabel(g.windowedWidth, g.windowedHeight) + ". Presets larger than this monitor are hidden; drag the window edge for a CUSTOM size."
+	sizeInfo := trf("opt.size.info", "size", g.displaySizeLabel(g.windowedWidth, g.windowedHeight))
 	if fullscreen {
-		sizeInfo = "Switch to WINDOWED to change the window size. " + sizeInfo
+		sizeInfo = tr("opt.size.info.fullscreen") + " " + sizeInfo
 	}
-	r = g.optionsRow(ctx, 1, "WINDOW SIZE", "opt.size")
-	if v := ctx.Segmented("opt.size", r, labels, selected, fullscreen, "WINDOW SIZE", sizeInfo); v != selected {
+	r = g.optionsRow(ctx, 1, tr("opt.size"), "opt.size")
+	if v := ctx.Segmented("opt.size", r, labels, selected, fullscreen, tr("opt.size"), sizeInfo); v != selected {
 		if p := presetOf[v]; p >= 0 {
 			w, h := displayPresetSize(p)
 			g.applyWindowSize(w, h)
@@ -335,58 +343,63 @@ func (g *Game) buildOptionsDisplay(ctx *uiCtx) {
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 2, "SCALING", "opt.scaling")
-	if v := ctx.Segmented("opt.scaling", r, displayScalingLabels, g.displayScaling, false, "SCALING",
-		"FIT keeps the 3:2 picture with black bars. INTEGER zooms by whole numbers only (pixel-perfect, larger bars). STRETCH fills the window and distorts the picture."); v != g.displayScaling {
+	r = g.optionsRow(ctx, 2, tr("opt.scaling"), "opt.scaling")
+	if v := ctx.Segmented("opt.scaling", r, coreTrList(displayScalingLabels), g.displayScaling, false, tr("opt.scaling"),
+		tr("opt.scaling.info")); v != g.displayScaling {
 		g.displayScaling = v
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 3, "SCALING FILTER", "opt.filter")
-	if v := ctx.Segmented("opt.filter", r, displayFilterLabels, g.displayFilter, false, "SCALING FILTER",
-		"How the 900x600 picture is enlarged to the window. AUTO follows QUALITY. SHARP = nearest pixel, PIXEL = sharp with even pixels at any zoom, SMOOTH = soft, Flash-like."); v != g.displayFilter {
+	r = g.optionsRow(ctx, 3, tr("opt.filter"), "opt.filter")
+	if v := ctx.Segmented("opt.filter", r, coreTrList(displayFilterLabels), g.displayFilter, false, tr("opt.filter"),
+		tr("opt.filter.info")); v != g.displayFilter {
 		g.displayFilter = v
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 4, "QUALITY", "opt.quality")
-	if v := ctx.Segmented("opt.quality", r, displayQualityLabels, g.quality-1, false, "QUALITY",
-		"LOW: sharp sprites and no extra explosion particles, like the original LOW. MEDIUM: smooth sprites. HIGH: smooth upscale and vector-drawn player bodies. Only affects this computer."); v != g.quality-1 {
+	r = g.optionsRow(ctx, 4, tr("opt.quality"), "opt.quality")
+	if v := ctx.Segmented("opt.quality", r, coreTrList(displayQualityLabels), g.quality-1, false, tr("opt.quality"),
+		tr("opt.quality.info")); v != g.quality-1 {
 		g.setQuality(v + 1)
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 5, "FRAME RATE", "opt.fps")
-	if v := ctx.Segmented("opt.fps", r, displayFrameRateLabels, g.displayFrameRate, false, "FRAME RATE",
-		"How often the picture is drawn. VSYNC follows the monitor (60/144 Hz, no tearing). 60/120/144 cap it with vsync off; UNLIMITED draws as fast as possible. The game itself always runs at 30 ticks per second."); v != g.displayFrameRate {
+	fpsLabels := make([]string, len(displayFrameRateLabels))
+	for i, s := range displayFrameRateLabels {
+		// render_interp.go keeps the English labels ("VSYNC", "UNLIMITED").
+		fpsLabels[i] = trEnglish(s)
+	}
+	r = g.optionsRow(ctx, 5, tr("opt.fps"), "opt.fps")
+	if v := ctx.Segmented("opt.fps", r, fpsLabels, g.displayFrameRate, false, tr("opt.fps"),
+		tr("opt.fps.info")); v != g.displayFrameRate {
 		g.setFrameRate(v)
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 6, "SMOOTH MOTION", "opt.smooth")
-	if on := ctx.Toggle("opt.smooth", r, g.displaySmoothMotion, false, "SMOOTH MOTION",
-		"Draws moving objects between game ticks, so motion is fluid on 60/120/144 Hz screens instead of stepping 30 times a second. Adds at most one tick (33 ms) of display delay; gameplay and hits are unchanged. Not used with POWER SAVE."); on != g.displaySmoothMotion {
+	r = g.optionsRow(ctx, 6, tr("opt.smooth"), "opt.smooth")
+	if on := ctx.Toggle("opt.smooth", r, g.displaySmoothMotion, false, tr("opt.smooth"),
+		tr("opt.smooth.info")); on != g.displaySmoothMotion {
 		g.displaySmoothMotion = on
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 7, "SCREEN SHAKE", "opt.shake")
-	if on := ctx.Toggle("opt.shake", r, g.displayScreenShake, false, "SCREEN SHAKE",
-		"Explosions jolt the screen like in the original Flash game. Turn off if it is uncomfortable. Only affects this computer."); on != g.displayScreenShake {
+	r = g.optionsRow(ctx, 7, tr("opt.shake"), "opt.shake")
+	if on := ctx.Toggle("opt.shake", r, g.displayScreenShake, false, tr("opt.shake"),
+		tr("opt.shake.info")); on != g.displayScreenShake {
 		g.displayScreenShake = on
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 8, "POWER SAVE", "opt.power")
-	if on := ctx.Toggle("opt.power", r, g.displayPowerSave, false, "POWER SAVE",
-		"Redraw only when the game has advanced (30 frames per second). Saves battery, but turns SMOOTH MOTION off."); on != g.displayPowerSave {
+	r = g.optionsRow(ctx, 8, tr("opt.power"), "opt.power")
+	if on := ctx.Toggle("opt.power", r, g.displayPowerSave, false, tr("opt.power"),
+		tr("opt.power.info")); on != g.displayPowerSave {
 		g.setPowerSave(on)
 		_ = g.saveConfig()
 	}
 
 	monitors := g.displayMonitors()
-	r = g.optionsRow(ctx, 9, "MONITOR", "opt.monitor")
-	monitorLabel := "PRIMARY"
+	r = g.optionsRow(ctx, 9, tr("opt.monitor"), "opt.monitor")
+	monitorLabel := tr("opt.monitor.primary")
 	if len(monitors) > 0 {
 		i := g.displayMonitor
 		if i < 0 || i >= len(monitors) {
@@ -396,19 +409,18 @@ func (g *Game) buildOptionsDisplay(ctx *uiCtx) {
 		monitorLabel = fmt.Sprintf("%d / %d   %d x %d", i+1, len(monitors), w, h)
 	}
 	if d := ctx.Stepper("opt.monitor", r, monitorLabel, g.displayMonitor > 0, g.displayMonitor < len(monitors)-1, len(monitors) < 2,
-		"MONITOR", "Which monitor the game window and fullscreen use."); d != 0 {
+		tr("opt.monitor"), tr("opt.monitor.info")); d != 0 {
 		g.setDisplayMonitor(g.displayMonitor + d)
 		_ = g.saveConfig()
 	}
 
-	g.optionsInfo(ctx, "DISPLAY", "Window "+g.displaySizeLabel(g.windowedWidth, g.windowedHeight)+
-		". Display settings only change this computer; online matches and the simulation are not affected.")
+	g.optionsInfo(ctx, tr("opt.tab.display"), trf("opt.display.info", "size", g.displaySizeLabel(g.windowedWidth, g.windowedHeight)))
 }
 
 func (g *Game) buildOptionsAudio(ctx *uiCtx) {
-	r := g.optionsRow(ctx, 0, "MUSIC", "opt.music")
+	r := g.optionsRow(ctx, 0, tr("opt.music"), "opt.music")
 	slider := Rect{X: r.X, Y: r.Y, W: r.W - 70, H: r.H}
-	if v, changed, done := ctx.Slider("opt.music", slider, g.musicVolume, false, "MUSIC VOLUME", "Drag or use LEFT / RIGHT (5% steps)."); changed || done {
+	if v, changed, done := ctx.Slider("opt.music", slider, g.musicVolume, false, tr("opt.music.title"), tr("opt.slider.info")); changed || done {
 		g.setMusicVolume(v)
 		if done {
 			_ = g.saveConfig()
@@ -416,9 +428,9 @@ func (g *Game) buildOptionsAudio(ctx *uiCtx) {
 	}
 	ctx.Label(fmt.Sprintf("%d%%", int(g.musicVolume*100+0.5)), true, uiSizeButton, uiTextLight, r.X+r.W, r.Y+r.H/2, uiAlignRight)
 
-	r = g.optionsRow(ctx, 1, "SOUND EFFECTS", "opt.sfx")
+	r = g.optionsRow(ctx, 1, tr("opt.sfx"), "opt.sfx")
 	slider = Rect{X: r.X, Y: r.Y, W: r.W - 70, H: r.H}
-	if v, changed, done := ctx.Slider("opt.sfx", slider, g.soundVolume, false, "SOUND EFFECTS VOLUME", "Drag or use LEFT / RIGHT (5% steps)."); changed || done {
+	if v, changed, done := ctx.Slider("opt.sfx", slider, g.soundVolume, false, tr("opt.sfx.title"), tr("opt.slider.info")); changed || done {
 		g.setSoundVolume(v)
 		if done {
 			_ = g.saveConfig()
@@ -426,14 +438,14 @@ func (g *Game) buildOptionsAudio(ctx *uiCtx) {
 	}
 	ctx.Label(fmt.Sprintf("%d%%", int(g.soundVolume*100+0.5)), true, uiSizeButton, uiTextLight, r.X+r.W, r.Y+r.H/2, uiAlignRight)
 
-	r = g.optionsRow(ctx, 2, "LOUDNESS EQ", "opt.eq")
-	if on := ctx.Toggle("opt.eq", r, g.loudnessEQ, false, "LOUDNESS EQ",
-		"Narrows the dynamic range of sound effects: quiet shots become louder and explosions softer."); on != g.loudnessEQ {
+	r = g.optionsRow(ctx, 2, tr("opt.eq"), "opt.eq")
+	if on := ctx.Toggle("opt.eq", r, g.loudnessEQ, false, tr("opt.eq"),
+		tr("opt.eq.info")); on != g.loudnessEQ {
 		g.loudnessEQ = on
 		_ = g.saveConfig()
 	}
 
-	g.optionsInfo(ctx, "AUDIO", "Volumes are saved when you release the slider.")
+	g.optionsInfo(ctx, tr("opt.tab.audio"), tr("opt.audio.info"))
 }
 
 func (g *Game) buildOptionsControls(ctx *uiCtx) {
@@ -445,17 +457,18 @@ func (g *Game) buildOptionsControls(ctx *uiCtx) {
 	}
 	for p := 0; p < 4; p++ {
 		card := optionsPlayerCardRect(p)
-		ctx.Card(card, fmt.Sprintf("PLAYER %d", p+1))
-		for i, label := range optionControlLabels {
+		ctx.Card(card, trf("common.player_n", "n", p+1))
+		for i, labelID := range optionControlLabels {
+			label := tr(labelID)
 			kr := optionsControlKeyRect(p, i)
 			ctx.Label(label, true, uiSizeBody, uiTextDark, card.X+16, kr.Y+kr.H/2, uiAlignLeft)
 			vk := controlByIndex(g.controlConfigs[p], i)
 			id := fmt.Sprintf("opt.key.%d.%d", p, i)
-			info := fmt.Sprintf("Player %d %s: %s. Click or press ENTER, then press the new key.", p+1, strings.ToLower(label), optionsKeyName(vk))
+			info := trf("opt.key.info", "n", p+1, "action", tr(labelID+".lower"), "key", optionsKeyName(vk))
 			if uses[vk] > 1 {
-				info += " This key is also used by another binding."
+				info += " " + tr("opt.key.info.shared")
 			}
-			if ctx.Button(id, kr, "", uiButtonOpts{InfoTitle: fmt.Sprintf("P%d %s", p+1, label), InfoBody: info}) {
+			if ctx.Button(id, kr, "", uiButtonOpts{InfoTitle: trf("opt.key.title", "n", p+1, "action", label), InfoBody: info}) {
 				g.optionsKeyCapturePlayer = p + 1
 				g.optionsKeyCaptureIndex = i
 			}
@@ -477,10 +490,10 @@ func (g *Game) buildOptionsKeyCapture(ctx *uiCtx) {
 		return
 	}
 	m := optionsModalRect
-	ctx.BeginModal(m, fmt.Sprintf("PLAYER %d  -  %s", p+1, optionControlLabels[i]))
-	ctx.Label("Press the new key.", false, uiSizeButton, uiTextDark, m.X+16, m.Y+66, uiAlignLeft)
-	ctx.Label("Current: "+optionsKeyName(controlByIndex(g.controlConfigs[p], i))+"     ESC cancels", false, uiSizeBody, uiTextMutedDk, m.X+16, m.Y+96, uiAlignLeft)
-	if ctx.Button("opt.capture.cancel", Rect{X: m.X + m.W - 156, Y: m.Y + m.H - 56, W: 140, H: 40}, "CANCEL", uiButtonOpts{}) {
+	ctx.BeginModal(m, trf("opt.capture.title", "n", p+1, "action", tr(optionControlLabels[i])))
+	ctx.Label(tr("opt.capture.prompt"), false, uiSizeButton, uiTextDark, m.X+16, m.Y+66, uiAlignLeft)
+	ctx.Label(trf("opt.capture.current", "key", optionsKeyName(controlByIndex(g.controlConfigs[p], i))), false, uiSizeBody, uiTextMutedDk, m.X+16, m.Y+96, uiAlignLeft)
+	if ctx.Button("opt.capture.cancel", Rect{X: m.X + m.W - 156, Y: m.Y + m.H - 56, W: 140, H: 40}, tr("common.cancel"), uiButtonOpts{}) {
 		g.cancelOptionsKeyCapture()
 	}
 	ctx.EndModal()

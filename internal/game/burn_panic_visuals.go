@@ -100,5 +100,5 @@ func drawHUDBurning(screen *ebiten.Image, p *Player, x, y float64) {
 	}
 	ebitenutil.DrawRect(screen, barX, y+26, barW, 9, color.NRGBA{A: 0xb0})
 	ebitenutil.DrawRect(screen, barX+1, y+27, (barW-2)*frac, 7, color.NRGBA{R: 0xff, G: 0x7a, B: 0x1a, A: 0xff})
-	drawSourceHUDText(screen, "BURNING", 9, color.NRGBA{R: 0x2a, G: 0x0c, B: 0x00, A: 0xff}, barX+3, y+25)
+	drawSourceHUDText(screen, tr("hud.burning"), 9, color.NRGBA{R: 0x2a, G: 0x0c, B: 0x00, A: 0xff}, barX+3, y+25)
 }
