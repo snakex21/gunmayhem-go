@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"sort"
 	"strings"
 	"time"
 
@@ -248,7 +249,7 @@ func (g *Game) buildOnlineBrowser(ctx *uiCtx) {
 	ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, "ONLINE") + 14, Y: 31, W: 44, H: 22}, "NET", uiNetBlue)
 	ctx.Label(g.onlineBrowserStatusText(), true, uiSizeBody, uiTextMuted, onlineBrowserRefreshRect.X-16, 50, uiAlignRight)
 	if ctx.Button("ob.refresh", onlineBrowserRefreshRect, "REFRESH", uiButtonOpts{Size: uiSizeBody,
-		InfoTitle: "REFRESH", InfoBody: "Search the LAN and the Internet server list (DHT) again."}) {
+		InfoTitle: "REFRESH", InfoBody: "Search the LAN and the public Internet lists (DHT and HTTPS) again."}) {
 		g.activateCustomNetworkHit(menuHitCustomNetworkRefresh)
 	}
 
@@ -303,11 +304,29 @@ func onlineServerPlayers(s multiplayerServerInfo) string {
 }
 
 func onlineServerSource(s multiplayerServerInfo) string {
+	if s.NeedsUpdate {
+		return "UPDATE"
+	}
 	source := strings.ToUpper(strings.TrimSpace(s.Sources))
 	if source == "" {
 		source = "NETWORK"
 	}
-	return source
+	// Fixed order (LAN, DHT, HTTPS), written compactly to fit the row badge:
+	// "DHT+HTTPS" whichever list answered first.
+	parts := strings.Split(source, " + ")
+	rank := func(s string) int {
+		switch strings.TrimSpace(s) {
+		case "LAN":
+			return 0
+		case "DHT", "GLOBAL":
+			return 1
+		case "HTTPS":
+			return 2
+		}
+		return 3
+	}
+	sort.SliceStable(parts, func(i, j int) bool { return rank(parts[i]) < rank(parts[j]) })
+	return strings.Join(parts, "+")
 }
 
 func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
@@ -344,7 +363,7 @@ func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
 
 	if len(g.multiplayerServers) == 0 {
 		if ctx.drawing() {
-			title, body := "SEARCHING FOR SESSIONS...", "Looking on your LAN and the Internet server list (DHT)."
+			title, body := "SEARCHING FOR SESSIONS...", "Looking on your LAN and the public Internet lists (DHT and HTTPS)."
 			switch {
 			case g.onlineBrowserInternetUnavailable():
 				title, body = "NO LAN SESSIONS FOUND", "The public Internet list cannot be reached from this network. Ask the host for an invite code or link and paste it below."
@@ -379,6 +398,9 @@ func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
 		if server.Full() {
 			info += " The session is full."
 		}
+		if server.NeedsUpdate {
+			info += " This host runs a different game version: update to join."
+		}
 		keyboardJoin := ctx.pass == uiPassUpdate && ctx.activate == id && selected
 		if ctx.Row(id, onlineBrowserRowRect(row), uiRowOpts{Selected: selected, InfoTitle: server.Name, InfoBody: info + " ENTER again joins.",
 			Draw: func(dst *ebiten.Image, r Rect, fg color.NRGBA, alpha float64) {
@@ -403,6 +425,9 @@ func (g *Game) buildOnlineBrowserList(ctx *uiCtx) {
 				badgeFill := uiInk900
 				if strings.Contains(onlineServerSource(server), "LAN") {
 					badgeFill = uiNetBlue
+				}
+				if server.NeedsUpdate {
+					badgeFill = campaignTagColor
 				}
 				uiFillRound(dst, badge, 3, uiWithAlpha(badgeFill, alpha))
 				uiTextIn(dst, onlineServerSource(server), true, uiSizeHint, uiWithAlpha(uiTextLight, alpha), badge, uiAlignCenter, 4)

@@ -112,6 +112,10 @@ func (g *Game) joinSelectedCustomServer() {
 		g.multiplayerMessage = "SERVER FULL: " + server.Name
 		return
 	}
+	if server.NeedsUpdate {
+		g.multiplayerMessage = "DIFFERENT GAME VERSION: " + server.Name + " - UPDATE THE GAME (OR ASK THE HOST TO) TO JOIN"
+		return
+	}
 	g.multiplayerAddress = server.Address
 	g.beginAsyncNetJoin(server.Name, func(scratch *Game) error {
 		return scratch.StartNetClientServer(server)

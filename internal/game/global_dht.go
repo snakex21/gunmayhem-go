@@ -629,7 +629,7 @@ func discoverGlobalOpenServers(timeout time.Duration) ([]multiplayerServerInfo, 
 		// with the same error: report it once, not once per window.
 		traversalErr = distinctDHTError(errs)
 	}
-	out := dhtPeerServerCandidates(peers, "GLOBAL OPEN", "GLOBAL")
+	out := dhtPeerServerCandidates(peers, "GLOBAL OPEN", "DHT")
 	return out, traversalErr
 }
 

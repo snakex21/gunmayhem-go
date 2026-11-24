@@ -10,7 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-const persistenceVersion = 8
+const persistenceVersion = 9
 
 // AppConfig contains machine/user preferences. It is deliberately separate
 // from campaign progress so settings can evolve without touching save data.
@@ -41,6 +41,9 @@ type AppConfig struct {
 	PowerSave    bool        `json:"power_save"`
 	Monitor      int         `json:"monitor"`
 	Controls     [4]Controls `json:"controls"`
+	// PublicListHTTPS (version 9): OPEN Internet sessions are announced to,
+	// and the browser reads, the public HTTPS list on ntfy.sh.
+	PublicListHTTPS bool `json:"public_list_https"`
 }
 
 // GM2ChallengeProgress mirrors arena2gamedata.challenge[i]: medal is 0..3 and
@@ -88,6 +91,8 @@ func DefaultAppConfig() AppConfig {
 		FrameRate:    displayFrameRateVSync,
 		SmoothMotion: true,
 		ScreenShake:  true,
+		// The HTTPS public list is on by default (Options > GAME).
+		PublicListHTTPS: true,
 	}
 	for i := range cfg.Controls {
 		cfg.Controls[i] = OriginalControls(i + 1)
@@ -239,6 +244,10 @@ func normalizeConfig(cfg AppConfig) AppConfig {
 			cfg.FrameRate = displayFrameRateUnlimited
 		}
 		cfg.SmoothMotion = defaults.SmoothMotion
+	}
+	if oldVersion < 9 {
+		// Version 9 added the HTTPS public session list (on by default).
+		cfg.PublicListHTTPS = defaults.PublicListHTTPS
 	}
 	cfg.Version = persistenceVersion
 	if cfg.FrameRate < 0 || cfg.FrameRate >= displayFrameRateCount {
@@ -425,6 +434,7 @@ func NewPersistent(cfg AppConfig, save SaveData) *Game {
 	g.displayFilter = cfg.ScalingFilter
 	g.displayFrameRate = cfg.FrameRate
 	g.displaySmoothMotion = cfg.SmoothMotion
+	g.publicListHTTPS = cfg.PublicListHTTPS
 	g.displayScreenShake = cfg.ScreenShake
 	g.displayPowerSave = cfg.PowerSave
 	g.displayMonitor = cfg.Monitor
@@ -506,6 +516,7 @@ func (g *Game) currentAppConfig() AppConfig {
 	cfg.FrameRate = g.displayFrameRate
 	cfg.VSync = displayFrameRateVSyncOn(g.displayFrameRate)
 	cfg.SmoothMotion = g.displaySmoothMotion
+	cfg.PublicListHTTPS = g.publicListHTTPS
 	cfg.ScreenShake = g.displayScreenShake
 	cfg.PowerSave = g.displayPowerSave
 	cfg.Monitor = g.displayMonitor

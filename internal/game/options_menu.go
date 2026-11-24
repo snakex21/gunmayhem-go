@@ -221,10 +221,21 @@ func (g *Game) buildOptionsGame(ctx *uiCtx) {
 		_ = g.saveConfig()
 	}
 
-	r = g.optionsRow(ctx, 1, "GAME VERSION", "")
+	r = g.optionsRow(ctx, 1, "PUBLIC LIST (HTTPS)", "opt.publist")
+	if on := ctx.Toggle("opt.publist", r, g.publicListHTTPS, false, "PUBLIC LIST VIA HTTPS (ntfy.sh)",
+		"Your OPEN Internet sessions are also announced on the public ntfy.sh service, and the server browser reads that list, so sessions show up on networks that block the P2P (DHT) list. Sent: session name, mode, player count, the temporary tunnel address and the game version - no player names or IP addresses. INVITE and LAN sessions are never announced. Off: the game never contacts ntfy.sh."); on != g.publicListHTTPS {
+		g.publicListHTTPS = on
+		g.syncPublicListAnnouncer()
+		_ = g.saveConfig()
+	}
+	if ctx.drawing() {
+		uiText(ctx.dst, "VIA NTFY.SH", true, uiSizeHint, uiTextMuted, r.X+120, r.Y+r.H/2, uiAlignLeft)
+	}
+
+	r = g.optionsRow(ctx, 2, "GAME VERSION", "")
 	ctx.Label(currentUpdateVersionLabel(), true, uiSizeButton, uiOrange, r.X+4, r.Y+r.H/2, uiAlignLeft)
 
-	r = g.optionsRow(ctx, 2, "UPDATES", "opt.check")
+	r = g.optionsRow(ctx, 3, "UPDATES", "opt.check")
 	checkLabel := "CHECK FOR UPDATES"
 	switch g.updateRuntime.phase {
 	case updatePhaseChecking:
@@ -247,7 +258,7 @@ func (g *Game) buildOptionsGame(ctx *uiCtx) {
 		g.beginUpdateDownload()
 	}
 
-	row := optionsRowRect(3)
+	row := optionsRowRect(4)
 	statusRow := Rect{X: row.X, Y: row.Y, W: row.W, H: 86}
 	if ctx.drawing() {
 		uiFillRound(ctx.dst, statusRow, 5, uiWithAlpha(uiInk700, 0.75))
@@ -580,6 +591,8 @@ func (g *Game) resetDisplaySettings() {
 func (g *Game) resetOptionSettings() {
 	defaults := DefaultAppConfig()
 	g.allowCheats = defaults.AllowCheats
+	g.publicListHTTPS = defaults.PublicListHTTPS
+	g.syncPublicListAnnouncer()
 	g.showCollisions = false
 	g.menuDebug = false
 	g.resetAudioSettings()

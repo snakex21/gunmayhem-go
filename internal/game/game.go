@@ -315,6 +315,8 @@ type Game struct {
 	localServerAdvertiser          *localServerAdvertiser
 	lanDiscoveryResponder          *lanDiscoveryResponder
 	p2pHost                        *p2pQUICHost
+	publicListAnnouncer            *publicListAnnouncer // HTTPS list announcer (public_list_https.go)
+	publicListHTTPS                bool                 // Options toggle: HTTPS public list on/off
 	cloudflareTunnel               *cloudflareQuickTunnel
 	pendingNetJoin                 *pendingNetJoin // async join in progress (online_ux.go)
 	netJoinHooks                   *netJoinHooks   // set on the scratch Game of an async join
@@ -410,6 +412,7 @@ func New() *Game {
 		quality:                   2,
 		displayFrameRate:          displayFrameRateVSync,
 		displaySmoothMotion:       true,
+		publicListHTTPS:           true,
 		displayScreenShake:        true,
 		windowedWidth:             ScreenWidth,
 		windowedHeight:            ScreenHeight,

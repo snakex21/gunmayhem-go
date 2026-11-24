@@ -20,6 +20,8 @@ type hostInternetReachability struct {
 	CloudflareURL      string
 	CloudflareErr      error
 	CloudflareProgress string
+	// HTTPSListed: the session was announced on the HTTPS list (ntfy.sh).
+	HTTPSListed bool
 }
 
 func (g *Game) currentHostInternetReachability() hostInternetReachability {
@@ -54,6 +56,7 @@ func (g *Game) currentHostInternetReachability() hostInternetReachability {
 	if g.p2pHost != nil {
 		status.P2PEndpoint, status.P2PReady, status.P2PErr = g.p2pHost.Status()
 	}
+	status.HTTPSListed = g.publicListAnnouncer != nil && g.publicListAnnouncer.published.Load()
 	if g.cloudflareTunnel != nil {
 		status.CloudflareRequired = true
 		status.CloudflareReady, status.CloudflareURL, _, status.CloudflareErr = g.cloudflareTunnel.Status()
@@ -101,7 +104,7 @@ func (s hostInternetReachability) openSessionLabel() string {
 			}
 			return "CLOUDFLARE TUNNEL STARTING..."
 		}
-		if s.P2PReady {
+		if s.P2PReady || s.HTTPSListed {
 			return "CLOUDFLARE WSS READY - OPEN SESSION IN SERVER BROWSER"
 		}
 		if s.P2PErr != nil {

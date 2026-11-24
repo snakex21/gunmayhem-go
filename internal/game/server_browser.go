@@ -41,6 +41,9 @@ type multiplayerServerInfo struct {
 	ChaosIntervalSeconds int
 	DirectAddress        string
 	TunnelAddress        string
+	// NeedsUpdate: an HTTPS-listed host runs another protocol version; the
+	// row is shown but cannot be joined until one side updates.
+	NeedsUpdate bool
 }
 
 func (s multiplayerServerInfo) Full() bool {
@@ -99,7 +102,16 @@ type serverDiscoveryResult struct {
 	Servers []multiplayerServerInfo
 	Err     error
 	DHTErr  error
-	Done    bool
+	// HTTPSOK: the HTTPS (ntfy.sh) list answered; HTTPSErr is its error
+	// (diagnostics). The list is off when the Options toggle is off.
+	HTTPSOK  bool
+	HTTPSErr error
+	Done     bool
+}
+
+// internetListUnavailable: neither public list (DHT nor HTTPS) answered.
+func (r serverDiscoveryResult) internetListUnavailable() bool {
+	return r.DHTErr != nil && !r.HTTPSOK
 }
 
 type localHostRecord struct {
@@ -353,8 +365,9 @@ func (g *Game) refreshMultiplayerServers() {
 	if g == nil || g.multiplayerDiscoveryCh != nil {
 		return
 	}
-	ch := make(chan serverDiscoveryResult, 2)
+	ch := make(chan serverDiscoveryResult, 4)
 	g.multiplayerDiscoveryCh = ch
+	httpsEnabled := g.publicListHTTPS
 	g.multiplayerInternetUnavailable = false
 	g.setMultiplayerBrowserStatus("SEARCHING NETWORK...")
 	go func() {
@@ -381,23 +394,67 @@ func (g *Game) refreshMultiplayerServers() {
 		// and must never make a LAN host appear frozen in the browser.
 		ch <- serverDiscoveryResult{Servers: servers, Err: lanErr, Done: false}
 
-		internetCandidates, dhtErr := discoverGlobalOpenServers(globalDHTLookupTimeout)
-		if len(internetCandidates) > 0 {
-			internetCandidates = verifyGlobalOpenServers(internetCandidates, internetServerVerifyTimeout)
+		// The two public lists run in parallel: DHT (UDP) and the HTTPS
+		// announcement topic. Whichever answers first is shown at once.
+		type internetResult struct {
+			https   bool
+			servers []multiplayerServerInfo
+			err     error
 		}
-		// Log the internet/OPEN half of discovery separately from LAN. Without this
-		// line a silent DHT failure is indistinguishable from "nobody is hosting",
-		// because the LAN line is published first and always reports 0.
-		networkDiagnostic("BROWSER global candidates=%d addresses=%v err=%v", len(internetCandidates), serverAddressesForDiagnostic(internetCandidates), dhtErr)
-		if len(internetCandidates) > 0 {
-			servers = mergeServerLists(servers, internetCandidates)
+		internetCh := make(chan internetResult, 2)
+		go func() {
+			candidates, dhtErr := browserDHTDiscover()
+			// Log the internet/OPEN half of discovery separately from LAN.
+			// Without this line a silent DHT failure is indistinguishable
+			// from "nobody is hosting".
+			networkDiagnostic("BROWSER global candidates=%d addresses=%v err=%v", len(candidates), serverAddressesForDiagnostic(candidates), dhtErr)
+			internetCh <- internetResult{servers: candidates, err: dhtErr}
+		}()
+		pending := 1
+		if httpsEnabled {
+			pending++
+			go func() {
+				candidates, httpsErr := browserHTTPSDiscover()
+				networkDiagnostic("BROWSER https candidates=%d addresses=%v err=%v", len(candidates), serverAddressesForDiagnostic(candidates), httpsErr)
+				internetCh <- internetResult{https: true, servers: candidates, err: httpsErr}
+			}()
+		}
+		var dhtErr, httpsErr error
+		for ; pending > 0; pending-- {
+			got := <-internetCh
+			if got.https {
+				httpsErr = got.err
+			} else {
+				dhtErr = got.err
+			}
+			if len(got.servers) > 0 {
+				servers = mergeServerLists(servers, got.servers)
+				if pending > 1 {
+					ch <- serverDiscoveryResult{Servers: append([]multiplayerServerInfo(nil), servers...), Err: lanErr, Done: false}
+				}
+			}
 		}
 		networkDiagnostic("BROWSER merged candidates=%d addresses=%v", len(servers), serverAddressesForDiagnostic(servers))
 
-		// A DHT failure is never a "search error": LAN results stay listed and
-		// the browser explains the unavailable Internet list in one line.
-		ch <- serverDiscoveryResult{Servers: servers, Err: lanErr, DHTErr: dhtErr, Done: true}
+		// A public-list failure is never a "search error": LAN results stay
+		// listed and the browser explains an unavailable Internet list in
+		// one line (only when DHT and HTTPS both failed).
+		ch <- serverDiscoveryResult{Servers: servers, Err: lanErr, DHTErr: dhtErr, HTTPSOK: httpsEnabled && httpsErr == nil, HTTPSErr: httpsErr, Done: true}
 	}()
+}
+
+// browserDHTDiscover / browserHTTPSDiscover are the two public Internet
+// lists of the server browser (tests replace them).
+var browserDHTDiscover = func() ([]multiplayerServerInfo, error) {
+	candidates, err := discoverGlobalOpenServers(globalDHTLookupTimeout)
+	if len(candidates) > 0 {
+		candidates = verifyGlobalOpenServers(candidates, internetServerVerifyTimeout)
+	}
+	return candidates, err
+}
+
+var browserHTTPSDiscover = func() ([]multiplayerServerInfo, error) {
+	return discoverHTTPSOpenServers(internetServerVerifyTimeout)
 }
 
 // onlineInternetListUnavailableText is the single status line shown when the
@@ -436,7 +493,7 @@ func (g *Game) pollMultiplayerServerBrowser() {
 		if result.Done {
 			g.multiplayerDiscoveryCh = nil
 			g.multiplayerDiscoveryDone = true
-			g.multiplayerInternetUnavailable = result.DHTErr != nil
+			g.multiplayerInternetUnavailable = result.internetListUnavailable()
 		}
 		if result.Err != nil && result.Done && len(result.Servers) == 0 {
 			g.multiplayerServers = nil
@@ -456,7 +513,7 @@ func (g *Game) pollMultiplayerServerBrowser() {
 			return
 		}
 		switch {
-		case result.DHTErr != nil:
+		case result.internetListUnavailable():
 			g.setMultiplayerBrowserStatus(onlineInternetListUnavailableText)
 		case len(result.Servers) == 0:
 			g.setMultiplayerBrowserStatus("NO OPEN SESSIONS FOUND")

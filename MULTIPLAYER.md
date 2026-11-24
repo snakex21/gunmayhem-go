@@ -22,7 +22,7 @@ LAN sessions can use either access policy:
 
 Internet sessions also support both access policies:
 
-- **OPEN** - the temporary tunnel is published through the experimental DHT directory; this is less reliable than an invite.
+- **OPEN** - the temporary tunnel is published through the experimental DHT directory and the public HTTPS list (see below); this is less reliable than an invite.
 - **INVITE CODE** - the host displays a `GMT1-...` code containing the temporary tunnel hostname and session secret. The recipient pastes that code into the normal JOIN CODE field.
 
 Returning from the hosted lobby or match setup to the server browser closes the host session immediately while keeping the Custom Game configuration in memory until the game is closed.
@@ -86,6 +86,16 @@ Options: `GUNMAYHEM_LIVE_SECONDS` (default 60), `GUNMAYHEM_LIVE_JOIN_EARLY=1` (t
 
 The public (OPEN) Internet list needs outbound UDP to the Mainline DHT. Some VPNs, mobile hotspots and filtering DNS resolvers block it. The browser then shows one line, "PUBLIC INTERNET LIST UNAVAILABLE", with a **RETRY** button; LAN sessions stay listed and invite codes keep working, because a `GMT1-...` code connects over HTTPS/WSS and never touches the DHT. A host whose OPEN session cannot be listed sees **OPEN LISTING FAILED** in the lobby's SESSION tab together with an invite link to send instead. Even a successfully listed OPEN Internet session shows a **DIRECT LINK** (`GMT1-...`) in the SESSION tab: send it to friends who do not see the session in their browser (typical on mobile hotspots and VPNs). Copy codes with **COPY LINK** / CTRL+C and paste them with CTRL+V rather than retyping them; a hand-typed `0`, `1` or `8` in the part after the dot is read as `O`, `I` or `B`. The game remembers DHT nodes that answered (`data/dht_nodes.json`) and also carries fixed router addresses, so a resolver that refuses the router names alone no longer stops discovery. Details go to `data/network.log` (lines starting with `BROWSER global` and `P2P DHT announce`).
 
+### Public HTTPS list (ntfy.sh)
+
+Many networks block the DHT's UDP. An OPEN Internet session is therefore also announced over plain HTTPS to one fixed public topic on [ntfy.sh](https://ntfy.sh) (a free, account-less message service): `https://ntfy.sh/gunmayhem-go-open-sessions-v1-q7k2x9m4w8r3t6p1z5`. The server browser reads the last five minutes of that topic over HTTPS and merges it with the DHT results (one row per session; the SOURCE badge says **DHT**, **HTTPS** or **DHT+HTTPS**). The "PUBLIC INTERNET LIST UNAVAILABLE" line appears only when both the DHT and the HTTPS list fail.
+
+* **What is sent** (a small JSON message, at most 1 KB): the app id `gunmayhem-go`, the network protocol and game version, the session's public id (a hash, not the session key), the session name typed on the HOST screen (24 characters at most; the PC name is never sent), the mode (`versus` / `zombie` / `campaign`) with the rules line shown in the browser (for example the campaign set and mission), the player count and capacity, the temporary `*.trycloudflare.com` tunnel name, the time it was sent and an expiry time. **No player names, no IP addresses, no invite codes or session keys.** When the session closes the host sends a short "closed" message with only the session id.
+* **When**: only for **INTERNET + OPEN** sessions, only after the tunnel is healthy; every 25 seconds for the first 5 minutes, then every 75 seconds, and early when the player count changes. **INVITE CODE and LAN sessions are never announced.** ntfy.sh allows about 250 messages a day per IP address without an account; this cadence covers about 5 hours of OPEN hosting a day. When ntfy.sh answers "too many requests" the host waits (2 to 15 minutes) and the DHT listing continues.
+* **Anyone can read and write that topic**, so the browser trusts nothing in it: each entry is checked (format, size, expiry, a real `*.trycloudflare.com` name), and the game then connects to the tunnel (the same DNS-over-HTTPS / Cloudflare fallback path as a join) and asks the host for its session id. Only a host that answers as that very session is listed. A host of another game version is listed as **UPDATE** and cannot be joined. The browser asks ntfy.sh at most once every 12 seconds and backs off on errors.
+* **Opting out**: Options > GAME > **PUBLIC LIST (HTTPS)**. Off means the game never contacts ntfy.sh (no announcements and no reading); OPEN sessions then rely on the DHT only. `data/network.log` lines start with `HTTPS LIST` and `BROWSER https`.
+* Developers: `GUNMAYHEM_LIVE_NTFY_TEST=1 GUNMAYHEM_CLOUDFLARED=<cloudflared.exe> go test ./internal/game -run TestLivePublicListHTTPS -v -count=1` hosts a real OPEN session that announces to a separate random **test** topic (never the production one) and finds it with the browser code. Test binaries refuse to use the production topic.
+
 Quick Tunnel traffic passes through Cloudflare. Do not share an invite code publicly: possession of the code grants access to the session.
 
 ## Zombie co-op
@@ -140,4 +150,4 @@ Network hardening includes:
 
 ## Internet multiplayer status
 
-Internet multiplayer is available as an **experimental** Quick Tunnel path in this build. It is best for temporary tests with a known player, not for public competitive release. There is no master server, relay, UPnP/NAT-PMP port mapping or direct Internet hosting: the only Internet transport is the Cloudflare tunnel, and the Mainline DHT is used only as the directory for OPEN Internet sessions.
+Internet multiplayer is available as an **experimental** Quick Tunnel path in this build. It is best for temporary tests with a known player, not for public competitive release. There is no master server, relay, UPnP/NAT-PMP port mapping or direct Internet hosting: the only Internet transport is the Cloudflare tunnel, and the Mainline DHT and the public ntfy.sh topic are used only as directories for OPEN Internet sessions.
