@@ -134,6 +134,15 @@ func onlineSessionProofEqual(sessionKey, challenge, proof string) bool {
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(proof)) == 1
 }
 
+// normalizeTypedSessionKey repairs look-alike characters in a hand-copied
+// session key. The base32 alphabet has no 0, 1 or 8, so those can only be
+// misread O, I and B (field log 2026-11-24: the guest typed
+// "...LKZT5046..." for the host's "...LKZT5O46..." and every join failed
+// with "invalid Cloudflare invite session key").
+func normalizeTypedSessionKey(key string) string {
+	return strings.NewReplacer("0", "O", "1", "I", "8", "B").Replace(strings.ToUpper(strings.TrimSpace(key)))
+}
+
 func decodeOnlineSessionKey(key string) ([16]byte, error) {
 	var raw [16]byte
 	decoded, err := inviteCodeEncoding.DecodeString(strings.ToUpper(strings.TrimSpace(key)))
@@ -297,14 +306,24 @@ func (g *Game) currentHostOpenListingFailed() bool {
 	return !published && dhtErr != nil
 }
 
-// currentHostOpenListingFallbackCode is the GMT1 invite for an OPEN session
-// that could not be listed. OPEN hosts accept any client, so the session key
-// in the code only satisfies the client side of the handshake.
+// currentHostOpenListingFallbackCode is the GMT1 direct link for an OPEN
+// Internet session once its tunnel is ready - whether or not the DHT listing
+// worked. The browser only works when BOTH sides can use UDP: a guest on a
+// mobile hotspot or a VPN that drops UDP never sees a listed host (field log
+// 2026-11-24: host listed fine, the guest's DHT got "none of 16 bootstrap
+// nodes answered"), so the host must always be able to hand out the link.
+// OPEN hosts accept any client, so the session key in the code only satisfies
+// the client side of the handshake.
 func (g *Game) currentHostOpenListingFallbackCode() (string, bool) {
-	if !g.currentHostOpenListingFailed() {
+	if g == nil || g.netplay == nil || g.netplay.mode != netplayHost ||
+		g.onlineSessionScope != onlineSessionScopeInternet || g.onlineSessionVisibility != onlineSessionOpen ||
+		g.cloudflareTunnel == nil {
 		return "", false
 	}
-	_, _, wsURL, _ := g.cloudflareTunnel.Status()
+	ready, _, wsURL, err := g.cloudflareTunnel.Status()
+	if !ready || wsURL == "" || err != nil {
+		return "", false
+	}
 	code, err := encodeCloudflareInviteCode(wsURL, g.onlineSessionKey)
 	return code, err == nil
 }

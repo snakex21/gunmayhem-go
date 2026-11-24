@@ -28,6 +28,8 @@ const (
 	cloudflareTunnelHostSuffix  = ".trycloudflare.com"
 	cloudflareTunnelURLMaxLen   = 160
 	cloudflareTunnelStartWindow = 30 * time.Second
+	// cloudflareInviteKeyLen is the base32 length of a 16-byte session key.
+	cloudflareInviteKeyLen = 26
 
 	// cloudflareTunnelMaxAttempts is how many cloudflared processes the host
 	// starts before it reports a final tunnel failure.
@@ -791,12 +793,15 @@ func decodeCloudflareInviteCode(code string) (wsURL, sessionKey string, err erro
 		return "", "", errors.New("invalid Cloudflare invite code")
 	}
 	subdomain := strings.ToLower(payload[:sep])
-	sessionKey = payload[sep+1:]
+	sessionKey = normalizeTypedSessionKey(payload[sep+1:])
 	if !validCloudflareTunnelSubdomain(subdomain) {
 		return "", "", errors.New("invalid Cloudflare invite hostname")
 	}
 	if _, err := decodeOnlineSessionKey(sessionKey); err != nil {
-		return "", "", errors.New("invalid Cloudflare invite session key")
+		if n := len(sessionKey); n != cloudflareInviteKeyLen {
+			return "", "", fmt.Errorf("invite code is incomplete or mistyped: the part after the dot has %d characters, it must have %d - copy the code with COPY LINK and paste it with CTRL+V", n, cloudflareInviteKeyLen)
+		}
+		return "", "", errors.New("invite code is mistyped: the part after the dot may only use letters A-Z and digits 2-7 - copy the code with COPY LINK and paste it with CTRL+V")
 	}
 	wsURL, err = normalizeCloudflareTunnelURL("wss://" + subdomain + cloudflareTunnelHostSuffix)
 	if err != nil {
@@ -834,6 +839,21 @@ var cloudflareWebSocketDial = func(ctx context.Context, config *websocket.Config
 	return config.DialContext(ctx)
 }
 
+// explainCloudflareDialError turns a failed DNS lookup of the tunnel hostname
+// into advice: the raw "no such host" says nothing to a player.
+func explainCloudflareDialError(host string, err error) error {
+	inner := err
+	var dialErr *websocket.DialError
+	if errors.As(err, &dialErr) && dialErr.Err != nil {
+		inner = dialErr.Err
+	}
+	var dnsErr *net.DNSError
+	if (errors.As(inner, &dnsErr) && dnsErr.IsNotFound) || strings.Contains(inner.Error(), "no such host") {
+		return fmt.Errorf("connect through Cloudflare: %s does not exist - the host closed or restarted the session (ask for a new code), the code is mistyped, or your DNS/VPN blocks trycloudflare.com: %w", host, err)
+	}
+	return fmt.Errorf("connect through Cloudflare: %w", err)
+}
+
 func newClientNetplayCloudflare(rawURL, sessionKey string, timeout time.Duration) (*netplaySession, error) {
 	wsURL, err := normalizeCloudflareTunnelURL(rawURL)
 	if err != nil {
@@ -851,7 +871,7 @@ func newClientNetplayCloudflare(rawURL, sessionKey string, timeout time.Duration
 	defer cancel()
 	conn, err := cloudflareWebSocketDial(ctx, config)
 	if err != nil {
-		return nil, fmt.Errorf("connect through Cloudflare: %w", err)
+		return nil, explainCloudflareDialError(config.Location.Hostname(), err)
 	}
 	conn.PayloadType = websocket.BinaryFrame
 	s, err := newClientNetplayFromConnWithKey(conn, "Cloudflare "+wsURL, strings.TrimSpace(sessionKey))

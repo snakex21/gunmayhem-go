@@ -315,7 +315,9 @@ func (g *Game) buildOnlineLobby(ctx *uiCtx) {
 		code, ready := g.currentHostDisplayJoinCode()
 		invite := g.onlineSessionVisibility == onlineSessionInviteOnly
 		copyInfo := "Copy the invite link to the clipboard (also CTRL+C)."
-		if !invite {
+		if !invite && ready && code != "" {
+			copyInfo = "Copy the direct link for friends who do not see this session in their browser (also CTRL+C)."
+		} else if !invite {
 			copyInfo = "Open sessions are listed in the server browser; there is no link to copy."
 		} else if !ready {
 			copyInfo = "The invite link is not ready yet."
@@ -558,8 +560,11 @@ func (g *Game) buildOnlineHostSessionTab(ctx *uiCtx) {
 	}
 
 	listingFailed := g.currentHostOpenListingFailed()
-	invite := g.onlineSessionVisibility == onlineSessionInviteOnly || listingFailed
 	code, ready := g.currentHostDisplayJoinCode()
+	// An OPEN Internet session also offers its direct link: guests whose
+	// network blocks UDP never see it in the browser.
+	openLink := g.onlineSessionVisibility == onlineSessionOpen && ready && code != ""
+	invite := g.onlineSessionVisibility == onlineSessionInviteOnly || listingFailed || openLink
 	tunnelErr := g.onlineHostTunnelError()
 	box := onlineSessionCodeRect
 	if ctx.drawing() {
@@ -573,6 +578,8 @@ func (g *Game) buildOnlineHostSessionTab(ctx *uiCtx) {
 			if listingFailed {
 				uiFillRect(ctx.dst, Rect{X: box.X, Y: box.Y + 6, W: 4, H: box.H - 12}, uiOrange)
 				title = "INVITE LINK  -  OPEN LISTING FAILED, SEND THIS INSTEAD"
+			} else if openLink {
+				title = "DIRECT LINK  -  FOR FRIENDS WHO DO NOT SEE YOU IN THE BROWSER"
 			}
 			uiText(ctx.dst, title, true, uiSizeHint, uiTextMuted, box.X+14, box.Y+16, uiAlignLeft)
 			shown, clr := code, uiTextLight
@@ -612,6 +619,8 @@ func (g *Game) buildOnlineHostSessionTab(ctx *uiCtx) {
 			hint = "Cloudflare could not open the tunnel. RESTART SESSION tries again (the full error is in network.log)."
 		case listingFailed:
 			hint = "This session could not be listed (P2P blocked?). Friends paste the link in ONLINE > JOIN; listing keeps retrying."
+		case openLink:
+			hint = "Listed in the server browser. Mobile hotspots and VPNs often hide it - then friends paste this link in ONLINE > JOIN."
 		case !invite:
 			hint = "Players on your network see this session in their server browser."
 		}
