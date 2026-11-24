@@ -525,6 +525,9 @@ func TestI18nKeepsTagsAndKeyNames(t *testing.T) {
 					if tok == "ENTER" && strings.Contains(enText, "ENTER A ") {
 						continue // the verb, not the key
 					}
+					if tok == "TAB" && id == "kit.tab" {
+						continue // "<name> TAB" is a UI tab, not the key
+					}
 					if !strings.Contains(s, tok) {
 						t.Errorf("%s: %q translates the key name %q", code, id, tok)
 					}
