@@ -1550,7 +1550,7 @@
     "other": "LÍDER DE LA SERIE: {name} - {n} MAPAS GANADOS"
   },
   "series.msg.aborted": "PARTIDA CANCELADA - LA SESIÓN SIGUE ABIERTA",
-  "slowmo.banner": "CÁMARA LENTA",
+  "slowmo.banner": "CÁM. LENTA",
   "throw.behavior.flash": "CIEGA (¡APARTA LA VISTA!)",
   "throw.behavior.ignite": "ZONA EN LLAMAS",
   "throw.behavior.shock": "PARALIZA EN EL RADIO",
