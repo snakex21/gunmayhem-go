@@ -595,7 +595,7 @@ func TestZombieShopCatalogIsValid(t *testing.T) {
 		}
 		ids[it.ID] = true
 		tabs[it.Tab]++
-		if it.Name == "" || (it.Kind != zombieItemAmmo && it.Price <= 0) {
+		if it.displayName() == "" || (it.Kind != zombieItemAmmo && it.Price <= 0) {
 			t.Fatalf("bad item %+v", it)
 		}
 		if it.Kind == zombieItemWeapon {
@@ -1186,7 +1186,7 @@ func TestZombieShopPanelKitAndKeys(t *testing.T) {
 	press(PlayerInputState{Shoot: true})
 	want := zombieShopTab(zombieTabGuns)[1]
 	if zp.Gun != want.Value || zp.Points != 5000-want.Price {
-		t.Fatalf("keyboard buy: gun=%d points=%d want %s", zp.Gun, zp.Points, want.Name)
+		t.Fatalf("keyboard buy: gun=%d points=%d want %s", zp.Gun, zp.Points, want.displayName())
 	}
 	press(PlayerInputState{Grenade: true})
 	if zp.ShopOpen || !zp.Ready {

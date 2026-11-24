@@ -221,8 +221,7 @@ type zombieDoorDef struct {
 
 type zombieArenaDef struct {
 	ID        string // persistence key part, never change
-	Name      string
-	Blurb     string
+	Name      string // map name: shown in English
 	StartZone int
 	Zones     []zombieZoneDef
 	Doors     []zombieDoorDef
@@ -248,7 +247,7 @@ func (a *zombieArenaDef) zone(id int) *zombieZoneDef {
 // way up (checked by TestZombieAIReachesPlayersOnEveryArena).
 var zombieArenas = []zombieArenaDef{
 	{
-		ID: "midnight_wood", Name: "MIDNIGHT WOOD", Blurb: "Nine ledges in a dark forest. Zombies climb out at the far ledges and the treetops.",
+		ID: "midnight_wood", Name: "MIDNIGHT WOOD",
 		Zones: []zombieZoneDef{{
 			ID: 0, Name: "FOREST", MapNumber: 9,
 			Spawns: []zombiePoint{
@@ -261,7 +260,7 @@ var zombieArenas = []zombieArenaDef{
 		}},
 	},
 	{
-		ID: "desert_destruction", Name: "DESERT DESTRUCTION", Blurb: "Long floors and ledges on both sides. Hold the middle bridge or run the decks.",
+		ID: "desert_destruction", Name: "DESERT DESTRUCTION",
 		Zones: []zombieZoneDef{{
 			ID: 0, Name: "DESERT", MapNumber: 7,
 			Spawns: []zombiePoint{
@@ -276,7 +275,7 @@ var zombieArenas = []zombieArenaDef{
 	{
 		// Step 2: four zones (each an existing map) linked by barricaded
 		// doors. Prices grow with the depth of the zone.
-		ID: "outbreak", Name: "OUTBREAK", Blurb: "Four zones linked by barricaded doors. Buy the doors to push from the city to the mountain.",
+		ID: "outbreak", Name: "OUTBREAK",
 		StartZone: 0,
 		Zones: []zombieZoneDef{
 			{

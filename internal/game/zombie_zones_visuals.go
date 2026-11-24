@@ -56,7 +56,7 @@ func (g *Game) drawZombieDoor(screen *ebiten.Image, di int, d *zombieDoorDef, he
 	left, right := x-zombieDoorHalfW, x+zombieDoorHalfW
 	dest := ""
 	if z := m.arena.zone(toZone); z != nil {
-		dest = z.Name
+		dest = z.displayName()
 	}
 	pulse := 0.5 + 0.5*math.Sin(float64(g.mapFXFrame+m.hud.Kills*3+di*17)*0.12)
 
@@ -139,15 +139,15 @@ func (g *Game) drawZombieDoor(screen *ebiten.Image, di int, d *zombieDoorDef, he
 		text := ""
 		switch {
 		case !st.Open && d.OpenFrom > 0 && m.hud.Wave < d.OpenFrom:
-			text = "LOCKED UNTIL WAVE " + strconv.Itoa(d.OpenFrom)
+			text = trf("zombie.door.locked_until", "wave", d.OpenFrom)
 		case !st.Open && zp != nil && zp.Points < d.Cost:
-			text = "OPEN " + d.Name + "  " + strconv.Itoa(d.Cost) + " - NOT ENOUGH POINTS"
+			text = trf("zombie.door.no_points", "door", d.displayName(), "cost", d.Cost)
 		case !st.Open:
-			text = "DOWN: OPEN " + d.Name + "  " + strconv.Itoa(d.Cost)
+			text = trf("zombie.door.open_prompt", "door", d.displayName(), "cost", d.Cost)
 		case m.host && g.zombieSharedScreen():
-			text = "DOWN: ALL PLAYERS TO " + dest
+			text = trf("zombie.door.all_to", "zone", dest)
 		default:
-			text = "DOWN: GO TO " + dest
+			text = trf("zombie.door.go_to", "zone", dest)
 		}
 		drawZombieTag(screen, text, x, top-66)
 		break
@@ -182,7 +182,7 @@ func (g *Game) drawZombieZoneHUD(screen *ebiten.Image) {
 	}
 	if z := m.arena.zone(g.zombieViewZone()); z != nil {
 		// Left of the wave panel (the boss bar sits under it).
-		uiText(screen, z.Name, true, uiSizeButton, zombieDoorGlow, 340, 22, uiAlignRight)
+		uiText(screen, z.displayName(), true, uiSizeButton, zombieDoorGlow, 340, 22, uiAlignRight)
 	}
 	gs := m.hud.Gather
 	if gs.Door == 0 || gs.Need == 0 {
@@ -192,13 +192,13 @@ func (g *Game) drawZombieZoneHUD(screen *ebiten.Image) {
 	if di := gs.Door - 1; di < len(m.arena.Doors) {
 		if _, to, _, ok := m.arena.Doors[di].end(g.zombieViewZone()); ok {
 			if z := m.arena.zone(to); z != nil {
-				dest = z.Name
+				dest = z.displayName()
 			}
 		}
 	}
-	text := "ALL PLAYERS TO THE DOOR  " + strconv.Itoa(gs.At) + "/" + strconv.Itoa(gs.Need)
+	text := trf("zombie.gather", "at", gs.At, "need", gs.Need)
 	if dest != "" {
-		text += "  -  " + dest
+		text = trf("zombie.gather.to", "at", gs.At, "need", gs.Need, "zone", dest)
 	}
 	w := math.Max(300, uiMeasure(true, uiSizeButton, text)+40)
 	r := Rect{X: ScreenWidth/2 - w/2, Y: 96, W: w, H: 40}

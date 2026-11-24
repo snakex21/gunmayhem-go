@@ -28,7 +28,7 @@ func (g *Game) drawZombieHUD(screen *ebiten.Image) {
 		if m.hud.BossHP*2 < m.hud.BossMaxHP {
 			phase = 1
 		}
-		drawBossBar(screen, zombieStats[zombieBoss].Name, fmt.Sprintf("BOSS LV %d", max(1, m.hud.BossLevel)), frac, []float64{0.5}, phase, true, 54)
+		drawBossBar(screen, zombieBoss.displayName(), trf("zhud.boss_level", "level", max(1, m.hud.BossLevel)), frac, []float64{0.5}, phase, true, 54)
 	}
 	for i := range m.hud.Players {
 		zp := &m.hud.Players[i]
@@ -46,30 +46,30 @@ func (g *Game) drawZombieWavePanel(screen *ebiten.Image) {
 	r := Rect{X: 350, Y: 6, W: 200, H: 42}
 	uiFillRound(screen, r, 6, color.NRGBA{R: 0x12, G: 0x14, B: 0x18, A: 0xd8})
 	uiFillRect(screen, Rect{X: r.X, Y: r.Y + r.H - 3, W: r.W, H: 3}, zombieTagColor)
-	wave := "WAVE " + strconv.Itoa(h.Wave)
+	wave := trf("zhud.wave", "wave", h.Wave)
 	if h.WaveTotal > 0 {
-		wave += " / " + strconv.Itoa(h.WaveTotal)
+		wave = trf("zhud.wave_of", "wave", h.Wave, "total", h.WaveTotal)
 	}
 	uiText(screen, wave, true, 20, uiTextLight, r.X+r.W/2, r.Y+14, uiAlignCenter)
 	sub := ""
 	switch h.Phase {
 	case zombiePhaseIntro:
-		sub = "GET READY"
+		sub = tr("zhud.get_ready")
 	case zombiePhaseWave:
-		sub = strconv.Itoa(h.Remaining) + " ZOMBIES LEFT"
+		sub = trn("zhud.zombies_left", h.Remaining)
 		if h.BossID != 0 {
-			sub = "BOSS + " + strconv.Itoa(max(0, h.Remaining-1))
+			sub = trf("zhud.boss_plus", "n", max(0, h.Remaining-1))
 		}
 	case zombiePhaseBreak:
-		sub = "SHOP  -  NEXT WAVE IN " + strconv.Itoa((h.PhaseTimer+TicksPerSecond-1)/TicksPerSecond)
+		sub = trf("zhud.shop_next_wave", "s", (h.PhaseTimer+TicksPerSecond-1)/TicksPerSecond)
 	case zombiePhaseOver:
-		sub = "GAME OVER"
+		sub = tr("zhud.game_over")
 	case zombiePhaseWon:
-		sub = "SURVIVED"
+		sub = tr("zhud.survived")
 	}
 	uiText(screen, sub, false, uiSizeHint, uiTextMuted, r.X+r.W/2, r.Y+31, uiAlignCenter)
 	if h.Mode == zombieModeEndless && h.RecordWave > 0 {
-		uiText(screen, "RECORD: WAVE "+strconv.Itoa(h.RecordWave), false, uiSizeHint, uiTextMuted, r.X+r.W+10, r.Y+14, uiAlignLeft)
+		uiText(screen, trf("zhud.record_wave", "wave", h.RecordWave), false, uiSizeHint, uiTextMuted, r.X+r.W+10, r.Y+14, uiAlignLeft)
 	}
 }
 
@@ -81,20 +81,20 @@ func (g *Game) drawZombieBanner(screen *ebiten.Image) {
 	alpha := 1.0
 	switch {
 	case h.Phase == zombiePhaseOver:
-		text, clr = "GAME OVER", color.NRGBA{R: 0xff, G: 0x50, B: 0x40, A: 0xff}
-		sub = fmt.Sprintf("YOU SURVIVED %d WAVES", m.wavesSurvived())
+		text, clr = tr("zhud.game_over"), color.NRGBA{R: 0xff, G: 0x50, B: 0x40, A: 0xff}
+		sub = trn("zhud.you_survived_waves", m.wavesSurvived())
 	case h.Phase == zombiePhaseWon:
-		text, clr = "YOU SURVIVED!", color.NRGBA{R: 0x80, G: 0xff, B: 0x70, A: 0xff}
-		sub = fmt.Sprintf("ALL %d WAVES CLEARED", h.Wave)
+		text, clr = tr("zhud.you_survived"), color.NRGBA{R: 0x80, G: 0xff, B: 0x70, A: 0xff}
+		sub = trn("zhud.all_waves_cleared", h.Wave)
 	case h.BannerFrame > 0:
 		a := float64(h.BannerFrame)
 		alpha = math.Min(1, a/10) * math.Min(1, (120-a)/20)
-		text = "WAVE " + strconv.Itoa(h.Wave)
+		text = trf("zhud.wave", "wave", h.Wave)
 		if h.Wave%5 == 0 {
-			sub = "BOSS WAVE"
+			sub = tr("zhud.boss_wave")
 			clr = color.NRGBA{R: 0xff, G: 0x70, B: 0x50, A: 0xff}
 		} else {
-			sub = "THEY ARE COMING"
+			sub = tr("zhud.they_are_coming")
 		}
 	default:
 		return
@@ -121,7 +121,7 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 		col = developedPlayerColorSwatch(p.PlayerColor)
 		name = p.Name
 		if p.AI {
-			name += " (BOT)"
+			name = zombieBotName(name)
 		}
 	}
 	uiFillRound(screen, r, 6, color.NRGBA{R: 0x14, G: 0x17, B: 0x1c, A: 0xe0})
@@ -129,7 +129,7 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 	uiText(screen, uiFit(name, true, uiSizeBody, 112), true, uiSizeBody, uiTextLight, r.X+12, r.Y+12, uiAlignLeft)
 	pts := strconv.Itoa(zp.Points)
 	uiText(screen, pts, true, 18, color.NRGBA{R: 0xff, G: 0xd8, B: 0x40, A: 0xff}, r.X+r.W-30, r.Y+12, uiAlignRight)
-	uiText(screen, "PTS", false, uiSizeHint, uiTextMuted, r.X+r.W-8, r.Y+13, uiAlignRight)
+	uiText(screen, tr("zombie.pts"), false, uiSizeHint, uiTextMuted, r.X+r.W-8, r.Y+13, uiAlignRight)
 
 	// HP bar.
 	bar := Rect{X: r.X + 12, Y: r.Y + 24, W: 100, H: 9}
@@ -151,10 +151,10 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 	uiText(screen, strconv.Itoa(max(zp.HP, 0)), true, uiSizeHint, uiTextLight, bar.X+bar.W+6, bar.Y+bar.H/2, uiAlignLeft)
 	// Throwables and self-revives.
 	if p != nil {
-		uiText(screen, fmt.Sprintf("G x%d", p.Grenades), true, uiSizeHint, uiTextMuted, r.X+r.W-8, bar.Y+bar.H/2, uiAlignRight)
+		uiText(screen, trf("zhud.grenades", "n", p.Grenades), true, uiSizeHint, uiTextMuted, r.X+r.W-8, bar.Y+bar.H/2, uiAlignRight)
 	}
 	if zp.SelfRevives > 0 {
-		uiText(screen, "REV "+strconv.Itoa(zp.SelfRevives), true, uiSizeHint, uiOK, r.X+146, bar.Y+bar.H/2, uiAlignLeft)
+		uiText(screen, trf("zhud.self_revives", "n", zp.SelfRevives), true, uiSizeHint, uiOK, r.X+146, bar.Y+bar.H/2, uiAlignLeft)
 	}
 	// Weapon and ammo.
 	if p != nil {
@@ -169,7 +169,7 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 		if zp.Gun != 0 {
 			if w.Number != zp.Gun && zp.Reserve == 0 {
 				gun = weaponDisplayName(zp.Gun)
-				ammo = "EMPTY"
+				ammo = tr("zhud.empty")
 			} else {
 				ammo += " +" + strconv.Itoa(zp.Reserve)
 			}
@@ -182,15 +182,15 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 	switch zp.State {
 	case zombiePlayerDown:
 		uiFillRound(screen, r, 6, color.NRGBA{R: 0x50, G: 0x08, B: 0x08, A: 0x90})
-		uiText(screen, fmt.Sprintf("DOWN  %ds", (zp.DownTimer+TicksPerSecond-1)/TicksPerSecond), true, 20, uiTextLight, cx, r.Y+r.H/2, uiAlignCenter)
+		uiText(screen, trf("zhud.down_timer", "s", (zp.DownTimer+TicksPerSecond-1)/TicksPerSecond), true, 20, uiTextLight, cx, r.Y+r.H/2, uiAlignCenter)
 	case zombiePlayerDead:
 		uiFillRound(screen, r, 6, color.NRGBA{R: 0x10, G: 0x10, B: 0x10, A: 0xb0})
-		uiText(screen, "DEAD - BACK NEXT WAVE", true, uiSizeBody, uiTextMuted, cx, r.Y+r.H/2, uiAlignCenter)
+		uiText(screen, tr("zhud.dead"), true, uiSizeBody, uiTextMuted, cx, r.Y+r.H/2, uiAlignCenter)
 	}
 	if g.zombie.hud.Phase == zombiePhaseBreak && zp.State == zombiePlayerAlive {
-		tag, fill := "SHOPPING", uiOrange
+		tag, fill := tr("zhud.shopping"), uiOrange
 		if zp.Ready {
-			tag, fill = "READY", uiOK
+			tag, fill = tr("common.ready"), uiOK
 		}
 		w := uiMeasure(true, uiSizeHint, tag) + 14
 		b := Rect{X: cx - w/2, Y: r.Y - 22, W: w, H: 18}
@@ -200,7 +200,7 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 	if m := g.zombie; m.multiZone() && zp.Zone != g.zombieViewZone() {
 		// Online: this teammate is in another zone.
 		if z := m.arena.zone(zp.Zone); z != nil {
-			tag := "IN " + z.Name
+			tag := trf("zhud.in_zone", "zone", z.displayName())
 			w := uiMeasure(true, uiSizeHint, tag) + 14
 			b := Rect{X: r.X + r.W - w - 4, Y: r.Y - 20, W: w, H: 17}
 			uiFillRound(screen, b, 4, zombieTagColor)
@@ -208,6 +208,6 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 		}
 	}
 	if zp.MsgTimer > 0 && zp.Msg != zombieMsgNone && !zp.ShopOpen {
-		drawZombieTag(screen, zombieMsgText[zp.Msg], cx, r.Y-34)
+		drawZombieTag(screen, zombieMsgDisplay(zp.Msg), cx, r.Y-34)
 	}
 }

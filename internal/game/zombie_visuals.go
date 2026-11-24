@@ -516,15 +516,15 @@ func (g *Game) drawZombiePop(screen *ebiten.Image, p ZombiePop) {
 		clr = color.NRGBA{R: 0xff, G: 0xd8, B: 0x40, A: 0xff}
 		size = 17
 	case zombiePopHeadshot:
-		text = "HEADSHOT +" + strconv.Itoa(p.Amount)
+		text = trf("zombie.pop.headshot", "n", p.Amount)
 		clr = uiOrange
 		size = 17
 	case zombiePopRingOut:
-		text = "RING-OUT +" + strconv.Itoa(p.Amount)
+		text = trf("zombie.pop.ringout", "n", p.Amount)
 		clr = color.NRGBA{R: 0x60, G: 0xd8, B: 0xff, A: 0xff}
 		size = 17
 	case zombiePopRevive:
-		text = "REVIVE +" + strconv.Itoa(p.Amount)
+		text = trf("zombie.pop.revive", "n", p.Amount)
 		clr = uiOK
 		size = 17
 	case zombiePopSpend:
@@ -593,7 +593,7 @@ func (g *Game) drawZombieBox(screen *ebiten.Image) {
 		}
 	}
 	if b.State == zombieBoxLeaving {
-		uiText(screen, "BYE BYE!", true, 18, withAlpha(color.NRGBA{R: 0xff, G: 0x70, B: 0x60, A: 0xff}, alpha), x, by-40, uiAlignCenter)
+		uiText(screen, tr("zombie.box.bye"), true, 18, withAlpha(color.NRGBA{R: 0xff, G: 0x70, B: 0x60, A: 0xff}, alpha), x, by-40, uiAlignCenter)
 	}
 	// Prompt for nearby local players.
 	for _, p := range g.players {
@@ -604,13 +604,13 @@ func (g *Game) drawZombieBox(screen *ebiten.Image) {
 		text := ""
 		switch b.State {
 		case zombieBoxIdle:
-			text = "DOWN: MYSTERY BOX  " + strconv.Itoa(zombieBoxPrice)
+			text = trf("zombie.box.prompt", "price", zombieBoxPrice)
 			if zp != nil && zp.Points < zombieBoxPrice {
-				text = "MYSTERY BOX  " + strconv.Itoa(zombieBoxPrice) + " - NOT ENOUGH POINTS"
+				text = trf("zombie.box.no_points", "price", zombieBoxPrice)
 			}
 		case zombieBoxOffer:
 			if b.OwnerID == p.ID {
-				text = "DOWN: TAKE " + weaponDisplayName(b.Weapon)
+				text = trf("zombie.box.take", "weapon", weaponDisplayName(b.Weapon))
 			}
 		}
 		if text != "" {
@@ -657,7 +657,7 @@ func (g *Game) drawZombieDownMarkers(screen *ebiten.Image) {
 			vector.DrawFilledCircle(screen, float32(x), float32(y-30), 13, zombieInk, true)
 			vector.DrawFilledRect(screen, float32(x-11), float32(y-29), 22, 29, rgb(0x9a, 0x9a, 0x94), true)
 			vector.DrawFilledCircle(screen, float32(x), float32(y-29), 11, rgb(0x9a, 0x9a, 0x94), true)
-			uiText(screen, "RIP", true, 13, zombieInk, x, y-24, uiAlignCenter)
+			uiText(screen, tr("zombie.rip"), true, 13, zombieInk, x, y-24, uiAlignCenter)
 			uiText(screen, fmt.Sprintf("P%d", zp.ID), true, 13, col, x, y-48, uiAlignCenter)
 			continue
 		}
@@ -686,9 +686,9 @@ func (g *Game) drawZombieDownMarkers(screen *ebiten.Image) {
 		}
 		secs := (zp.DownTimer + TicksPerSecond - 1) / TicksPerSecond
 		uiText(screen, strconv.Itoa(secs), true, 15, uiTextLight, x, cy, uiAlignCenter)
-		label := fmt.Sprintf("P%d DOWN", zp.ID)
+		label := trf("zombie.player_down", "n", zp.ID)
 		if zp.SelfRevives > 0 {
-			label = fmt.Sprintf("P%d GETTING UP", zp.ID)
+			label = trf("zombie.player_getting_up", "n", zp.ID)
 		}
 		uiText(screen, label, true, 13, col, x, cy-25, uiAlignCenter)
 	}
@@ -732,7 +732,7 @@ func drawZombieSessionBadge(dst *ebiten.Image, r Rect, alpha float64) {
 	rad := (r.H - 6) / 2
 	drawZombieHeadIcon(dst, r.X+4+rad, r.Y+r.H/2, rad, alpha)
 	text := Rect{X: r.X + 6 + 2*rad, Y: r.Y, W: r.W - 8 - 2*rad, H: r.H}
-	uiTextIn(dst, "ZOMBIE", true, uiSizeHint, uiWithAlpha(uiTextLight, alpha), text, uiAlignCenter, 2)
+	uiTextIn(dst, tr("zombie.badge"), true, uiSizeHint, uiWithAlpha(uiTextLight, alpha), text, uiAlignCenter, 2)
 }
 
 // drawZombieHeadIcon: a small walker head (outline, skin, eyes, stitched

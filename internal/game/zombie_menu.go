@@ -22,6 +22,8 @@ var (
 	zombieOnlineHostRect  = Rect{X: 232, Y: uiActionTop, W: 200, H: uiButtonH}
 )
 
+// zombieSlotLabels name the slot kinds in logs (zombieSetupConfig.String);
+// the setup screen shows zombieSlotDisplayLabels.
 var zombieSlotLabels = []string{"OFF", "HUMAN", "BOT"}
 
 func (g *Game) openZombieSetup() {
@@ -54,42 +56,44 @@ func (g *Game) drawZombieSetupMenu(screen *ebiten.Image) {
 
 func zombieModeInfo(mode int) string {
 	if mode == zombieModeEndless {
-		return "Waves never end. Your best wave and score on this arena are saved."
+		return tr("zs.mode.endless.info")
 	}
-	return fmt.Sprintf("Survive %d waves. A boss comes every 5th wave.", zombieSurvivalWaves)
+	return trf("zs.mode.survival.info", "waves", zombieSurvivalWaves)
 }
 
 func (g *Game) buildZombieSetup(ctx *uiCtx) {
 	ctx.Page(0.9)
-	ctx.Header("ZOMBIES", "MAIN MENU  /  ZOMBIES  /  CO-OP SURVIVAL")
-	ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, "ZOMBIES") + 14, Y: 31, W: 64, H: 22}, "CO-OP", zombieTagColor)
+	title := tr("zs.title")
+	ctx.Header(title, tr("zs.breadcrumb"))
+	ctx.Badge(Rect{X: uiMargin + uiMeasure(true, uiSizeTitle, title) + 14, Y: 31, W: 64, H: 22}, tr("zs.coop_badge"), zombieTagColor)
 	cfg := &g.zombieSetup
 
-	ctx.Panel(zombieSetupLeftPan, "MODE AND ARENA")
-	if m := ctx.Segmented("zs.mode", zombieSetupModeRect, []string{"SURVIVAL (20 WAVES)", "ENDLESS"}, cfg.Mode, false,
-		"MODE", "SURVIVAL: 20 waves and a victory. ENDLESS: as long as you last, with a saved record."); m != cfg.Mode {
+	ctx.Panel(zombieSetupLeftPan, tr("zs.panel.mode_arena"))
+	if m := ctx.Segmented("zs.mode", zombieSetupModeRect, zombieModeSegmentLabels(), cfg.Mode, false,
+		tr("zs.mode"), trf("zs.mode.info", "waves", zombieSurvivalWaves)); m != cfg.Mode {
 		cfg.Mode = m
 	}
 	if ctx.drawing() {
 		uiText(ctx.dst, zombieModeInfo(cfg.Mode), false, uiSizeHint, uiTextMuted, zombieSetupModeRect.X, zombieSetupModeRect.Y+56, uiAlignLeft)
-		uiText(ctx.dst, "ARENA", true, uiSizeButton, uiTextLight, zombieSetupModeRect.X, zombieSetupArenaY-14, uiAlignLeft)
+		uiText(ctx.dst, tr("zs.arena"), true, uiSizeButton, uiTextLight, zombieSetupModeRect.X, zombieSetupArenaY-14, uiAlignLeft)
 	}
 	g.buildZombieArenaTiles(ctx, "zs.arena", zombieSetupModeRect.X, zombieSetupArenaY)
 	if ctx.drawing() {
 		a := zombieArenaByIndex(cfg.Arena)
-		uiParagraph(ctx.dst, a.Blurb, false, uiSizeHint, uiTextMuted, zombieSetupModeRect.X, zombieSetupArenaY+170, 390, 18, 2)
+		uiParagraph(ctx.dst, a.displayBlurb(), false, uiSizeHint, uiTextMuted, zombieSetupModeRect.X, zombieSetupArenaY+170, 390, 18, 2)
 		rec := g.zombieRecordFor(cfg.Arena, cfg.Mode)
-		text := "NO RECORD YET"
+		text := tr("zs.record.none")
 		if rec.Games > 0 {
-			text = fmt.Sprintf("RECORD: WAVE %d  -  %d PTS  -  %d GAMES", rec.BestWave, rec.BestScore, rec.Games)
 			if cfg.Mode == zombieModeSurvival {
-				text += fmt.Sprintf("  -  %d WINS", rec.Wins)
+				text = trn("zs.record.wins", rec.Games, "wave", rec.BestWave, "score", rec.BestScore, "wins", rec.Wins)
+			} else {
+				text = trn("zs.record", rec.Games, "wave", rec.BestWave, "score", rec.BestScore)
 			}
 		}
 		uiText(ctx.dst, text, true, uiSizeBody, color.NRGBA{R: 0xff, G: 0xd8, B: 0x40, A: 0xff}, zombieSetupModeRect.X, zombieSetupArenaY+226, uiAlignLeft)
 	}
 
-	ctx.Panel(zombieSetupPlayersPan, "PLAYERS")
+	ctx.Panel(zombieSetupPlayersPan, tr("zs.panel.players"))
 	for slot := 0; slot < 4; slot++ {
 		row := Rect{X: zombieSetupPlayersPan.X + 12, Y: zombieSetupPlayersPan.Y + 48 + float64(slot)*60, W: zombieSetupPlayersPan.W - 24, H: 52}
 		pc := g.customPlayers[slot]
@@ -101,40 +105,40 @@ func (g *Game) buildZombieSetup(ctx *uiCtx) {
 				name = "Player " + strconv.Itoa(slot+1)
 			}
 			uiText(ctx.dst, uiFit(name, true, uiSizeButton, 160), true, uiSizeButton, uiTextLight, row.X+14, row.Y+18, uiAlignLeft)
-			uiText(ctx.dst, "P"+strconv.Itoa(slot+1)+" KEYS  -  "+uiFit(weaponDisplayName(pc.Gun), false, uiSizeHint, 120), false, uiSizeHint, uiTextMuted, row.X+14, row.Y+38, uiAlignLeft)
+			uiText(ctx.dst, trf("zs.slot.keys", "n", slot+1, "weapon", uiFit(weaponDisplayName(pc.Gun), false, uiSizeHint, 120)), false, uiSizeHint, uiTextMuted, row.X+14, row.Y+38, uiAlignLeft)
 		}
 		seg := Rect{X: row.X + row.W - 214, Y: row.Y + 9, W: 206, H: 34}
 		if slot == 0 {
-			ctx.Badge(Rect{X: seg.X + 70, Y: seg.Y + 6, W: 66, H: 22}, "HUMAN", uiInk500)
+			ctx.Badge(Rect{X: seg.X + 70, Y: seg.Y + 6, W: 66, H: 22}, tr("zs.slot.human"), uiInk500)
 			continue
 		}
-		if v := ctx.Segmented("zs.slot."+strconv.Itoa(slot), seg, zombieSlotLabels, cfg.Slots[slot], false,
-			"PLAYER "+strconv.Itoa(slot+1), "OFF, a human on this keyboard (own keys from Options) or an AI teammate."); v != cfg.Slots[slot] {
+		if v := ctx.Segmented("zs.slot."+strconv.Itoa(slot), seg, zombieSlotDisplayLabels(), cfg.Slots[slot], false,
+			trf("common.player_n", "n", slot+1), tr("zs.slot.info")); v != cfg.Slots[slot] {
 			cfg.Slots[slot] = v
 		}
 	}
 	ctx.Panel(zombieSetupRulesPan, "")
 	if ctx.drawing() {
 		r := zombieSetupRulesPan
-		uiParagraph(ctx.dst, "Points: 10 per hit, 60-160 per kill, bonus for headshots and ring-outs. Spend them in the SHOP between waves or press DOWN at the MYSTERY BOX (950). Downed? A teammate stands next to you for 3 s.",
+		uiParagraph(ctx.dst, trf("zs.rules", "box", zombieBoxPrice),
 			false, uiSizeHint, uiTextMuted, r.X+14, r.Y+18, r.W-28, 18, 5)
 	}
 
-	if ctx.Button("zs.back", uiActionBackRect(), "BACK", uiButtonOpts{InfoTitle: "BACK", InfoBody: "Return to the main menu."}) || ctx.Back() {
+	if ctx.Button("zs.back", uiActionBackRect(), tr("common.back"), uiButtonOpts{InfoTitle: tr("common.back"), InfoBody: tr("zs.back.info")}) || ctx.Back() {
 		g.mainMenuSelectSound()
 		g.beginFade(screenMainMenu, fadePurposeScreen)
 	}
-	if ctx.Button("zs.online", zombieOnlineHostRect, "HOST ONLINE", uiButtonOpts{InfoTitle: "HOST ONLINE",
-		InfoBody: "Open an online co-op session (LAN or Internet). Friends join from ONLINE; every player sees its own shop."}) {
+	if ctx.Button("zs.online", zombieOnlineHostRect, tr("zs.host_online"), uiButtonOpts{InfoTitle: tr("zs.host_online"),
+		InfoBody: tr("zs.host_online.info")}) {
 		g.mainMenuSelectSound()
 		g.openZombieOnlineHost()
 	}
-	if ctx.Button("zs.start", uiActionPrimaryRect(220), "START", uiButtonOpts{Kind: uiButtonPrimary, InfoTitle: "START",
-		InfoBody: fmt.Sprintf("Start with %d player(s).", cfg.participants())}) {
+	if ctx.Button("zs.start", uiActionPrimaryRect(220), tr("common.start"), uiButtonOpts{Kind: uiButtonPrimary, InfoTitle: tr("common.start"),
+		InfoBody: trn("zs.start.info", cfg.participants())}) {
 		g.mainMenuSelectSound()
 		g.startZombieMatch()
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"UP/DOWN", "Move"}, {"LEFT/RIGHT", "Change"}, {"ENTER", "Select"}, {"ESC", "Back"}})
+	ctx.KeyHintBar([]uiKeyHint{{"UP/DOWN", tr("zs.hint.move")}, {"LEFT/RIGHT", tr("zs.hint.change")}, {"ENTER", tr("zs.hint.select")}, {"ESC", tr("zs.hint.back")}})
 }
 
 // buildZombieArenaTiles draws one tile per arena: a single-arena map
@@ -147,11 +151,9 @@ func (g *Game) buildZombieArenaTiles(ctx *uiCtx, prefix string, x, y float64) {
 	for i := range zombieArenas {
 		a := &zombieArenas[i]
 		r := Rect{X: x + float64(i)*(w+gap), Y: y, W: w, H: 150}
-		info := a.Blurb
+		info := trf("zs.arena.single_info", "blurb", a.displayBlurb())
 		if len(a.Zones) > 1 {
-			info = fmt.Sprintf("%d ZONES. %s", len(a.Zones), a.Blurb)
-		} else {
-			info = "SINGLE ARENA. " + a.Blurb
+			info = trn("zs.arena.zones_info", len(a.Zones), "blurb", a.displayBlurb())
 		}
 		if ctx.Tile(prefix+"."+strconv.Itoa(i), r, a.Name, uiTileOpts{Selected: cfg.Arena == i, InfoTitle: a.Name, InfoBody: info,
 			Art: func(dst *ebiten.Image, inner Rect) {
@@ -173,7 +175,7 @@ func (g *Game) buildZombieArenaTiles(ctx *uiCtx, prefix string, x, y float64) {
 				}
 				badge := Rect{X: inner.X + 4, Y: inner.Y + 4, W: 64, H: 18}
 				uiFillRound(dst, badge, 3, zombieTagColor)
-				uiTextIn(dst, fmt.Sprintf("%d ZONES", len(a.Zones)), true, uiSizeHint, uiTextLight, badge, uiAlignCenter, 2)
+				uiTextIn(dst, trn("zs.arena.zones", len(a.Zones)), true, uiSizeHint, uiTextLight, badge, uiAlignCenter, 2)
 			}}) {
 			cfg.Arena = i
 		}
@@ -188,7 +190,7 @@ func (g *Game) openZombieOnlineHost() {
 	g.returnToOnlineServerBrowser()
 	g.onlineZombie = true
 	g.customHostSetupOpen = true
-	g.multiplayerMessage = "CONFIGURE THE ZOMBIE CO-OP SESSION"
+	g.multiplayerMessage = zombieEnglish("zs.msg.configure_session")
 	g.beginFade(screenCustomGame, fadePurposeScreen)
 }
 
@@ -196,16 +198,16 @@ func (g *Game) openZombieOnlineHost() {
 // (read-only for guests through ctx.readOnly).
 func (g *Game) buildZombieOnlineSettings(ctx *uiCtx) {
 	pan := Rect{X: uiMargin, Y: uiContentTop, W: ScreenWidth - 2*uiMargin, H: uiContentBottom - uiContentTop}
-	ctx.Panel(pan, "ZOMBIE CO-OP")
+	ctx.Panel(pan, tr("zs.online.panel"))
 	cfg := &g.zombieSetup
-	if m := ctx.Segmented("zo.mode", Rect{X: pan.X + 14, Y: pan.Y + 52, W: 392, H: 40}, []string{"SURVIVAL (20 WAVES)", "ENDLESS"}, cfg.Mode, false,
-		"MODE", "SURVIVAL: 20 waves. ENDLESS: as long as you last."); m != cfg.Mode {
+	if m := ctx.Segmented("zo.mode", Rect{X: pan.X + 14, Y: pan.Y + 52, W: 392, H: 40}, zombieModeSegmentLabels(), cfg.Mode, false,
+		tr("zs.mode"), trf("zs.online.mode.info", "waves", zombieSurvivalWaves)); m != cfg.Mode {
 		cfg.Mode = m
 	}
 	if ctx.drawing() {
 		uiText(ctx.dst, zombieModeInfo(cfg.Mode), false, uiSizeHint, uiTextMuted, pan.X+14, pan.Y+108, uiAlignLeft)
-		uiText(ctx.dst, "ARENA", true, uiSizeButton, uiTextLight, pan.X+14, pan.Y+140, uiAlignLeft)
-		uiParagraph(ctx.dst, "Every player has an own HP bar, points and shop. Guests buy on their own screen; the host checks every purchase. Players can join while the match runs.",
+		uiText(ctx.dst, tr("zs.arena"), true, uiSizeButton, uiTextLight, pan.X+14, pan.Y+140, uiAlignLeft)
+		uiParagraph(ctx.dst, tr("zs.online.info"),
 			false, uiSizeHint, uiTextMuted, pan.X+440, pan.Y+60, 400, 18, 6)
 	}
 	g.buildZombieArenaTiles(ctx, "zo.arena", pan.X+14, pan.Y+156)
@@ -232,42 +234,42 @@ func (g *Game) drawZombieResultsMenu(screen *ebiten.Image) {
 func (g *Game) buildZombieResults(ctx *uiCtx) {
 	ctx.Page(0.9)
 	m := g.zombie
-	ctx.Header("ZOMBIES  -  RESULTS", "ZOMBIES  /  RESULTS")
+	ctx.Header(tr("zr.title"), tr("zr.breadcrumb"))
 	if m == nil {
-		if ctx.Button("zr.menu", uiActionBackRect(), "MENU", uiButtonOpts{}) || ctx.Back() {
+		if ctx.Button("zr.menu", uiActionBackRect(), tr("zr.menu"), uiButtonOpts{}) || ctx.Back() {
 			g.beginFade(screenZombieSetup, fadePurposeScreen)
 		}
 		return
 	}
 	h := m.hud
 	a := zombieArenaByIndex(h.Arena)
-	title := fmt.Sprintf("GAME OVER  -  %d WAVES SURVIVED", m.wavesSurvived())
+	title := trn("zr.game_over", m.wavesSurvived())
 	titleCol := color.NRGBA{R: 0xff, G: 0x60, B: 0x50, A: 0xff}
 	if h.Phase == zombiePhaseWon {
-		title = fmt.Sprintf("YOU SURVIVED ALL %d WAVES!", h.Wave)
+		title = trn("zr.won", h.Wave)
 		titleCol = color.NRGBA{R: 0x80, G: 0xff, B: 0x70, A: 0xff}
 	}
 	card := Rect{X: uiMargin, Y: uiContentTop, W: ScreenWidth - 2*uiMargin, H: 96}
 	ctx.Panel(card, "")
 	if ctx.drawing() {
 		uiText(ctx.dst, title, true, 32, titleCol, card.X+20, card.Y+32, uiAlignLeft)
-		sub := fmt.Sprintf("%s  -  %s  -  %d ZOMBIES KILLED  -  TEAM SCORE %d", a.Name, zombieModeLabels[min(max(h.Mode, 0), zombieModeCount-1)], h.Kills, m.teamScore())
+		sub := trn("zr.summary", h.Kills, "arena", a.Name, "mode", zombieModeDisplay(h.Mode), "score", m.teamScore())
 		uiText(ctx.dst, sub, false, uiSizeBody, uiTextMuted, card.X+20, card.Y+66, uiAlignLeft)
 		if h.NewRecord {
-			ctx.Badge(Rect{X: card.X + card.W - 140, Y: card.Y + 20, W: 120, H: 26}, "NEW RECORD!", uiOrange)
+			ctx.Badge(Rect{X: card.X + card.W - 140, Y: card.Y + 20, W: 120, H: 26}, tr("zr.new_record"), uiOrange)
 		} else if h.RecordWave > 0 {
-			uiText(ctx.dst, fmt.Sprintf("RECORD: WAVE %d / %d PTS", h.RecordWave, h.RecordScore), true, uiSizeHint, uiTextMuted, card.X+card.W-20, card.Y+32, uiAlignRight)
+			uiText(ctx.dst, trf("zr.record", "wave", h.RecordWave, "score", h.RecordScore), true, uiSizeHint, uiTextMuted, card.X+card.W-20, card.Y+32, uiAlignRight)
 		}
 	}
 	table := Rect{X: uiMargin, Y: card.Y + card.H + 12, W: card.W, H: uiContentBottom - card.Y - card.H - 12}
-	ctx.Panel(table, "PLAYERS")
+	ctx.Panel(table, tr("zs.panel.players"))
 	cols := []struct {
 		label string
 		x     float64
-	}{{"POINTS", 330}, {"KILLS", 440}, {"HEADSHOTS", 540}, {"DOWNS", 650}, {"REVIVES", 750}}
+	}{{"zr.col.points", 330}, {"zr.col.kills", 440}, {"zr.col.headshots", 540}, {"zr.col.downs", 650}, {"zr.col.revives", 750}}
 	if ctx.drawing() {
 		for _, c := range cols {
-			uiText(ctx.dst, c.label, true, uiSizeHint, uiTextMuted, table.X+c.x, table.Y+56, uiAlignCenter)
+			uiText(ctx.dst, tr(c.label), true, uiSizeHint, uiTextMuted, table.X+c.x, table.Y+56, uiAlignCenter)
 		}
 		row := 0
 		for i := range h.Players {
@@ -282,7 +284,7 @@ func (g *Game) buildZombieResults(ctx *uiCtx) {
 			if p := g.playerByID(zp.ID); p != nil {
 				name = p.Name
 				if p.AI {
-					name += " (BOT)"
+					name = zombieBotName(name)
 				}
 				col = developedPlayerColorSwatch(p.PlayerColor)
 			}
@@ -300,37 +302,37 @@ func (g *Game) buildZombieResults(ctx *uiCtx) {
 	host := online && g.netplay.mode == netplayHost
 	switch {
 	case online && !host:
-		ctx.Button("zr.wait", uiActionPrimaryRect(240), "WAITING FOR HOST", uiButtonOpts{Kind: uiButtonPrimary, Disabled: true})
-		if ctx.Button("zr.leave", uiActionBackRect(), "LEAVE", uiButtonOpts{Kind: uiButtonDanger,
-			InfoTitle: "LEAVE", InfoBody: "Disconnect from the host and return to the server browser."}) || ctx.Back() {
+		ctx.Button("zr.wait", uiActionPrimaryRect(240), tr("zr.waiting_host"), uiButtonOpts{Kind: uiButtonPrimary, Disabled: true})
+		if ctx.Button("zr.leave", uiActionBackRect(), tr("common.leave"), uiButtonOpts{Kind: uiButtonDanger,
+			InfoTitle: tr("common.leave"), InfoBody: tr("zr.leave.info")}) || ctx.Back() {
 			g.zombie = nil
 			g.zombieUI.reset()
 			_ = g.CloseNetplay()
 			g.returnToOnlineServerBrowser()
 			g.screen = screenCustomGame
-			g.multiplayerMessage = "DISCONNECTED"
+			g.multiplayerMessage = zombieEnglish("zr.msg.disconnected")
 		}
 	case host:
-		if ctx.Button("zr.lobby", uiActionPrimaryRect(240), "BACK TO LOBBY", uiButtonOpts{Kind: uiButtonPrimary,
-			InfoTitle: "BACK TO LOBBY", InfoBody: "Return everybody to the session lobby."}) {
+		if ctx.Button("zr.lobby", uiActionPrimaryRect(240), tr("zr.lobby"), uiButtonOpts{Kind: uiButtonPrimary,
+			InfoTitle: tr("zr.lobby"), InfoBody: tr("zr.lobby.info")}) {
 			g.zombie = nil
 			g.clearDisconnectedOnlineHumanSlots()
-			g.openOnlineCustomSlots("ZOMBIE MATCH OVER - START AGAIN WHEN READY")
+			g.openOnlineCustomSlots(zombieEnglish("zr.msg.match_over"))
 		}
 	default:
-		if ctx.Button("zr.again", uiActionPrimaryRect(220), "PLAY AGAIN", uiButtonOpts{Kind: uiButtonPrimary,
-			InfoTitle: "PLAY AGAIN", InfoBody: "Same arena, mode and players."}) {
+		if ctx.Button("zr.again", uiActionPrimaryRect(220), tr("zr.again"), uiButtonOpts{Kind: uiButtonPrimary,
+			InfoTitle: tr("zr.again"), InfoBody: tr("zr.again.info")}) {
 			g.zombie = nil
 			g.startZombieMatch()
 			return
 		}
-		if ctx.Button("zr.menu", uiActionBackRect(), "MENU", uiButtonOpts{InfoTitle: "MENU", InfoBody: "Back to the zombie setup."}) || ctx.Back() {
+		if ctx.Button("zr.menu", uiActionBackRect(), tr("zr.menu"), uiButtonOpts{InfoTitle: tr("zr.menu"), InfoBody: tr("zr.menu.info")}) || ctx.Back() {
 			g.zombie = nil
 			g.zombieUI.reset()
 			g.beginFade(screenZombieSetup, fadePurposeScreen)
 		}
 	}
-	ctx.KeyHintBar([]uiKeyHint{{"LEFT/RIGHT", "Move"}, {"ENTER", "Select"}, {"ESC", "Menu"}})
+	ctx.KeyHintBar([]uiKeyHint{{"LEFT/RIGHT", tr("zs.hint.move")}, {"ENTER", tr("zs.hint.select")}, {"ESC", tr("zs.hint.menu")}})
 }
 
 // --- records -------------------------------------------------------------------------

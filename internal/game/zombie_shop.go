@@ -33,6 +33,8 @@ const (
 	zombieTabCount
 )
 
+// zombieTabLabels are the shop tab widget keys (ids "zs.p<N>.tabs/GUNS", ...);
+// the shown labels come from zombieTabIDs (zombie_i18n.go).
 var zombieTabLabels = []string{"GUNS", "THROWABLES", "GEAR", "SUPPLIES"}
 
 const (
@@ -66,30 +68,13 @@ const (
 	zombieMsgDoorNoPath
 )
 
-var zombieMsgText = map[int]string{
-	zombieMsgBought:     "BOUGHT",
-	zombieMsgNoPoints:   "NOT ENOUGH POINTS",
-	zombieMsgOwned:      "ALREADY OWNED",
-	zombieMsgFull:       "ALREADY FULL",
-	zombieMsgNoGun:      "NO BOUGHT GUN",
-	zombieMsgClosed:     "SHOP IS CLOSED",
-	zombieMsgBoxBusy:    "BOX IS BUSY",
-	zombieMsgBoxMoved:   "THE BOX MOVED!",
-	zombieMsgTaken:      "WEAPON TAKEN",
-	zombieMsgDown:       "YOU ARE DOWN",
-	zombieMsgDoorOpened: "DOOR OPENED",
-	zombieMsgDoorLocked: "LOCKED UNTIL A LATER WAVE",
-	zombieMsgDoorNoPath: "CANNOT USE THE DOOR NOW",
-}
-
 type zombieShopItem struct {
 	ID    int
 	Tab   int
 	Kind  int
 	Value int // weapon number, throwable kind or ability
 	Price int // 0 for ammo: depends on the gun
-	Name  string
-	Info  string
+	// Shown name and description: displayName / displayInfo (zombie_i18n.go).
 }
 
 // zombieShopGuns: the wall-buy arsenal, cheapest first. Everything else
@@ -148,23 +133,13 @@ func buildZombieShop() {
 	}
 	sort.SliceStable(guns, func(i, j int) bool { return guns[i].price < guns[j].price })
 	for _, gn := range guns {
-		def, ok := WeaponByNumber(gn.number)
-		if !ok {
+		if _, ok := WeaponByNumber(gn.number); !ok {
 			continue
 		}
-		info := "Weapon + spare magazines."
-		switch gn.number {
-		case weaponBaseballBat:
-			info = "Melee bat: big knockback, one-hits early walkers."
-		case weaponLeafBlower:
-			info = "Blows zombies back and staggers them. No damage. Refuel = ammo."
-		}
-		add(zombieShopItem{Tab: zombieTabGuns, Kind: zombieItemWeapon, Value: gn.number, Price: gn.price,
-			Name: def.DisplayName(), Info: info})
+		add(zombieShopItem{Tab: zombieTabGuns, Kind: zombieItemWeapon, Value: gn.number, Price: gn.price})
 	}
 	for kind := 0; kind < throwableTypeCount; kind++ {
-		add(zombieShopItem{Tab: zombieTabThrowables, Kind: zombieItemThrowable, Value: kind, Price: zombieThrowablePrices[kind],
-			Name: throwableName(kind) + " x3", Info: "+3 throwables (max 9). Another type replaces yours."})
+		add(zombieShopItem{Tab: zombieTabThrowables, Kind: zombieItemThrowable, Value: kind, Price: zombieThrowablePrices[kind]})
 	}
 	gear := make([]int, 0, len(zombieGearPrices))
 	for a := range zombieGearPrices {
@@ -172,13 +147,11 @@ func buildZombieShop() {
 	}
 	sort.Ints(gear)
 	for _, a := range gear {
-		add(zombieShopItem{Tab: zombieTabGear, Kind: zombieItemGear, Value: a, Price: zombieGearPrices[a],
-			Name: abilityName(a), Info: abilityDescription(a)})
+		add(zombieShopItem{Tab: zombieTabGear, Kind: zombieItemGear, Value: a, Price: zombieGearPrices[a]})
 	}
-	add(zombieShopItem{Tab: zombieTabSupplies, Kind: zombieItemHeal, Price: zombieHealPrice, Name: "MEDKIT", Info: "Heal to full HP."})
-	add(zombieShopItem{Tab: zombieTabSupplies, Kind: zombieItemAmmo, Name: "AMMO REFILL", Info: "All spare magazines of your bought gun."})
-	add(zombieShopItem{Tab: zombieTabSupplies, Kind: zombieItemToken, Price: zombieTokenPrice, Name: "REVIVE TOKEN",
-		Info: "When you go down, you get up by yourself after 3 s (max 3)."})
+	add(zombieShopItem{Tab: zombieTabSupplies, Kind: zombieItemHeal, Price: zombieHealPrice})
+	add(zombieShopItem{Tab: zombieTabSupplies, Kind: zombieItemAmmo})
+	add(zombieShopItem{Tab: zombieTabSupplies, Kind: zombieItemToken, Price: zombieTokenPrice})
 	for _, it := range zombieShopList {
 		zombieShopByTab[it.Tab] = append(zombieShopByTab[it.Tab], it)
 	}
