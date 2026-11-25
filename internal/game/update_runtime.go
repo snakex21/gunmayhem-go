@@ -49,7 +49,15 @@ type updateRuntimeState struct {
 }
 
 func (g *Game) startUpdateCheck(manual bool) {
-	if g == nil || g.updateRuntime.phase == updatePhaseDownloading || g.updateRuntime.checkCh != nil {
+	if g == nil || g.updateRuntime.phase == updatePhaseDownloading {
+		return
+	}
+	if g.updateRuntime.checkCh != nil {
+		// A check (e.g. the automatic one at start) is already running: let a
+		// manual click report its result instead of being dropped.
+		if manual {
+			g.updateRuntime.manualCheck = true
+		}
 		return
 	}
 	if !updater.IsReleaseBuild() {
@@ -67,6 +75,9 @@ func (g *Game) startUpdateCheck(manual bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		release, available, err := updater.CheckLatest(ctx)
+		if err != nil {
+			updater.LogEventNextToExecutable("update check: " + err.Error())
+		}
 		ch <- updateCheckResult{release: release, available: available, err: err}
 	}()
 }
@@ -92,7 +103,12 @@ func (g *Game) updateUpdaterRuntime() (terminate bool) {
 			g.updateRuntime.checkCh = nil
 			manual := g.updateRuntime.manualCheck
 			g.updateRuntime.manualCheck = false
-			if result.err != nil {
+			if result.err != nil && g.updateRuntime.release.Asset.URL != "" {
+				// A failed re-check (offline, rate limited) must not hide an
+				// update that an earlier check already found.
+				g.updateRuntime.phase = updatePhaseAvailable
+				g.updateRuntime.setMessageID("upd.available_tag")
+			} else if result.err != nil {
 				// Automatic startup checks stay quiet while offline. Manual checks
 				// report the failure inside Settings instead of creating a popup.
 				g.updateRuntime.phase = updatePhaseIdle
@@ -138,11 +154,13 @@ progressDone:
 			if result.err != nil {
 				g.updateRuntime.phase = updatePhaseFailed
 				g.updateRuntime.setMessage(result.err.Error())
+				updater.LogEventNextToExecutable("download " + g.updateRuntime.release.Tag + ": " + result.err.Error())
 				return false
 			}
-			if err := updater.LaunchApply(result.path); err != nil {
+			if err := launchUpdateApply(result.path); err != nil {
 				g.updateRuntime.phase = updatePhaseFailed
 				g.updateRuntime.setMessage(err.Error())
+				updater.LogEventNextToExecutable("start update helper: " + err.Error())
 				return false
 			}
 			// The helper is now waiting for this PID to exit. Returning Ebiten's
@@ -154,6 +172,10 @@ progressDone:
 	return false
 }
 
+// launchUpdateApply starts the helper that swaps the files after the game
+// exits (a variable so tests never start a real helper).
+var launchUpdateApply = updater.LaunchApply
+
 func (g *Game) beginUpdateDownload() {
 	if g == nil || (g.updateRuntime.phase != updatePhaseAvailable && g.updateRuntime.phase != updatePhaseFailed) {
 		return
@@ -162,13 +184,12 @@ func (g *Game) beginUpdateDownload() {
 	if release.Asset.URL == "" {
 		return
 	}
-	exe, err := os.Executable()
+	updateDir, err := updateDownloadDir()
 	if err != nil {
 		g.updateRuntime.phase = updatePhaseFailed
 		g.updateRuntime.setMessage(err.Error())
 		return
 	}
-	updateDir := filepath.Join(filepath.Dir(exe), "data", "update")
 	g.updateRuntime.phase = updatePhaseDownloading
 	g.updateRuntime.done = 0
 	g.updateRuntime.total = release.Asset.Size
@@ -188,6 +209,16 @@ func (g *Game) beginUpdateDownload() {
 		})
 		downloadCh <- updateDownloadResult{path: path, err: err}
 	}()
+}
+
+// updateDownloadDir is data/update next to the game executable (a variable so
+// tests download into a temp folder).
+var updateDownloadDir = func() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(exe), "data", "update"), nil
 }
 
 // setMessage sets a raw (untranslated) status text, e.g. an error.

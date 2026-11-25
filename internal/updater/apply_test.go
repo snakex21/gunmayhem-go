@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 )
 
 func updaterTestDir(t *testing.T) string {
@@ -60,5 +61,72 @@ func TestInstallPayloadPreservesPersistentData(t *testing.T) {
 	}
 	if string(gotConfig) != "my-save-config" {
 		t.Fatalf("update overwrote persistent data: %q", gotConfig)
+	}
+}
+
+func TestCleanupLeftovers(t *testing.T) {
+	root := updaterTestDir(t)
+	write := func(rel string) string {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	exists := func(rel string) bool {
+		_, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel)))
+		return err == nil
+	}
+	setup := func() {
+		for _, rel := range []string{
+			"GunMayhem.exe", "GunMayhem.exe.update-old", "cloudflared.exe.update-new",
+			"data/config.json", "data/update/update.log",
+			"data/update/GunMayhem-Windows-x64.zip", "data/update/GunMayhem-Windows-x64.zip.part",
+			"data/update/GunMayhemUpdater.exe", "data/update/staging/GunMayhem.exe",
+			"data/update/backup/assets/a.txt",
+		} {
+			write(rel)
+		}
+	}
+
+	// An install is running (fresh lock): nothing is touched.
+	setup()
+	lock := write("data/update/" + applyLockName)
+	CleanupLeftovers(root)
+	if !exists("cloudflared.exe.update-new") ||
+		!exists("data/update/staging/GunMayhem.exe") || !exists("data/update/GunMayhem-Windows-x64.zip") || !exists("data/update/backup/assets/a.txt") {
+		t.Fatal("cleanup touched data/update during an install")
+	}
+
+	// A stale lock (helper died): clean up, but keep the backup.
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(lock, old, old); err != nil {
+		t.Fatal(err)
+	}
+	CleanupLeftovers(root)
+	if exists("GunMayhem.exe.update-old") || exists("cloudflared.exe.update-new") {
+		t.Fatal("swap files in the game folder were not removed")
+	}
+	if exists("data/update/"+applyLockName) || exists("data/update/staging") || exists("data/update/GunMayhem-Windows-x64.zip") ||
+		exists("data/update/GunMayhem-Windows-x64.zip.part") || exists("data/update/GunMayhemUpdater.exe") {
+		t.Fatal("stale update files were not removed")
+	}
+	if !exists("data/update/backup/assets/a.txt") {
+		t.Fatal("backup of an interrupted install was deleted")
+	}
+
+	// Normal start: everything temporary goes, game files and saves stay.
+	setup()
+	CleanupLeftovers(root)
+	if exists("data/update/backup") || exists("data/update/staging") {
+		t.Fatal("finished update leftovers were not removed")
+	}
+	for _, rel := range []string{"GunMayhem.exe", "data/config.json", "data/update/update.log"} {
+		if !exists(rel) {
+			t.Fatalf("%s was removed", rel)
+		}
 	}
 }

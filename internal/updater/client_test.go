@@ -42,7 +42,7 @@ func TestLatestReleaseSelectsPortableZip(t *testing.T) {
 	CurrentVersion = "v1.2.0"
 
 	var server *httptest.Server
-	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/repos/snakex21/gunmayhem-go/releases/latest" {
 			http.NotFound(w, r)
 			return
@@ -52,6 +52,9 @@ func TestLatestReleaseSelectsPortableZip(t *testing.T) {
 	}))
 	defer server.Close()
 	githubAPIBase = server.URL
+	oldTransport := httpTransport
+	httpTransport = server.Client().Transport
+	defer func() { httpTransport = oldTransport }()
 
 	release, available, err := CheckLatest(context.Background())
 	if err != nil {

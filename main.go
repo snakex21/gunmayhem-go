@@ -39,6 +39,8 @@ func main() {
 		}
 		return
 	}
+	// Remove swap files, old downloads and the helper of a finished update.
+	go updater.CleanupLeftoversNextToExecutable()
 
 	host := flag.Bool("host", false, "host a network game for up to four players")
 	port := flag.Int("port", 7777, "TCP port used by --host")
