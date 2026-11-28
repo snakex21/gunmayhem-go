@@ -203,12 +203,26 @@ func TestFlareNailBowPickupPush(t *testing.T) {
 	}
 }
 
-// Javelin: still hits standing and running targets, but a target that
-// zigzags or jumps at the last moment can dodge it at medium/long range.
-func TestJavelinTerminalPhaseDodgeable(t *testing.T) {
+// Javelin (javelin_top_attack.go). Close range (150 px) is the direct
+// attack: standing and running targets are hit. From 300 / 500 px it flies
+// the top attack: still a hit on a target that keeps still or keeps running,
+// but a target that reacts when the missile tips over (starts running,
+// reverses) is missed, and the floor strike of a dodged dive pushes less
+// than a rifle round. Zigzag+hop and jump-at-110 px are logged only: a
+// zigzag in phase with the dive is hit, and jumping into a dive is no
+// dodge (it is against the direct attack).
+func TestJavelinTopAttackDodgeable(t *testing.T) {
 	near := func(tg *Player, w *sbWorld, r float64) bool {
 		for _, b := range w.bullets {
 			if b.DevelopedProjectile != 0 && math.Hypot(b.X-tg.X, b.Y-(tg.Y-28)) < r {
+				return true
+			}
+		}
+		return false
+	}
+	tippedOver := func(w *sbWorld) bool {
+		for _, b := range w.bullets {
+			if b.DevelopedProjectile == DevelopedProjectileTopAttack && b.GuidanceLost {
 				return true
 			}
 		}
@@ -223,7 +237,7 @@ func TestJavelinTerminalPhaseDodgeable(t *testing.T) {
 			tg := sbPlayer(2, 100+d+float64(trial*7), 400, -1)
 			w := &sbWorld{m: sbFlat(), players: []*Player{s, tg}}
 			best := 0.0
-			for f := 0; f < 120; f++ {
+			for f := 0; f < 150; f++ {
 				s.X, s.Y, s.VX = 100, 400, 0
 				tg.AILeft, tg.AIRight, tg.AIUp = false, false, false
 				ctl(tg, w, f)
@@ -241,6 +255,17 @@ func TestJavelinTerminalPhaseDodgeable(t *testing.T) {
 	}
 	standing := func(tg *Player, w *sbWorld, f int) {}
 	running := func(tg *Player, w *sbWorld, f int) { tg.AIRight = true }
+	// React on the tip-over: a standing target starts running away; a
+	// runner turns back.
+	startRun := func(tg *Player, w *sbWorld, f int) {
+		if tippedOver(w) {
+			tg.AIRight = true
+		}
+	}
+	reverse := func(tg *Player, w *sbWorld, f int) {
+		tg.AIRight = !tippedOver(w)
+		tg.AILeft = !tg.AIRight
+	}
 	zigzag := func(tg *Player, w *sbWorld, f int) {
 		tg.AIRight = (f/8)%2 == 0
 		tg.AILeft = !tg.AIRight
@@ -250,8 +275,8 @@ func TestJavelinTerminalPhaseDodgeable(t *testing.T) {
 	for _, row := range []struct {
 		name string
 		ctl  dodge
-	}{{"standing", standing}, {"running away", running}, {"zigzag+hop", zigzag}, {"jump at 110 px", jump}} {
-		t.Logf("%-15s 150/300/500 px: %d / %d / %d of 10", row.name, hits(row.ctl, 150), hits(row.ctl, 300), hits(row.ctl, 500))
+	}{{"standing", standing}, {"running away", running}, {"run on tip-over", startRun}, {"turn on tip-over", reverse}, {"zigzag+hop", zigzag}, {"jump at 110 px", jump}} {
+		t.Logf("%-17s 150/300/500 px: %d / %d / %d of 10", row.name, hits(row.ctl, 150), hits(row.ctl, 300), hits(row.ctl, 500))
 	}
 	for _, d := range []float64{150, 300, 500} {
 		if h := hits(standing, d); h < 9 {
@@ -262,12 +287,12 @@ func TestJavelinTerminalPhaseDodgeable(t *testing.T) {
 		}
 	}
 	for _, d := range []float64{300, 500} {
-		if h := hits(zigzag, d); h > 2 {
-			t.Errorf("zigzag target at %.0f px: Javelin hit %d/10, want <= 2", d, h)
+		if h := hits(startRun, d); h > 2 {
+			t.Errorf("target running on the tip-over at %.0f px: Javelin hit %d/10, want <= 2", d, h)
 		}
-	}
-	if h := hits(jump, 500); h > 2 {
-		t.Errorf("target jumping at 110 px from 500 px: Javelin hit %d/10, want <= 2", h)
+		if h := hits(reverse, d); h > 2 {
+			t.Errorf("target turning on the tip-over at %.0f px: Javelin hit %d/10, want <= 2", d, h)
+		}
 	}
 }
 

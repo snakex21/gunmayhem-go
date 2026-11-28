@@ -435,8 +435,14 @@ func sourceGunSound(number int) string {
 		return "snipe6.wav"
 	case 193: // Martini-Henry black-powder crack and boom
 		return "dev_musket.wav"
-	case 194, 195, 196, 197, 202, 211, 212, 213, 214, 217, 222, 223, 230:
-		return "dev_auto_rifle.wav"
+	// Play-test v0.17: the shared dev_auto_rifle.wav click sounded
+	// suppressed; scripts/punch_gun_sounds.py builds full reports from it.
+	case 214, 230: // .45 ACP: M3 Grease Gun, Thompson "Annihilator"
+		return "dev_smg_45.wav"
+	case 194, 195, 196, 197, 202, 212, 217, 223: // 9 mm / 8 mm SMGs
+		return "dev_smg_9mm.wav"
+	case 211, 213, 222: // Fedorov, G11, Ribeyrolles
+		return "dev_rifle_auto.wav"
 	case 198, 199, 200, 201, 203, 220, 221:
 		return "dev_historical_lmg.wav"
 	case 204, 229:
@@ -476,7 +482,7 @@ func sourceGunSound(number int) string {
 	case DevelopedCategorySMG:
 		return "smg3.wav"
 	case DevelopedCategoryRifle:
-		return "dev_firearm.wav"
+		return "dev_rifle_auto.wav"
 	case DevelopedCategoryLMG:
 		return "lmg.wav"
 	case DevelopedCategorySniper:
@@ -602,6 +608,10 @@ func developedGunSoundGain(number int) float64 {
 		// Exact original-bank mix: same decoded PCM and no extra amplification.
 		return 1
 	}
+	if punchGunSounds[strings.ToLower(sourceGunSound(number))] {
+		// Generated at the source bank's in-match loudness already.
+		return 1
+	}
 	if number == 182 {
 		// The real black-powder recording is already normalized during packaging.
 		return 1.28
@@ -610,6 +620,10 @@ func developedGunSoundGain(number int) float64 {
 	// rifles/shotguns in an actual match rather than against raw PCM peaks.
 	return 1.85
 }
+
+// punchGunSounds are the reports built by scripts/punch_gun_sounds.py,
+// already normalized (no extra lift).
+var punchGunSounds = map[string]bool{"dev_smg_45.wav": true, "dev_smg_9mm.wav": true, "dev_rifle_auto.wav": true}
 
 func developedGunReusesOriginalSound(number int) bool {
 	if number < 87 {

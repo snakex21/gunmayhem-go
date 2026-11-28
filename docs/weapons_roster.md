@@ -119,6 +119,112 @@ synced state. The harpoon itself is an ordinary bullet, so render
 interpolation covers it (a new harpoon snaps, then slides), and the reel is a
 velocity change, so a reeled player keeps being interpolated.
 
+## Play-test v0.17 weapon fixes (sizes, nail, Javelin top attack, SMG sounds)
+
+No wire change (protocol untouched), no source weapon stats, sprites or
+sounds changed.
+
+### Sizes and grips
+
+Reference: in the source art an AK-47 is about the character's height (110
+px sprite, 88 px in game at player scale 0.8), so added weapons keep that
+toy-like ratio, not life size. `customWeaponScaleOverrides`
+(`developed_weapons.go`) scales the sprite; the grip origin is a fraction of
+the sprite, and the WeaponPose / muzzle of `developed_weapon_fit.go` were
+rescaled around the grip (support hand and flash on the same sprite pixel,
+bore on the -38 bullet line). Sizes are the opaque sprite before / after.
+
+| # | Weapon | Scale | Opaque px before | after | Why |
+|---|---|---|---|---|---|
+| 181 | Flare Gun | .70 -> .50 | 52x42 | 37x30 | a flare pistol is no longer than a big service pistol |
+| 117 | Skorpion vz. 61 | 1 -> .70 | 85x47 | 60x33 | 27 cm with the stock folded: shorter than the MP5K (72 px) |
+| 118 | PP-2000 | 1 -> .80 | 83x49 | 66x39 | 34 cm: about an MP5K |
+| 187 | M2 Flamethrower | fit -> .80 fit | 129x41 | 103x33 | the gun group about an AK's length (the tanks are not drawn) |
+| 188 | Flammenwerfer 35 | fit -> .80 fit | 130x39 | 104x31 | same ("35" in the feedback is this one) |
+| 189 | Portal Gun | fit -> .86 fit | 122x43 | 105x37 | a little shorter than a rifle |
+| 178 | Compound Bow | 1 -> 1.20 | 55x66 | 66x79 | held at arm's length (grip hand ShootX 6 -> 30), draw hand on the nock; when idle the second hand holds the riser instead of floating in front (`updateSourceVisualState`) |
+
+Contact sheet: `GUNMAYHEM_ART_STEP=scale GUNMAYHEM_ART_SHOTS=<dir> go test
+./internal/game -run XXX` (`weapon_scale_shots_test.go`: idle and aiming
+poses, both facings, next to source references, plus the nail round).
+
+### Nail Gun round
+
+The Nail Gun fired the arrow/bolt sprite. Its round is now a toon steel nail
+(`nailArt`, `arsenal2_visuals.go`, about 24x8 px). A nail is told apart from
+an arrow by the synced `Bullet.Gravity` (`nailGunGravity` = .03, no other
+bolt is that flat), so every screen draws it without a new wire field.
+
+### Javelin top attack (`javelin_top_attack.go`)
+
+The Javelin used to steer straight at its target after a short climb (and
+on the stacked GM maps the soft launch often struck the platform above).
+Now, after the 10-tick soft launch, it flies one of two profiles:
+
+* **Top attack** (target 120+ px away horizontally on the first guided tick,
+  open sky): it climbs toward a waypoint 170 px over the target's chest, one
+  dive run short of it, then pitches over and dives (about 52 degrees) in a
+  straight, committed line at where the target will be if it keeps its
+  speed. The climb re-checks the path (14 px clearance from every platform)
+  each tick and lowers the arc under a ceiling (22 px steps, at least 80 px
+  of room). A dive that misses the body strikes the floor with a shaped
+  charge: 45 % of the blast radius (225 -> 101 px). A committed dive shows
+  an amber impact ring where it will land.
+* **Direct attack** (the old guided flight with its 130 px committed
+  terminal phase): close targets, no room for the arc (low ceiling, roofed
+  target, missile under the target's floor), and a soft launch that would
+  strike a platform levels off and flies direct.
+
+Flight times on a flat map: 1.0 s at 300 px, 1.3 s at 500 px, 1.6 s at 700
+px. Standing targets (`TestJavelinTopAttackDodgeable`, 10 trials each):
+
+| Target | 150 px (direct) | 300 px | 500 px |
+|---|---|---|---|
+| standing | 10 | 10 | 10 |
+| running away | 10 | 10 | 10 |
+| starts running at the tip-over | 10 | 0 | 0 |
+| turns back at the tip-over | 7 | 0 | 0 |
+| zigzag + hop (logged) | 10 | 10 | 0 |
+| jump at 110 px (logged) | 10 | 0 | 0 |
+
+On all 22 source maps (every pair of platforms >= 200 px apart, standing
+target, `TestJavelinOnSourceMaps`): 644 shots, 417 hits (78 by top attack,
+339 direct; before: 220 hits, most misses were the launch striking the
+platform above). The source maps stack platforms ~90 px apart, so the top
+attack only flies under open sky; it never missed there.
+
+Online: the profile is host state (unexported `Bullet.seekMode`). Guests
+draw the host's missile from the snapshot; a guest's own shot is predicted
+by its local copy running the same code against the drawn players until the
+host's missile reaches the playout (`netShotHandover`, unchanged). The
+impact ring uses only synced position and velocity.
+
+### Unsuppressed SMG / rifle reports
+
+The Annihilator (230), M3 Grease Gun (214), Type 100 (217), SMG 08/18 (223,
+"PM 08/18") and the other early automatics shared `dev_auto_rifle.wav`: a 60
+ms click at 0.36 peak, -25.6 dB RMS (a source SMG report is about -4 dB and
+plays on the half-volume path), which sounded suppressed. The added assault
+rifles used `dev_firearm.wav` (0.18 peak, -26.7 dB). New reports from
+`scripts/punch_gun_sounds.py` (CC0 transients + generated layers, see
+`assets/custom/sounds/LICENSES.txt`), played at gain 1 on the loud path:
+
+| File | Weapons | RMS 150 ms | > 2 kHz |
+|---|---|---|---|
+| `dev_smg_45.wav` | 214, 230 (.45 ACP) | -11.0 dB | 24 % |
+| `dev_smg_9mm.wav` | 194, 195, 196, 197, 202, 212, 217, 223 | -12.1 dB | 32 % |
+| `dev_rifle_auto.wav` | 211, 213, 222 and every added rifle without its own report | -11.0 dB | 25 % |
+| reference: source `smg3.wav` on the half-volume path | 22 Thompson uses the source `smg4.wav`, untouched | -10.6 dB | 19 % |
+
+Audit of the other added SMG / rifle reports: the added SMGs without their
+own report reuse the source `smg3.wav`; the semi-auto rifles use
+`dev_sks.wav` (-11.7 dB in match, 28 %); only the integrally suppressed AS
+Val (139) keeps the source `silenced1.wav`. `TestAddedSMGAndRifleReportsAreUnsuppressed`
+keeps every added SMG / rifle within 6 dB of a source SMG and above 8 %
+energy over 2 kHz. Not in this pass (no SMG / rifle): `dev_historical_pistol.wav`
+and `dev_historical_shotgun.wav` are low-passed with a ~160-195 ms lead-in,
+and the added pistols' `dev_firearm.wav` is quiet.
+
 ## Fire weapons and the leaf blower (v0.17 buff)
 
 Play-tests found the fire weapons and the leaf blower too weak. All of them

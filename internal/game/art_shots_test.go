@@ -58,6 +58,10 @@ func (r *artShotRunner) Update() error {
 		r.err = r.shootI18n(langs)
 		return nil
 	}
+	if os.Getenv("GUNMAYHEM_ART_STEP") == "scale" {
+		r.err = r.shootWeaponScale()
+		return nil
+	}
 	r.err = r.shootAll()
 	return nil
 }
@@ -87,7 +91,7 @@ func zoomed(src *ebiten.Image, region image.Rectangle, k int) *ebiten.Image {
 }
 
 func (r *artShotRunner) shootAll() error {
-	steps := []func() error{r.shootWeaponHands, r.shootSheets, r.shootLoadout, r.shootLibrary, r.shootGearPoses, r.shootThrowablesInFlight, r.shootWorldItems, r.shootKevlar}
+	steps := []func() error{r.shootWeaponHands, r.shootWeaponScale, r.shootSheets, r.shootLoadout, r.shootLibrary, r.shootGearPoses, r.shootThrowablesInFlight, r.shootWorldItems, r.shootKevlar}
 	for _, s := range steps {
 		if err := s(); err != nil {
 			return err

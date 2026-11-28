@@ -1200,6 +1200,12 @@ func (p *Player) updateSourceVisualState() {
 		}
 		p.VisualHand1ChildY += (10.5 - p.VisualHand1ChildY) / 3
 		p.VisualHand2ChildY += (-3.75 - p.VisualHand2ChildY) / 3
+		if p.Weapon.Def.Number == 178 {
+			// The upright compound bow is carried by its riser: the second
+			// hand closes above the bow hand instead of floating in front.
+			p.VisualHand2ChildX += (-5.5 - p.VisualHand2ChildX) / 3
+			p.VisualHand2ChildY += (-11.75 - p.VisualHand2ChildY) / 3
+		}
 	}
 	// Source unconditionally assigns hand1.gun._x = hand1.hand._x here.
 	p.VisualGunX = p.VisualHand1ChildX

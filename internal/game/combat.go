@@ -81,6 +81,10 @@ type Bullet struct {
 	// bossFrom is the body ID of the gunship that fired the rocket.
 	bossShot int8
 	bossFrom int
+
+	// Javelin flight profile (javelin_top_attack.go; host and the guest's
+	// own predicted copy only, unexported: never on the wire).
+	seekMode javelinSeekMode
 }
 
 type InstagibTrailEffect struct {
@@ -562,7 +566,7 @@ func updateDevelopedProjectile(arena Map, b *Bullet, players []*Player, explosio
 
 	switch b.DevelopedProjectile {
 	case DevelopedProjectileTopAttack:
-		updateJavelinGuidance(b, players)
+		updateJavelinGuidance(arena, b, players)
 	case DevelopedProjectileStrike:
 		b.VY += 0.8
 	case DevelopedProjectileFlame:
@@ -626,73 +630,6 @@ func updateDevelopedProjectile(arena Map, b *Bullet, players []*Player, explosio
 		}
 	}
 }
-
-func updateJavelinGuidance(b *Bullet, players []*Player) {
-	if b.Time <= 10 {
-		// A short climb remains visible on normal maps.
-		b.VY += .42
-		return
-	}
-	if b.GuidanceLost {
-		b.VY += .35
-		return
-	}
-
-	var target *Player
-	bestDistance := math.MaxFloat64
-	for _, p := range players {
-		if !bulletCanHitPlayer(b, p) {
-			continue
-		}
-		dx := p.X - b.X
-		if dx*float64(b.Facing) < -45 {
-			continue
-		}
-		dy := p.Y - 28 - b.Y
-		distance := dx*dx + dy*dy
-		if distance < bestDistance {
-			bestDistance = distance
-			target = p
-		}
-	}
-
-	if target == nil {
-		b.VY += 1.35
-		if math.Abs(b.VX) < 18 {
-			b.VX += .35 * float64(b.Facing)
-		}
-		return
-	}
-
-	dx := target.X - b.X
-	dy := target.Y - 28 - b.Y
-	distance := math.Hypot(dx, dy)
-	if distance < 1 {
-		return
-	}
-	if distance < javelinTerminalDistance && b.Time > javelinTerminalMinTime {
-		// Terminal phase: the seeker commits to its current line, so a target
-		// that zigzags or jumps at the last moment can still dodge.
-		b.GuidanceLost = true
-		b.VY += .35
-		return
-	}
-	desiredVX := dx / distance * javelinGuidedSpeed
-	desiredVY := dy / distance * javelinGuidedSpeed
-	// Smooth steering preserves the top-attack arc instead of snapping.
-	b.VX += (desiredVX - b.VX) * javelinSteerRate
-	b.VY += (desiredVY - b.VY) * javelinSteerRate
-}
-
-// Javelin guidance tuning (30 TPS ticks). Speed 18 / steer .16 with a
-// terminal phase inside 130 px keeps standing and running targets hit, while
-// zigzagging or jumping targets can dodge it at medium and long range.
-const (
-	javelinGuidedSpeed      = 18.0
-	javelinSteerRate        = .16
-	javelinTerminalDistance = 130.0
-	javelinTerminalMinTime  = 16
-)
 
 func hitDevelopedPlayerAlongSegment(arena Map, b *Bullet, x0, y0, x1, y1 float64, players []*Player, explosions *[]Explosion, blast *[]BlastEffect) bool {
 	distance := math.Max(math.Abs(x1-x0), math.Abs(y1-y0))
@@ -762,6 +699,9 @@ func explodeDevelopedProjectileWithDirectHit(b *Bullet, direct *Player, players 
 	radius := b.ExplosionRadius
 	if radius <= 0 {
 		radius = 180
+	}
+	if direct == nil {
+		radius *= javelinDiveBlast(b)
 	}
 	power := b.ExplosionPower
 	if power <= 0 {

@@ -21,6 +21,7 @@ var (
 	arsenal2PowerupArt = map[int]*SourceRaster{}
 	arsenal2NameArt    = map[string]*SourceRaster{} // by label: one per language
 	harpoonBoltImage   *ebiten.Image
+	nailImage          *ebiten.Image
 	thermalShimmerBuf  *ebiten.Image
 	thermalOutlineBuf  *ebiten.Image
 )
@@ -396,6 +397,32 @@ func harpoonProjectileImage() *ebiten.Image {
 		}
 	}
 	return harpoonBoltImage
+}
+
+// nailArt is the Nail Gun's round: a short steel nail (flat head, shank,
+// point), drawn tip-forward like the bolts.
+var nailArt = &toonArt{W: 20, H: 7, Outline: 1.1, Draw: drawToonNail}
+
+func drawToonNail(t *toon) {
+	steel := color.NRGBA{R: 0xb4, G: 0xba, B: 0xc0, A: 0xff}
+	shank := func(b *tpath) { b.Poly(3, 2.6, 14.5, 2.6, 19, 3.5, 14.5, 4.4, 3, 4.4) }
+	t.Part(shank, steel, func() {
+		t.Shade(shank, 0, -0.9, toonShadeOf(steel, 0.62))
+		t.Stroke(func(b *tpath) { b.M(4, 2.9).L(14, 2.9) }, 0.5, toonA(toonLightOf(steel, 0.7), 0xe0))
+	})
+	head := func(b *tpath) { b.RRect(1, 0.6, 2.6, 5.8, 0.8) }
+	t.Part(head, steel, func() { t.Shade(head, 0, -1, toonShadeOf(steel, 0.62)) })
+}
+
+func nailProjectileImage() *ebiten.Image {
+	arsenal2ArtMu.Lock()
+	defer arsenal2ArtMu.Unlock()
+	if nailImage == nil {
+		if r := renderToon("proj.nail", nailArt, 1.2); r != nil {
+			nailImage = r.Img
+		}
+	}
+	return nailImage
 }
 
 // ---------------------------------------------------------------------------

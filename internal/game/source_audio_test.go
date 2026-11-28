@@ -34,7 +34,7 @@ func TestSourceAudioFilesAndGunMapping(t *testing.T) {
 	}
 	checks := map[int]string{
 		1: "pistol3.wav", 3: "pistol1.wav", 12: "smg1.wav", 33: "snipe4.wav", 44: "shotgun3.wav", 65: "lmg.wav",
-		87: "dev_launcher_rpg.wav", 89: "dev_javelin.wav", 98: "dev_firearm.wav", 124: "dev_firearm.wav", 139: "silenced1.wav", 146: "lmg.wav", 162: "shotgun1.wav", 178: "dev_bow.wav", 182: "dev_musket.wav", 185: "dev_energy.wav", 190: "dev_historical_pistol.wav", 192: "snipe6.wav", 193: "dev_musket.wav", 199: "dev_historical_lmg.wav", 204: "dev_historical_shotgun.wav", 209: "dev_sks.wav", 213: "dev_auto_rifle.wav",
+		87: "dev_launcher_rpg.wav", 89: "dev_javelin.wav", 98: "dev_firearm.wav", 124: "dev_rifle_auto.wav", 139: "silenced1.wav", 146: "lmg.wav", 162: "shotgun1.wav", 178: "dev_bow.wav", 182: "dev_musket.wav", 185: "dev_energy.wav", 190: "dev_historical_pistol.wav", 192: "snipe6.wav", 193: "dev_musket.wav", 199: "dev_historical_lmg.wav", 204: "dev_historical_shotgun.wav", 209: "dev_sks.wav", 213: "dev_rifle_auto.wav", 214: "dev_smg_45.wav", 230: "dev_smg_45.wav", 217: "dev_smg_9mm.wav", 223: "dev_smg_9mm.wav",
 	}
 	for gun, want := range checks {
 		if got := sourceGunSound(gun); got != want {
@@ -46,7 +46,7 @@ func TestSourceAudioFilesAndGunMapping(t *testing.T) {
 			t.Fatalf("procedural sound %q PCM length=%d", name, len(pcm))
 		}
 	}
-	for _, name := range []string{"dev_firearm.wav", "dev_launcher_rpg.wav", "dev_javelin.wav", "dev_musket.wav", "dev_historical_pistol.wav", "dev_historical_rifle.wav", "dev_sks.wav", "dev_historical_shotgun.wav", "dev_auto_rifle.wav", "dev_historical_lmg.wav"} {
+	for _, name := range []string{"dev_firearm.wav", "dev_launcher_rpg.wav", "dev_javelin.wav", "dev_musket.wav", "dev_historical_pistol.wav", "dev_historical_rifle.wav", "dev_sks.wav", "dev_historical_shotgun.wav", "dev_historical_lmg.wav", "dev_smg_45.wav", "dev_smg_9mm.wav", "dev_rifle_auto.wav"} {
 		if path := a.soundPath(name); path == "" {
 			t.Fatalf("custom CC0 sound %q was not resolved", name)
 		}

@@ -251,7 +251,7 @@ func init() {
 	addSpecialProjectile(177, "Crossbow", "crossbow", 18, 40, 3, 6, DevelopedProjectileBolt, 20, .16)
 	addSpecialProjectile(178, "Compound Bow", "compound_bow", 16, 37, 2, 8, DevelopedProjectileBolt, 18, .28)
 	// 179 Harpoon Gun: defined by addArsenal2Weapons (pull on a rope).
-	addSpecialProjectile(180, "Nail Gun", "nail_gun", 3, 12, .25, 40, DevelopedProjectileBolt, 23, .03)
+	addSpecialProjectile(180, "Nail Gun", "nail_gun", 3, 12, .25, 40, DevelopedProjectileBolt, 23, nailGunGravity)
 	addSpecialProjectile(181, "Flare Gun", "flare_gun", 30, 35, 3, 4, DevelopedProjectileFlare, flareSpeed, flareGravity)
 	addSpecialProjectile(182, "Musket", "musket", 38, 64, 10, 1, DevelopedProjectileBullet, 30, 0)
 	addShotgun(183, "Single-Shot Sawed-Off", "single_sawedoff", 44, 11.0, 10.0, 2, 8)
@@ -473,6 +473,16 @@ func addPortalGun(number int, name, asset string) {
 	})
 }
 
+// nailGunGravity is the Nail Gun round's drop. No other bolt is this flat,
+// so the synced Bullet.Gravity tells a nail from an arrow or crossbow bolt
+// on every screen (isNailBullet) without a new wire field.
+const nailGunGravity = .03
+
+// isNailBullet: a Nail Gun round (drawn as a nail, not as an arrow).
+func isNailBullet(b *Bullet) bool {
+	return b != nil && b.DevelopedProjectile == DevelopedProjectileBolt && b.Gravity == nailGunGravity
+}
+
 func developedWeaponSpec(number int) (DevelopedWeaponSpec, bool) {
 	spec, ok := developedWeaponSpecs[number]
 	return spec, ok
@@ -610,7 +620,9 @@ func normalizeCustomWeaponScale(img image.Image, number int, category DevelopedW
 	const maxW = 148.0
 	const maxH = 78.0
 	fit := math.Min(maxW/float64(b.Dx()), maxH/float64(b.Dy()))
-	if fit < scale {
+	// The compound bow is the one upright sprite (its height is the bow's
+	// length), so the 78 px height cap does not apply to it.
+	if fit < scale && number != 178 {
 		scale = fit
 	}
 	if scale == 1 {
@@ -643,8 +655,25 @@ var customWeaponScaleOverrides = map[int]float64{
 	93:  1.2, // M14 EBR canvas has wide padding; match other battle rifles
 	165: 1.2, // KS-23 is a full-size pump gun, not a carbine
 	180: .75, // nail gun is a handheld tool
-	181: .70, // flare gun is pistol-sized
+	// Play-test v0.17 size pass (real proportions vs the source guns, where
+	// an AK-47 is about the character's height): a flare pistol is no longer
+	// than a Desert Eagle, the vz. 61 (27 cm folded) is shorter than the
+	// MP5K (33 cm) and the PP-2000 (34 cm) matches it; the flame guns are
+	// about an AK's length (the tanks are not drawn), the Portal Gun a bit
+	// shorter; the compound bow is about the character's height (an AK-47
+	// scale bow) and held at arm's length.
+	181: .50,
+	117: .70,
+	118: .80,
+	187: .80 * customWeaponFitScale1774,
+	188: .80 * customWeaponFitScale1774,
+	189: .86 * customWeaponFitScale1774,
+	178: 1.20,
 }
+
+// customWeaponFitScale1774 is the 148x78 fit of the 1774x887 rasters (flame
+// guns, Portal Gun): min(148/1774, 78/887).
+const customWeaponFitScale1774 = 148.0 / 1774.0
 
 func customWeaponOrigin(number int, category DevelopedWeaponCategory) (x, y float64) {
 	if grip, ok := customWeaponGripOrigins[number]; ok {

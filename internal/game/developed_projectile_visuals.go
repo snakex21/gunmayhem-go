@@ -140,6 +140,9 @@ func (g *Game) drawDevelopedProjectile(screen *ebiten.Image, b *Bullet) bool {
 		if b.DevelopedProjectile == DevelopedProjectileStrike {
 			g.drawAirstrikeWarning(screen, b)
 		}
+		if b.DevelopedProjectile == DevelopedProjectileTopAttack {
+			g.drawJavelinDiveWarning(screen, b)
+		}
 		img = developedRocketFrames[b.Time%len(developedRocketFrames)]
 		// A short animated smoke train makes speed/direction readable even when
 		// the camera is moving. Flame length changes every tick in the sprite.
@@ -160,6 +163,9 @@ func (g *Game) drawDevelopedProjectile(screen *ebiten.Image, b *Bullet) bool {
 		scale = .95
 	case DevelopedProjectileBolt:
 		img = developedBoltImage
+		if isNailBullet(b) {
+			img = nailProjectileImage()
+		}
 	case DevelopedProjectileHarpoon:
 		img = harpoonProjectileImage()
 	case DevelopedProjectileFlare:
@@ -219,4 +225,35 @@ func (g *Game) drawAirstrikeWarning(screen *ebiten.Image, b *Bullet) {
 	vector.StrokeCircle(screen, x, y, pulse, 2.5, red, true)
 	vector.StrokeLine(screen, x-13, y, x+13, y, 2, red, true)
 	vector.StrokeLine(screen, x, y-13, x, y+4, 2, red, true)
+}
+
+// drawJavelinDiveWarning marks where a committed, diving Javelin will strike
+// (javelin_top_attack.go): its straight line extended to the first platform
+// below. Only synced position and velocity are used, so every screen draws
+// the same mark.
+func (g *Game) drawJavelinDiveWarning(screen *ebiten.Image, b *Bullet) {
+	if g == nil || screen == nil || b == nil || !b.GuidanceLost || b.VY < 4 || b.VY < .6*math.Abs(b.VX) {
+		return
+	}
+	best := math.MaxFloat64
+	impactX, impactY := 0.0, 0.0
+	for _, platform := range g.arena.Platforms {
+		if platform.Y < b.Y {
+			continue
+		}
+		t := (platform.Y - b.Y) / b.VY
+		x := b.X + b.VX*t
+		if t < best && platform.ContainsX(x) {
+			best, impactX, impactY = t, x, platform.Y
+		}
+	}
+	if best == math.MaxFloat64 {
+		return
+	}
+	x, y := float32(g.worldX(impactX)), float32(g.worldY(impactY))
+	pulse := 9 + float32(b.Time%8)*1.5
+	amber := color.NRGBA{R: 0xff, G: 0xb0, B: 0x1a, A: uint8(150 + (b.Time%4)*25)}
+	vector.StrokeCircle(screen, x, y-2, pulse, 2, amber, true)
+	vector.StrokeLine(screen, x-pulse-5, y-2, x-pulse+3, y-2, 2, amber, true)
+	vector.StrokeLine(screen, x+pulse-3, y-2, x+pulse+5, y-2, 2, amber, true)
 }
