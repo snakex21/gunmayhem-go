@@ -1,13 +1,73 @@
 Developed weapon sound sources
 ==============================
 
-dev_firearm.wav
-- Source: "Basic Sound Effects" by n4
-- URL: https://opengameart.org/content/basic-sound-effects
-- Derived from gunshot.mp3: silence trimmed, shortened to 0.32 seconds,
-  faded and resampled to 22050 Hz stereo PCM16 for rapid arcade fire.
-- License: Creative Commons CC0 1.0
+Firearm reports (play-test v0.17)
+---------------------------------
+dev_smg_45.wav, dev_smg_9mm.wav, dev_rifle_auto.wav, dev_pistol_9mm.wav,
+dev_pistol_45.wav, dev_pistol_magnum.wav, dev_historical_pistol.wav,
+dev_historical_shotgun.wav, dev_historical_lmg.wav, dev_historical_rifle.wav,
+dev_sks.wav and dev_musket.wav are written by scripts/punch_gun_sounds.py
+from the recordings in scripts/sound_sources (not shipped). Each report
+starts at the shot (leading lead-in / silence trimmed); the generated ones
+layer onset-aligned, filtered parts of the recordings below with synthesized
+noise body, low thump and room tail (fixed seeds), tanh saturation and a
+loudness of -11 dB RMS over the first 150 ms; 22050 Hz stereo PCM16. No
+original Gun Mayhem sound is used.
 
+Recordings used (file in scripts/sound_sources -> reports):
+
+- "Thompson SMG Shot" by wadaltmon
+  https://freesound.org/people/wadaltmon/sounds/258198/
+  License: Creative Commons CC0 1.0 (checked on the page, 2026-11-28).
+  HQ preview downloaded, decoded to 22050 Hz mono.
+  fs258198_thompson_wadaltmon.wav -> dev_smg_45.wav, dev_smg_9mm.wav
+
+- "smgshoot2.wav" by tehlordoswag420
+  https://freesound.org/people/tehlordoswag420/sounds/249779/
+  License: Creative Commons CC0 1.0 (checked on the page, 2026-11-28).
+  HQ preview downloaded; the first 0.9 s (first shot) kept, 22050 Hz mono.
+  fs249779_smgshoot2_tehlordoswag420.wav -> dev_smg_45.wav, dev_smg_9mm.wav,
+  dev_pistol_45.wav, dev_pistol_magnum.wav
+
+- "Random gunfire SFX" by iamoneabe
+  https://opengameart.org/content/random-gunfire-sfx
+  License: Creative Commons CC0 1.0
+  gunfire_iamoneabe.wav (first report of gunfire_sfx.wav, high-passed;
+  formerly dev_auto_rifle.wav) -> dev_smg_9mm.wav
+
+- "Basic Sound Effects" by n4
+  https://opengameart.org/content/basic-sound-effects
+  License: Creative Commons CC0 1.0
+  gunshot_n4.wav (gunshot.mp3, trimmed to 0.32 s; formerly dev_firearm.wav)
+  -> dev_rifle_auto.wav, dev_pistol_9mm.wav, dev_pistol_45.wav,
+  dev_pistol_magnum.wav, dev_historical_pistol.wav,
+  dev_historical_shotgun.wav, dev_historical_lmg.wav
+
+- "Gunshot Sounds" recording collection by Vincent Sevedge / Tabasco
+  https://opengameart.org/content/gunshot-sounds
+  License: Creative Commons Attribution 3.0 Unported. The OpenGameArt page is
+  marked CC0, but the archive's embedded creativecommons.txt states CC BY 3.0;
+  this game conservatively follows the archive's more restrictive notice.
+  Attribution: Copyright (c) 2009 Vincent Sevedge.
+  cz.wav, shotty.wav, mosin.wav, sks.wav (first clean report, high-passed):
+  historical_pistol_src.wav -> dev_historical_pistol.wav (with crack/body)
+  historical_shotgun_src.wav -> dev_historical_shotgun.wav (with crack/body)
+  historical_rifle_src.wav -> dev_historical_rifle.wav (onset trim only)
+  sks_src.wav -> dev_sks.wav (onset trim only)
+
+- "Light Machine Gun" by KuraiWolf
+  https://opengameart.org/content/light-machine-gun
+  License: Creative Commons Attribution 4.0 International
+  historical_lmg_src.wav (lmg_fire01.mp3, high-passed) ->
+  dev_historical_lmg.wav (with crack/body)
+
+- "Musket Shot.wav" by mlsulli
+  https://freesound.org/people/mlsulli/sounds/234869/
+  License: Creative Commons CC0 1.0
+  musket_src.wav (normalized, limited) -> dev_musket.wav (onset trim only)
+
+Launchers
+---------
 dev_launcher_rpg.wav
 - Source: "rpg launcher three shots.wav" by klangfabrik
 - URL: https://freesound.org/people/klangfabrik/sounds/249298/
@@ -21,57 +81,3 @@ dev_javelin.wav
 - Derived from the CC0 high-quality preview: silence trimmed, shortened,
   faded, resampled to 22050 Hz stereo PCM16.
 - License: Creative Commons CC0 1.0
-
-dev_musket.wav
-- Source: "Musket Shot.wav" by mlsulli
-- URL: https://freesound.org/people/mlsulli/sounds/234869/
-- Derived from the CC0 high-quality preview: leading silence trimmed,
-  shortened, normalized, limited, faded and resampled to 22050 Hz stereo PCM16.
-- License: Creative Commons CC0 1.0
-
-dev_historical_pistol.wav
-dev_historical_rifle.wav
-dev_sks.wav
-dev_historical_shotgun.wav
-- Source: "Gunshot Sounds" recording collection by Vincent Sevedge / Tabasco
-- URL: https://opengameart.org/content/gunshot-sounds
-- Derived respectively from cz.wav, mosin.wav, sks.wav and shotty.wav:
-  first clean report selected, high-pass filtered, shortened, normalized, faded
-  and resampled to 22050 Hz stereo PCM16.
-- License: Creative Commons Attribution 3.0 Unported. The OpenGameArt page is
-  marked CC0, but the archive's embedded creativecommons.txt states CC BY 3.0;
-  this game conservatively follows the archive's more restrictive notice.
-- Attribution: Copyright (c) 2009 Vincent Sevedge.
-
-dev_auto_rifle.wav
-- Source: "Random gunfire SFX" by iamoneabe
-- URL: https://opengameart.org/content/random-gunfire-sfx
-- Derived from gunfire_sfx.wav: first report selected, high-pass filtered,
-  shortened, normalized, faded and resampled to 22050 Hz stereo PCM16.
-- License: Creative Commons CC0 1.0
-
-dev_historical_lmg.wav
-- Source: "Light Machine Gun" by KuraiWolf
-- URL: https://opengameart.org/content/light-machine-gun
-- Derived from lmg_fire01.mp3: decoded, high-pass filtered, shortened,
-  normalized, faded and resampled to 22050 Hz stereo PCM16.
-- License: Creative Commons Attribution 4.0 International
-
-dev_auto_rifle.wav is no longer played by any weapon; it is kept as the
-input of scripts/punch_gun_sounds.py.
-
-dev_smg_45.wav
-dev_smg_9mm.wav
-dev_rifle_auto.wav
-- Generated by scripts/punch_gun_sounds.py (play-test v0.17: the shared
-  dev_auto_rifle.wav click sounded suppressed). Each report layers a
-  high-passed 50 ms transient of a CC0 recording with synthesized noise body,
-  low thump and room tail (fixed seeds), tanh saturation, loudness set to
-  -11 dB RMS over the first 150 ms, 22050 Hz stereo PCM16.
-- Transient sources: dev_smg_45.wav and dev_smg_9mm.wav from dev_auto_rifle.wav
-  ("Random gunfire SFX" by iamoneabe,
-  https://opengameart.org/content/random-gunfire-sfx, CC0 1.0);
-  dev_rifle_auto.wav from dev_firearm.wav ("Basic Sound Effects" by n4,
-  https://opengameart.org/content/basic-sound-effects, CC0 1.0).
-- License: Creative Commons CC0 1.0 (CC0 sources plus generated layers; no
-  new downloads, no original Gun Mayhem sounds involved).

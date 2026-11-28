@@ -427,6 +427,10 @@ func sourceGunSound(number int) string {
 		return "silenced1.wav"
 	}
 	switch number {
+	case 111, 112: // S&W Model 29, Mateba 6 Unica
+		return "dev_pistol_magnum.wav"
+	case 103, 104: // H&K USP .45, Mark 23
+		return "dev_pistol_45.wav"
 	case 190, 206, 207, 216, 219, 231:
 		return "dev_historical_pistol.wav"
 	case 191, 205, 215, 227, 228:
@@ -435,8 +439,8 @@ func sourceGunSound(number int) string {
 		return "snipe6.wav"
 	case 193: // Martini-Henry black-powder crack and boom
 		return "dev_musket.wav"
-	// Play-test v0.17: the shared dev_auto_rifle.wav click sounded
-	// suppressed; scripts/punch_gun_sounds.py builds full reports from it.
+	// Play-test v0.17: the old shared click sounded suppressed;
+	// scripts/punch_gun_sounds.py builds full reports.
 	case 214, 230: // .45 ACP: M3 Grease Gun, Thompson "Annihilator"
 		return "dev_smg_45.wav"
 	case 194, 195, 196, 197, 202, 212, 217, 223: // 9 mm / 8 mm SMGs
@@ -478,7 +482,7 @@ func sourceGunSound(number int) string {
 	}
 	switch spec.Category {
 	case DevelopedCategoryPistol:
-		return "dev_firearm.wav"
+		return "dev_pistol_9mm.wav"
 	case DevelopedCategorySMG:
 		return "smg3.wav"
 	case DevelopedCategoryRifle:
@@ -623,7 +627,11 @@ func developedGunSoundGain(number int) float64 {
 
 // punchGunSounds are the reports built by scripts/punch_gun_sounds.py,
 // already normalized (no extra lift).
-var punchGunSounds = map[string]bool{"dev_smg_45.wav": true, "dev_smg_9mm.wav": true, "dev_rifle_auto.wav": true}
+var punchGunSounds = map[string]bool{
+	"dev_smg_45.wav": true, "dev_smg_9mm.wav": true, "dev_rifle_auto.wav": true,
+	"dev_pistol_9mm.wav": true, "dev_pistol_45.wav": true, "dev_pistol_magnum.wav": true,
+	"dev_historical_pistol.wav": true, "dev_historical_shotgun.wav": true, "dev_historical_lmg.wav": true,
+}
 
 func developedGunReusesOriginalSound(number int) bool {
 	if number < 87 {

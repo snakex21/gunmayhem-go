@@ -199,31 +199,50 @@ by its local copy running the same code against the drawn players until the
 host's missile reaches the playout (`netShotHandover`, unchanged). The
 impact ring uses only synced position and velocity.
 
-### Unsuppressed SMG / rifle reports
+### Unsuppressed firearm reports
 
 The Annihilator (230), M3 Grease Gun (214), Type 100 (217), SMG 08/18 (223,
-"PM 08/18") and the other early automatics shared `dev_auto_rifle.wav`: a 60
-ms click at 0.36 peak, -25.6 dB RMS (a source SMG report is about -4 dB and
-plays on the half-volume path), which sounded suppressed. The added assault
-rifles used `dev_firearm.wav` (0.18 peak, -26.7 dB). New reports from
-`scripts/punch_gun_sounds.py` (CC0 transients + generated layers, see
-`assets/custom/sounds/LICENSES.txt`), played at gain 1 on the loud path:
+"PM 08/18") and the other early automatics shared a 60 ms click at 0.36 peak
+(-25.6 dB RMS; a source SMG report is about -4 dB and plays on the
+half-volume path), which sounded suppressed. The added pistols and assault
+rifles shared a 0.18-peak shot (-26.7 dB); the historical pistol and shotgun
+reports were low-passed and started 128 / 147 ms late (energy onset; the
+shot itself about 165 / 140 ms in). `scripts/punch_gun_sounds.py` now builds
+every added firearm report from the recordings in `scripts/sound_sources`
+(not shipped) plus generated layers, starting at the shot. Sources, authors
+and licences: `assets/custom/sounds/LICENSES.txt`; the two freesound CC0
+recordings ("Thompson SMG Shot" by wadaltmon, 258198, and "smgshoot2.wav" by
+tehlordoswag420, 249779) were downloaded as HQ previews for this pass.
 
-| File | Weapons | RMS 150 ms | > 2 kHz |
-|---|---|---|---|
-| `dev_smg_45.wav` | 214, 230 (.45 ACP) | -11.0 dB | 24 % |
-| `dev_smg_9mm.wav` | 194, 195, 196, 197, 202, 212, 217, 223 | -12.1 dB | 32 % |
-| `dev_rifle_auto.wav` | 211, 213, 222 and every added rifle without its own report | -11.0 dB | 25 % |
-| reference: source `smg3.wav` on the half-volume path | 22 Thompson uses the source `smg4.wav`, untouched | -10.6 dB | 19 % |
+"In match" = RMS of the first 150 ms + the mix path (generated reports: loud
+path, gain 1; trim-only reports keep the developed 1.85 lift; a source SMG
+on its half-volume path is -10.6 dB). Onset = 2 ms energy reaching 25 % of
+its maximum; ">2 kHz" = FFT energy share above 2 kHz in the first 150 ms (the test uses a one-pole high-pass, so its numbers differ).
 
-Audit of the other added SMG / rifle reports: the added SMGs without their
-own report reuse the source `smg3.wav`; the semi-auto rifles use
-`dev_sks.wav` (-11.7 dB in match, 28 %); only the integrally suppressed AS
-Val (139) keeps the source `silenced1.wav`. `TestAddedSMGAndRifleReportsAreUnsuppressed`
-keeps every added SMG / rifle within 6 dB of a source SMG and above 8 %
-energy over 2 kHz. Not in this pass (no SMG / rifle): `dev_historical_pistol.wav`
-and `dev_historical_shotgun.wav` are low-passed with a ~160-195 ms lead-in,
-and the added pistols' `dev_firearm.wav` is quiet.
+| File | Weapons | Before (in match / >2 kHz / onset) | After | Built from |
+|---|---|---|---|---|
+| `dev_smg_45.wav` | 214, 230 (.45 ACP) | -20.3 dB / 59 % / 12.7 ms (old click) | -11.0 dB / 13 % / 0 ms | Thompson crack + smgshoot2 shot |
+| `dev_smg_9mm.wav` | 194, 195, 196, 197, 202, 212, 217, 223 | same click | -11.2 dB / 20 % / 0 ms | Thompson crack + smgshoot2 + gunfire |
+| `dev_rifle_auto.wav` | 211, 213, 222 and every added rifle without its own report | -21.4 dB / 15 % / 0 ms (n4 shot) | -11.0 dB / 44 % / 0 ms | n4 shot |
+| `dev_pistol_9mm.wav` | added pistols 98-102, 105-110 | -21.4 dB / 15 % / 0 ms (n4 shot) | -12.8 dB / 37 % / 0 ms | n4 shot |
+| `dev_pistol_45.wav` | 103, 104 | same | -11.4 dB / 19 % / 0 ms | n4 shot + smgshoot2 |
+| `dev_pistol_magnum.wav` | 111, 112 | same | -11.0 dB / 9 % / 0 ms | n4 shot + smgshoot2 boom |
+| `dev_historical_pistol.wav` | 190, 206, 207, 216, 219, 231 | -21.0 dB / 0 % / 128 ms | -11.0 dB / 23 % / 0 ms | cz (CC BY 3.0) + n4 crack |
+| `dev_historical_shotgun.wav` | 204, 229 | -14.7 dB / 17 % / 147 ms | -11.0 dB / 16 % / 0 ms | shotty (CC BY 3.0) + n4 crack |
+| `dev_historical_lmg.wav` | 198-201, 203, 220, 221 | -11.2 dB / 11 % / 9.4 ms | -11.0 dB / 14 % / 0 ms | KuraiWolf LMG (CC BY 4.0) + n4 crack |
+| `dev_historical_rifle.wav` | 191, 205, 215, 227, 228 | -10.2 dB / 28 % / 46 ms | -10.1 dB / 27 % / 0 ms | onset trim only |
+| `dev_sks.wav` | 208-210, 218, 224-226 | -11.7 dB / 34 % / 45 ms | -11.7 dB / 33 % / 0 ms | onset trim only |
+| `dev_musket.wav` | 182, 193 | -7.3 / -4.1 dB / 6 % / 101 ms | -7.3 / -4.1 dB / 6 % / 0 ms | onset trim only (black powder stays the loudest) |
+
+The added SMGs without their own report reuse the source `smg3.wav`, the
+added shotguns the source shotgun reports; the source Thompson (22) keeps
+its `smg4.wav`, and no source sound changed. Only the integrally suppressed
+AS Val (139) keeps the source `silenced1.wav`.
+`TestAddedFirearmReportsAreUnsuppressed` checks every added pistol, SMG,
+rifle, sniper, shotgun and machine gun: within 6 dB of a source SMG in the
+match, more than 8 % above 2 kHz (musket excepted) and an onset within 5 ms.
+The generated files are 30-53 KB each (`dev_auto_rifle.wav` and
+`dev_firearm.wav` moved to `scripts/sound_sources` as inputs).
 
 ## Fire weapons and the leaf blower (v0.17 buff)
 
