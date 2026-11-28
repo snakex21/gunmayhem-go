@@ -623,8 +623,9 @@ func TestSlowMoEndsOnTheWinScreenAndSparesUISounds(t *testing.T) {
 func TestSlowMoLatchClearedWhenZombieInputMasked(t *testing.T) {
 	z := newZombieTestGame(t, 1, [4]int{1, 0, 0, 0})
 	p := z.players[0]
-	zp := z.zombie.playerState(p.ID)
-	zp.ShopOpen = true
+	z.zombie.hud.Phase = zombiePhaseBreak
+	z.zombie.hostPlayer(p.ID).remote = false
+	z.zombie.shop[p.ID-1].browsing = true // ABILITY held: browsing the shop
 	p.slowMoLatch = packNetInput(PlayerInputState{Shoot: true, Up: true})
 	z.updateZombiePreInput()
 	if p.slowMoLatch != 0 {

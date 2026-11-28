@@ -41,7 +41,9 @@ const (
 	// (ShooterID/ShotNo/ThrowNo) on Grenade, Explosion, BlastEffect,
 	// DynamiteEffect, FirePatch and AreaEffect, Player.ThrowsMade and
 	// netSFXEvent.ThrowNo/Blast (netplay_blast_predict.go).
-	netplayProtocolVersion = 31
+	// 32: zombie co-op feedback: Player.ExtraGear (shop armour worn besides
+	// the ability slot); the zombie shop no longer masks the guest's input.
+	netplayProtocolVersion = 32
 	maxOnlinePlayers       = 4
 )
 

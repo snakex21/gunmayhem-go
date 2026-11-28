@@ -258,6 +258,15 @@ func playerAbility(p *Player) int {
 	return p.AbilityNumber
 }
 
+// hasGear: p has gear / ability a in the ability slot or as extra armour
+// (Player.ExtraGear, bought in the ZOMBIE shop).
+func hasGear(p *Player, a int) bool {
+	if p == nil || a <= abilityNone || a >= abilityCount {
+		return false
+	}
+	return p.AbilityNumber == a || p.ExtraGear&(1<<a) != 0
+}
+
 // abilityKnockbackScale is the HEAVY / LIGHT scale applied to every external
 // push (bullets, explosions, fire, gas, hazards). Anchor and shield are
 // handled separately in the knockback window.
@@ -283,7 +292,8 @@ func abilityMoveMultiplier(p *Player) float64 {
 		return heavyMoveScale
 	case abilityLight:
 		return lightMoveScale
-	case abilityKevlar:
+	}
+	if hasGear(p, abilityKevlar) {
 		return kevlarMoveScale
 	}
 	return 1
@@ -295,7 +305,8 @@ func abilityJumpMultiplier(p *Player) float64 {
 		return heavyJumpScale
 	case abilityLight:
 		return lightJumpScale
-	case abilityKevlar:
+	}
+	if hasGear(p, abilityKevlar) {
 		return kevlarJumpScale
 	}
 	return 1

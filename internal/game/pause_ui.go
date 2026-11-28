@@ -358,14 +358,14 @@ func (g *Game) buildPauseOptions(ctx *uiCtx, prefix string) {
 	}
 }
 
-// guestZombieShopOpen reports whether the guest's own zombie shop is open.
+// guestZombieShopOpen reports whether the guest browses its zombie shop.
 func (g *Game) guestZombieShopOpen() bool {
 	m := g.zombie
 	if g.screen != screenGameplay || m == nil || m.host {
 		return false
 	}
 	p := g.playerByID(g.onlineLocalPlayerID())
-	return p != nil && g.zombieShopIsOpen(p)
+	return p != nil && g.zombieShopBrowsing(p)
 }
 
 // guestMenuMayOpen: ESC opens the guest menu only in a running match, never

@@ -357,6 +357,7 @@ func (g *Game) drawZombieWorld(screen *ebiten.Image) {
 		g.drawZombieBox(screen)
 	}
 	g.drawZombieDownMarkers(screen)
+	g.drawZombieReloadBars(screen)
 	for _, z := range m.zombies {
 		if z != nil && g.zombieInView(z.Zone) {
 			g.drawZombie(screen, z)
@@ -403,8 +404,8 @@ func (g *Game) drawZombie(screen *ebiten.Image, z *Zombie) {
 		op.ColorScale.ScaleAlpha(float32(a))
 	}
 	op.GeoM.Translate(x, y)
-	if z.HitFlash > 0 && z.HitFlash%2 == 1 && !z.Dead {
-		op.ColorScale.Scale(1.9, 1.9, 1.9, 1)
+	if k := zombieHitFlashScale(z); k > 1 {
+		op.ColorScale.Scale(k, k, k, 1)
 	}
 	screen.DrawImage(s.img, op)
 	if z.Dead {
@@ -420,6 +421,36 @@ func (g *Game) drawZombie(screen *ebiten.Image, z *Zombie) {
 		vector.DrawFilledRect(screen, float32(bar.X-1), float32(bar.Y-1), float32(bar.W+2), float32(bar.H+2), color.NRGBA{A: 0xb0}, false)
 		frac := math.Max(0, float64(z.HP)/float64(max(z.MaxHP, 1)))
 		vector.DrawFilledRect(screen, float32(bar.X), float32(bar.Y), float32(bar.W*frac), float32(bar.H), color.NRGBA{R: 0xe0, G: 0x40, B: 0x30, A: 0xff}, false)
+	}
+}
+
+// zombieHitFlashScale is the brightness of a hit zombie: a flash that fades
+// out over HitFlash ticks. It used to light up on odd HitFlash values only,
+// which strobed at 15 Hz under sustained fire (and at random online, where
+// the guest sees only some of the host's ticks): zombies "blinked".
+func zombieHitFlashScale(z *Zombie) float32 {
+	if z == nil || z.Dead || z.HitFlash <= 0 {
+		return 1
+	}
+	return 1 + 0.9*float32(min(z.HitFlash, zombieHitFlashFrames))/zombieHitFlashFrames
+}
+
+// drawZombieReloadBars: a small bar over each player reloading a bought gun.
+func (g *Game) drawZombieReloadBars(screen *ebiten.Image) {
+	m := g.zombie
+	for i := range m.hud.Players {
+		zp := &m.hud.Players[i]
+		if zp.ID == 0 || zp.State != zombiePlayerAlive || !g.zombieInView(zp.Zone) {
+			continue
+		}
+		p := g.playerByID(zp.ID)
+		frac := zombieReloadProgress(p, zp)
+		if frac < 0 || !p.Active {
+			continue
+		}
+		x, y := g.worldX(p.X), g.worldY(p.Y)-92
+		vector.DrawFilledRect(screen, float32(x-17), float32(y-1), 34, 6, color.NRGBA{R: 0x10, G: 0x12, B: 0x14, A: 0xc8}, false)
+		vector.DrawFilledRect(screen, float32(x-16), float32(y), float32(32*frac), 4, uiOrange, false)
 	}
 }
 

@@ -90,7 +90,7 @@ func aiPickupValue(p *Player, pickup aiPickupRef) float64 {
 		}
 		return 0.85
 	case powerupBallisticShield:
-		if p.ShieldGearPickup || p.AbilityNumber == abilityBallisticShield {
+		if p.ShieldGearPickup || hasGear(p, abilityBallisticShield) {
 			return 0.1
 		}
 		return 0.75

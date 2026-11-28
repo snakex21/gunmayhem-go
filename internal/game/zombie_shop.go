@@ -96,6 +96,13 @@ var zombieThrowablePrices = [throwableTypeCount]int{
 	ThrowableSmoke: 200, ThrowableTearGas: 350,
 }
 
+// zombieGearIsArmor: KEVLAR and the BALLISTIC SHIELD are bought as armour
+// (Player.ExtraGear). They stack with each other and with the one ability
+// or headgear of the ability slot; buying another ability never drops them.
+func zombieGearIsArmor(a int) bool {
+	return a == abilityKevlar || a == abilityBallisticShield
+}
+
 var zombieGearPrices = map[int]int{
 	abilityDash: 750, abilityAnchor: 900, abilityTripleJump: 750, abilityHeavy: 1000,
 	abilityLight: 500, abilityShield: 1250, abilityGrenadier: 800, abilityFlashGoggles: 400,
@@ -272,7 +279,8 @@ func (g *Game) zombieCheckBuy(p *Player, it zombieShopItem) int {
 	if zp == nil {
 		return zombieMsgClosed
 	}
-	if m.hud.Phase != zombiePhaseBreak || !zp.ShopOpen {
+	// The shop is open the whole break, also to a player who is READY.
+	if m.hud.Phase != zombiePhaseBreak {
 		return zombieMsgClosed
 	}
 	if zp.State != zombiePlayerAlive {
@@ -288,7 +296,7 @@ func (g *Game) zombieCheckBuy(p *Player, it zombieShopItem) int {
 			return zombieMsgFull
 		}
 	case zombieItemGear:
-		if p.AbilityNumber == it.Value {
+		if hasGear(p, it.Value) {
 			return zombieMsgOwned
 		}
 	case zombieItemHeal:
@@ -344,6 +352,15 @@ func (g *Game) zombieBuy(p *Player, itemID int) int {
 			p.Grenades = min(p.Grenades+zombieThrowableStep, zombieMaxGrenades)
 		}
 	case zombieItemGear:
+		if zombieGearIsArmor(it.Value) {
+			// Armour is worn next to the ability slot and stacks.
+			p.ExtraGear |= 1 << it.Value
+			break
+		}
+		if zombieGearIsArmor(p.AbilityNumber) {
+			// Armour from the loadout stays on when an ability replaces it.
+			p.ExtraGear |= 1 << p.AbilityNumber
+		}
 		p.AbilityNumber = it.Value
 		p.resetAbilityForLife()
 	case zombieItemHeal:
@@ -360,8 +377,8 @@ func (g *Game) zombieBuy(p *Player, itemID int) int {
 	return code
 }
 
-// zombieSetShopOpen opens / closes a player's shop during the break. Closing
-// marks the player READY.
+// zombieSetShopOpen sets a player's READY vote during the break: closed =
+// READY, open = still shopping. Purchases do not depend on it.
 func (g *Game) zombieSetShopOpen(p *Player, open bool) {
 	m := g.zombie
 	if m == nil || p == nil {
@@ -379,8 +396,6 @@ func (g *Game) zombieSetShopOpen(p *Player, open bool) {
 // the best gun it can afford that beats the current one, then a medkit and
 // ammo.
 func (g *Game) zombieBotShop(p *Player, zp *ZombiePlayerState) {
-	zp.ShopOpen = true
-	defer func() { zp.ShopOpen = false }()
 	current := zombieWeaponValue(zp.Gun)
 	if zp.Gun == 0 {
 		current = 0

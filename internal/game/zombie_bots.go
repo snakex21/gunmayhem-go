@@ -3,8 +3,9 @@ package game
 import "math"
 
 // zombie_bots.go: AI teammates walk to a downed teammate and revive them
-// when it is safe enough. The normal bot AI keeps aiming and shooting; only
-// the movement keys are taken over, along the zombie nav graph (navSteer).
+// when it is safe enough, and pay for a door a human teammate could not
+// afford. The normal bot AI keeps aiming and shooting; only the movement
+// keys are taken over, along the zombie nav graph (navSteer).
 
 const (
 	zombieBotReviveMinHP   = 30    // a bot below this HP does not go
@@ -15,6 +16,7 @@ const (
 	zombieBotReviveMaxDist = 1400.0
 	zombieBotStallFrames   = 240 // no progress this long: give up on that marker ...
 	zombieBotGiveUpFrames  = 450 // ... for this long
+	zombieBotDoorFrames    = 300 // a door errand ends after this long
 )
 
 // zombieBotAssist runs after a bot's AI decided its keys this frame.
@@ -35,13 +37,16 @@ func (g *Game) zombieBotAssist(p *Player) {
 	}
 	if zp.State != zombiePlayerAlive || zp.HP < zombieBotReviveMinHP {
 		hp.botReviveID = 0
+		hp.botDoor = 0
 		return
 	}
 	target := g.zombieBotReviveTarget(p, hp)
 	if target == nil {
 		hp.botReviveID = 0
+		g.zombieBotDoorHelp(p, zp, hp)
 		return
 	}
+	hp.botDoor = 0
 	if hp.botReviveID != target.ID {
 		hp.botReviveID = target.ID
 		hp.botNav = zombieNavState{cur: -1, lastPlat: -1}
@@ -112,4 +117,71 @@ func (g *Game) zombieDangerNear(zone int, x, y float64) int {
 		}
 	}
 	return n
+}
+
+// zombieBotDoorHelp: a human teammate tried to buy a closed door in the
+// bot's zone and had too few points (NOT ENOUGH POINTS while standing at
+// it). A bot that can pay walks to that door and buys it with its own
+// points, through the same rule as a human (zombieCheckDoor). Bots never
+// open doors on their own, and only the humans decide to go through.
+func (g *Game) zombieBotDoorHelp(p *Player, zp *ZombiePlayerState, hp *zombieHostPlayer) {
+	m := g.zombie
+	if !m.multiZone() {
+		hp.botDoor = 0
+		return
+	}
+	if hp.botDoor == 0 {
+		di := g.zombieBotDoorRequest(p, zp)
+		if di < 0 {
+			return
+		}
+		hp.botDoor, hp.botDoorTimer = di+1, zombieBotDoorFrames
+		hp.botDoorNav = zombieNavState{cur: -1, lastPlat: -1}
+	}
+	di := hp.botDoor - 1
+	if hp.botDoorTimer--; hp.botDoorTimer <= 0 || m.hud.Doors[di].Open || zp.Points < m.arena.Doors[di].Cost ||
+		g.zombieDangerNear(zp.Zone, p.X, p.Y) >= zombieBotDangerAbort {
+		hp.botDoor = 0
+		return
+	}
+	here, _, _, ok := m.arena.Doors[di].end(zp.Zone)
+	if !ok {
+		hp.botDoor = 0
+		return
+	}
+	p.AILeft, p.AIRight, p.AIUp, p.AIDown = false, false, false, false
+	if p.JumpNum == 2 && m.doorInReach(p, di) {
+		g.zombieUseDoor(p, di)
+		hp.botDoor = 0
+		return
+	}
+	nav := m.navFor(zp.Zone, g.arena, zombieNavNormal)
+	navSteer(p, &hp.botDoorNav, int(g.mapFXFrame)+p.ID*7, here.X, here.Y, nav)
+}
+
+// zombieBotDoorRequest is the door (-1 none) a human teammate in the bot's
+// zone stands at, tried to buy and could not afford, when the bot can.
+func (g *Game) zombieBotDoorRequest(p *Player, zp *ZombiePlayerState) int {
+	m := g.zombie
+	for _, o := range g.players {
+		if o == nil || o == p || o.AI || o.IsDouble || !o.Active {
+			continue
+		}
+		ozp := m.playerState(o.ID)
+		if ozp == nil || ozp.State != zombiePlayerAlive || ozp.Zone != zp.Zone || ozp.Msg != zombieMsgNoPoints || ozp.MsgTimer <= 0 {
+			continue
+		}
+		di := m.doorNear(o)
+		if di < 0 || m.hud.Doors[di].Open {
+			continue
+		}
+		d := &m.arena.Doors[di]
+		if d.OpenFrom > 0 && m.hud.Wave < d.OpenFrom {
+			continue
+		}
+		if ozp.Points < d.Cost && zp.Points >= d.Cost {
+			return di
+		}
+	}
+	return -1
 }

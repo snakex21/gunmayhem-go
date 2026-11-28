@@ -701,7 +701,8 @@ func (g *Game) updateNetClient() error {
 			return nil // LEAVE SESSION
 		}
 	}
-	// A guest's own zombie shop owns the keys while it is open (ESC closes it).
+	// While a guest browses its zombie shop (ABILITY held in the break) the
+	// shop owns the keys, ESC included.
 	shopWasOpen := g.guestZombieShopOpen()
 	zombieShop := g.screen == screenGameplay && !g.guestMenuOpen && g.updateZombieGuestShop()
 	if !zombieShop && !menuWasOpen && inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
@@ -723,7 +724,7 @@ func (g *Game) updateNetClient() error {
 			input = netClientInputForFocus(capturePlayerInput(g.controlConfigs[0]), ebiten.IsFocused())
 		}
 		if zombieShop || g.guestMenuOpen {
-			input = PlayerInputState{} // the host masks the shop too
+			input = PlayerInputState{} // browsing the shop or in the menu: stand still
 		} else {
 			input = g.zombieGuestInputMask(input)
 		}

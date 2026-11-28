@@ -127,6 +127,12 @@ func (it zombieShopItem) displayInfo() string {
 	case zombieItemThrowable:
 		return tr("zshop.item.throwable.info")
 	case zombieItemGear:
+		switch it.Value {
+		case abilityKevlar:
+			return tr("zshop.item.kevlar.info")
+		case abilityBallisticShield:
+			return tr("zshop.item.riot_shield.info")
+		}
 		return abilityDescription(it.Value)
 	case zombieItemHeal:
 		return tr("zshop.item.medkit.info")

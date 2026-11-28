@@ -180,6 +180,12 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 		}
 		uiTextFit(screen, gun, false, uiSizeHint, 130, uiTextMuted, r.X+12, r.Y+46, uiAlignLeft)
 		uiText(screen, ammo, true, uiSizeHint, uiTextLight, r.X+r.W-8, r.Y+46, uiAlignRight)
+		if frac := zombieReloadProgress(p, zp); frac >= 0 {
+			// Reloading a spare magazine of the bought gun.
+			track := Rect{X: r.X + 12, Y: r.Y + r.H - 5, W: r.W - 20, H: 3}
+			uiFillRect(screen, track, uiInk600)
+			uiFillRect(screen, Rect{X: track.X, Y: track.Y, W: track.W * frac, H: track.H}, uiOrange)
+		}
 	}
 
 	// Status overlays.
@@ -193,10 +199,13 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 	}
 	if g.zombie.hud.Phase == zombiePhaseBreak && zp.State == zombiePlayerAlive {
 		tag, fill := tr("zhud.shopping"), uiOrange
-		if zp.Ready {
+		switch {
+		case zp.Ready:
 			tag, fill = tr("common.ready"), uiOK
+		case p != nil && g.zombieLocalShopPlayer(p) && !g.zombieShopBrowsing(p):
+			tag = tr("zhud.shop_hold") // how to open the shop
 		}
-		w := uiMeasure(true, uiSizeHint, tag) + 14
+		w := math.Min(uiMeasure(true, uiSizeHint, tag)+14, r.W) // shrinks to the card
 		b := Rect{X: cx - w/2, Y: r.Y - 22, W: w, H: 18}
 		uiFillRound(screen, b, 4, fill)
 		uiTextIn(screen, tag, true, uiSizeHint, uiTextDark, b, uiAlignCenter, 2)
@@ -211,7 +220,7 @@ func (g *Game) drawZombiePlayerCard(screen *ebiten.Image, zp *ZombiePlayerState,
 			uiTextIn(screen, tag, true, uiSizeHint, uiTextLight, b, uiAlignCenter, 2)
 		}
 	}
-	if zp.MsgTimer > 0 && zp.Msg != zombieMsgNone && !zp.ShopOpen {
+	if zp.MsgTimer > 0 && zp.Msg != zombieMsgNone && (p == nil || !g.zombieShopBrowsing(p)) {
 		drawZombieTag(screen, zombieMsgDisplay(zp.Msg), cx, r.Y-34)
 	}
 }

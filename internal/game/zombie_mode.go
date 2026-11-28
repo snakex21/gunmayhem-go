@@ -82,6 +82,9 @@ type Zombie struct {
 	windStagger int
 }
 
+// zombieHitFlashFrames: ticks of the fading hit flash (zombieHitFlashScale).
+const zombieHitFlashFrames = 5
+
 // Zombie states.
 const (
 	zombieStateRising = iota
@@ -212,6 +215,10 @@ type zombieHostPlayer struct {
 	botStall    int     // frames without getting closer
 	botGiveUpID int     // marker the bot gave up on ...
 	botGiveUp   int     // ... for this many frames
+	// AI teammates: a door a human could not pay for (zombie_bots.go).
+	botDoor      int // door index + 1 (0: none)
+	botDoorTimer int
+	botDoorNav   zombieNavState
 }
 
 type zombiePendingBlast struct {
@@ -495,7 +502,7 @@ func (m *zombieMatch) navFor(zone int, arena Map, class int) *zombieNav {
 // --- per-tick: before the player loop --------------------------------------------
 
 // updateZombiePreInput runs before the players move: it masks the game input
-// of players whose shop is open and turns DOWN next to the mystery box into
+// of local players browsing the shop and turns DOWN next to the mystery box into
 // "use" (without dropping through the platform).
 func (g *Game) updateZombiePreInput() {
 	if !g.zombieSimulating() {
@@ -518,13 +525,16 @@ func (g *Game) updateZombiePreInput() {
 		if hp.doorInvulnWait > 0 {
 			hp.doorInvulnWait--
 		}
-		masked := zp.ShopOpen && !p.AI
+		// A local human who holds ABILITY in the break browses the shop and
+		// stands still; everybody else keeps moving. Online guests mask their
+		// own input while they browse (zombie_shop_ui.go).
+		masked := !hp.remote && !p.AI && g.zombieShopBrowsing(p)
 		hold := false
 		var held PlayerInputState
 		if !masked && !hp.remote && !p.AI {
 			held = capturePlayerInput(p.Controls)
-			// The key that closed the shop (GRENADE / ABILITY / SHOOT) is
-			// still held: it must not throw, dash or shoot on release.
+			// The last shop key (SHOOT / GRENADE / ABILITY) is still held:
+			// it must not shoot, throw or dash on release.
 			hold = m.shop[p.ID-1].holdingKeys(held)
 		}
 		switch {
@@ -537,10 +547,6 @@ func (g *Game) updateZombiePreInput() {
 			p.slowMoLatch &^= netInputBitShoot | netInputBitGrenade | netInputBitAbility
 		case hp.remote:
 			p.RemoteControlled = true
-			if masked {
-				p.RemoteInput = PlayerInputState{}
-				p.slowMoLatch = 0
-			}
 		case masked:
 			p.RemoteControlled = true
 			p.RemoteInput = PlayerInputState{}
@@ -695,7 +701,7 @@ func (g *Game) endZombieHitPhase() {
 		impulse := math.Hypot(b.VX-z.preVX-z.windVX*scale, b.VY-z.preVY-z.windVY*scale)
 		z.windVX, z.windVY = 0, 0
 		if hits > 0 || impulse > 0.5 {
-			z.HitFlash = 5
+			z.HitFlash = zombieHitFlashFrames
 			if b.LastHitBy > 0 && b.LastHitBy < zombieIDBase {
 				z.creditID = b.LastHitBy
 				z.creditTimer = zombieCreditFrames
@@ -733,7 +739,7 @@ func (g *Game) zombieDamage(z *Zombie, damage, creditID int, headshot bool) {
 		return
 	}
 	z.HP -= damage
-	z.HitFlash = 5
+	z.HitFlash = zombieHitFlashFrames
 	if z.HP > 0 {
 		return
 	}
@@ -1118,7 +1124,11 @@ func (g *Game) updateZombiePlayers() {
 }
 
 // zombieKeepBoughtGun: an emptied bought weapon falls back to the starter
-// pistol (source rule); a spare magazine re-equips it.
+// pistol (source rule); a spare magazine re-equips it, and the fresh
+// magazine fires only after a reload (zombieReloadFrames). Without the
+// reload the last round of a magazine and the first of the next one left
+// the barrel 2 ticks apart, whatever the gun's fire rate ("two shots at
+// once, no reloading").
 func (g *Game) zombieKeepBoughtGun(p *Player, zp *ZombiePlayerState) {
 	if zp.Gun == 0 || !p.Active {
 		return
@@ -1132,9 +1142,39 @@ func (g *Game) zombieKeepBoughtGun(p *Player, zp *ZombiePlayerState) {
 	if zp.Reserve > 0 {
 		zp.Reserve--
 		p.EquipWeapon(zp.Gun)
+		zombieStartReload(p)
 		p.PendingSounds = append(p.PendingSounds, "pistol_mag.wav")
 	}
 	// Out of magazines: the gun stays "owned" (AMMO REFILL re-equips it).
+}
+
+// zombieReloadFrames is the reload of a bought gun's spare magazine, on top
+// of the gun's fire cooldown: 0.8 s for small magazines, longer for belts
+// (a minigun about 2.3 s).
+func zombieReloadFrames(number int) int {
+	mag := 30
+	if def, ok := WeaponByNumber(number); ok && def.Bullets > 0 {
+		mag = def.Bullets
+	}
+	return min(max(20+mag/3, 24), 70)
+}
+
+// zombieStartReload holds the fire of the weapon just equipped for its
+// reload time. The countdown is the weapon's own WaitTime (synced with the
+// player, so the guest's prediction and HUD see it): it counts up to the
+// fire rate, so starting it below zero adds the reload to the cooldown.
+func zombieStartReload(p *Player) {
+	p.Weapon.WaitTime = -zombieReloadFrames(p.Weapon.Def.Number)
+}
+
+// zombieReloadProgress is 0..1 while p reloads its bought gun, -1 otherwise.
+func zombieReloadProgress(p *Player, zp *ZombiePlayerState) float64 {
+	if p == nil || zp == nil || zp.Gun == 0 || p.Weapon.Def.Number != zp.Gun || p.Weapon.WaitTime >= 0 || p.Weapon.Bullets < p.Weapon.Def.Bullets {
+		return -1
+	}
+	total := float64(zombieReloadFrames(zp.Gun))
+	left := float64(-p.Weapon.WaitTime)
+	return math.Max(0, math.Min(1, 1-left/total))
 }
 
 // zombieDownPlayer puts a player DOWN at (x, y). effects: play the death
@@ -1293,9 +1333,19 @@ func zombieFloorBelow(arena Map, x, y float64) (float64, bool) {
 	return best, true
 }
 
+// KEVLAR against zombies (ability slot or shop armour, hasGear): every
+// zombie attack (claws, the leaper's pounce, the boss slam, exploder blasts)
+// does less damage and pushes less. It stacks with the BALLISTIC SHIELD on
+// claws from the shielded side (zombieClawPlayer) and with HEAVY.
+const (
+	zombieKevlarDamageScale = 0.7
+	zombieKevlarPushScale   = kevlarBulletKnockbackScale
+)
+
 // zombieHurtPlayer applies zombie damage to a player's HP and the knockback
 // (the caller runs it inside the players' knockback window, so HEAVY, ANCHOR
-// and SHIELD apply to the push). SHIELD also blocks the damage of that hit.
+// and SHIELD apply to the push). SHIELD also blocks the damage of that hit;
+// KEVLAR reduces both.
 func (g *Game) zombieHurtPlayer(t *Player, damage int, pushX, lift float64, attackerID int) bool {
 	zp := g.zombie.playerState(t.ID)
 	if t.IsDouble && t.OwnerPlayerID > 0 {
@@ -1304,6 +1354,11 @@ func (g *Game) zombieHurtPlayer(t *Player, damage int, pushX, lift float64, atta
 	}
 	if zp != nil && (zp.State != zombiePlayerAlive || zp.Invuln > 0) {
 		return false
+	}
+	if hasGear(t, abilityKevlar) {
+		damage = int(math.Ceil(float64(damage) * zombieKevlarDamageScale))
+		pushX *= zombieKevlarPushScale
+		lift *= zombieKevlarPushScale
 	}
 	t.VX += pushX
 	t.VY -= lift

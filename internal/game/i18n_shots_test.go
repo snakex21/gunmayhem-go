@@ -110,6 +110,7 @@ func i18nShots() []i18nShot {
 			g.zombie.hostPlayer(g.players[0].ID).remote = false
 			g.zombie.hud.Phase = zombiePhaseBreak
 			g.zombieSetShopOpen(g.players[0], true)
+			g.zombie.shop[0].browsing = true
 			g.Draw(screen)
 			g.drawZombieShops(screen)
 		}},

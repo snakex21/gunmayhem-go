@@ -1156,6 +1156,12 @@ func TestZombieResultsMenu(t *testing.T) {
 	}
 }
 
+// stepZombieShop runs one tick of a local player's shop keys.
+func stepZombieShop(g *Game, p *Player, in PlayerInputState) {
+	g.zombieShopBrowse(p, in)
+	g.runZombieShopPanel(p, in, uiInput{}, g.zombieShopPanelRects(g.players)[p.ID])
+}
+
 func TestZombieShopPanelKitAndKeys(t *testing.T) {
 	g := newZombieTestGame(t, 1, [4]int{1, 1, 0, 0})
 	m := g.zombie
@@ -1166,16 +1172,27 @@ func TestZombieShopPanelKitAndKeys(t *testing.T) {
 	p := g.players[0]
 	zp := m.playerState(1)
 	zp.Points = 5000
-	r := zombieShopRects(2)[0]
-	g.runZombieShopPanel(p, PlayerInputState{}, false, uiInput{}, r)
+	// Without ABILITY held the keys play: no panel, SHOOT buys nothing.
+	stepZombieShop(g, p, PlayerInputState{Shoot: true})
+	stepZombieShop(g, p, PlayerInputState{})
+	if g.zombieShopBrowsing(p) || zp.Points != 5000 {
+		t.Fatalf("not browsing: browsing=%v points=%d", g.zombieShopBrowsing(p), zp.Points)
+	}
+	hold := PlayerInputState{Ability: true}
+	stepZombieShop(g, p, hold)
+	if !g.zombieShopBrowsing(p) {
+		t.Fatal("holding ABILITY in the break does not browse the shop")
+	}
 	assertKitIDsUnique(t, &m.shop[0].st, "shop")
 	if _, ok := m.shop[0].st.item("zs.p1.ready"); !ok {
 		t.Fatal("READY missing")
 	}
-	// RIGHT switches the tab, DOWN picks, SHOOT buys, GRENADE is READY.
+	// ABILITY + RIGHT switches the tab, + DOWN picks, + SHOOT buys,
+	// + GRENADE toggles READY.
 	press := func(in PlayerInputState) {
-		g.runZombieShopPanel(p, in, false, uiInput{}, r)
-		g.runZombieShopPanel(p, PlayerInputState{}, false, uiInput{}, r)
+		in.Ability = true
+		stepZombieShop(g, p, in)
+		stepZombieShop(g, p, hold)
 	}
 	press(PlayerInputState{Right: true})
 	if m.shop[0].tab != zombieTabThrowables {
@@ -1192,18 +1209,46 @@ func TestZombieShopPanelKitAndKeys(t *testing.T) {
 	if zp.ShopOpen || !zp.Ready {
 		t.Fatalf("GRENADE did not ready up: open=%v ready=%v", zp.ShopOpen, zp.Ready)
 	}
-	press(PlayerInputState{Ability: true})
-	if !zp.ShopOpen || zp.Ready {
-		t.Fatal("ABILITY did not reopen the shop")
+	// READY does not close the shop: a ready player still buys.
+	press(PlayerInputState{Down: true})
+	press(PlayerInputState{Shoot: true})
+	if want := zombieShopTab(zombieTabGuns)[2]; zp.Gun != want.Value {
+		t.Fatalf("a READY player could not buy: gun=%d", zp.Gun)
 	}
-	// Keys held when the shop opens do not buy.
-	zp.ShopOpen = false
-	g.runZombieShopPanel(p, PlayerInputState{Shoot: true}, false, uiInput{}, r)
-	zp.ShopOpen = true
-	pts := zp.Points
-	g.runZombieShopPanel(p, PlayerInputState{Shoot: true}, false, uiInput{}, r)
-	if zp.Points != pts {
-		t.Fatal("a held SHOOT bought on open")
+	press(PlayerInputState{Grenade: true})
+	if !zp.ShopOpen || zp.Ready {
+		t.Fatal("GRENADE again did not take READY back")
+	}
+	// Releasing ABILITY ends browsing at once; the held SHOOT stays masked.
+	stepZombieShop(g, p, PlayerInputState{Shoot: true})
+	if g.zombieShopBrowsing(p) || !m.shop[0].holdKeys {
+		t.Fatalf("release: browsing=%v hold=%v", g.zombieShopBrowsing(p), m.shop[0].holdKeys)
+	}
+	// Keys held when browsing starts (shooting, walking) do not act.
+	pts, tab := zp.Points, m.shop[0].tab
+	stepZombieShop(g, p, PlayerInputState{Ability: true, Shoot: true, Right: true})
+	if zp.Points != pts || m.shop[0].tab != tab {
+		t.Fatal("a key held when browsing started acted in the shop")
+	}
+	// Outside the break ABILITY is the ability again.
+	stepZombieShop(g, p, PlayerInputState{})
+	m.hud.Phase = zombiePhaseWave
+	stepZombieShop(g, p, hold)
+	if g.zombieShopBrowsing(p) {
+		t.Fatal("browsing during a wave")
+	}
+	m.hud.Phase = zombiePhaseBreak
+	stepZombieShop(g, p, PlayerInputState{})
+	// One browsing player: the panel is on the half away from the player.
+	for _, x := range []float64{150, 750} {
+		placePlayer(p, x, p.Y)
+		stepZombieShop(g, p, hold)
+		r := g.zombieShopPanelRects(g.players)[p.ID]
+		px := g.worldX(p.X)
+		if px >= r.X && px <= r.X+r.W {
+			t.Fatalf("player at screen x %.0f is under its own panel %+v", px, r)
+		}
+		stepZombieShop(g, p, PlayerInputState{})
 	}
 	// Rects: 1, 2 and 4 panels fit the screen and do not overlap.
 	for _, n := range []int{1, 2, 3, 4} {
@@ -1384,13 +1429,13 @@ func TestZombieShopCloseKeyIsHeldBack(t *testing.T) {
 	m.hostPlayer(1).remote = false
 	openZombieBreak(g)
 	p := g.players[0]
-	r := zombieShopRects(1)[0]
-	g.runZombieShopPanel(p, PlayerInputState{}, false, uiInput{}, r)
-	g.runZombieShopPanel(p, PlayerInputState{Grenade: true}, false, uiInput{}, r)
-	g.runZombieShopPanel(p, PlayerInputState{Grenade: true}, false, uiInput{}, r)
+	// ABILITY+GRENADE: READY, then ABILITY is released with GRENADE held.
+	stepZombieShop(g, p, PlayerInputState{Ability: true})
+	stepZombieShop(g, p, PlayerInputState{Ability: true, Grenade: true})
+	stepZombieShop(g, p, PlayerInputState{Grenade: true})
 	ui := &m.shop[0]
-	if m.playerState(1).ShopOpen || !ui.holdKeys {
-		t.Fatalf("closing: open=%v hold=%v", m.playerState(1).ShopOpen, ui.holdKeys)
+	if !m.playerState(1).Ready || g.zombieShopBrowsing(p) || !ui.holdKeys {
+		t.Fatalf("closing: ready=%v browsing=%v hold=%v", m.playerState(1).Ready, g.zombieShopBrowsing(p), ui.holdKeys)
 	}
 	if !ui.holdingKeys(PlayerInputState{Grenade: true, Left: true}) {
 		t.Fatal("the held GRENADE was released to the game")

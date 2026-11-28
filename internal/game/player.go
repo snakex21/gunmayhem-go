@@ -125,6 +125,9 @@ type Player struct {
 	AbilityAirJumps    int  `cbor:",omitempty"` // TRIPLE JUMP extra jumps left
 	AbilityShieldUsed  bool `cbor:",omitempty"` // SHIELD spent this life
 	AbilityShieldBreak int  `cbor:",omitempty"` // shield break FX frames left
+	// ExtraGear: armour worn besides the ability slot (ZOMBIE shop: KEVLAR,
+	// BALLISTIC SHIELD), bit 1<<ability id; hasGear reads both (protocol 32).
+	ExtraGear int `cbor:",omitempty"`
 	// AbilityKeyHeld is host-side edge detection for the ability key.
 	AbilityKeyHeld bool `cbor:",omitempty" net:"-"`
 

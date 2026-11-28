@@ -176,7 +176,7 @@ func akimboActive(p *Player) bool {
 
 // hasBallisticShield: gear slot or the crate pickup.
 func hasBallisticShield(p *Player) bool {
-	return p != nil && p.Active && (p.AbilityNumber == abilityBallisticShield || p.ShieldGearPickup)
+	return p != nil && p.Active && (hasGear(p, abilityBallisticShield) || p.ShieldGearPickup)
 }
 
 // ballisticShieldInFront: the shield is held in the off hand. Both hands busy

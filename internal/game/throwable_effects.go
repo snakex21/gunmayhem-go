@@ -34,7 +34,7 @@ const (
 // kevlarBulletKnockbackMultiplier applies to bullets, pellets, bolts and
 // instagib beams only (never explosions, fire, gas or flash).
 func kevlarBulletKnockbackMultiplier(p *Player) float64 {
-	if p != nil && p.AbilityNumber == abilityKevlar {
+	if hasGear(p, abilityKevlar) {
 		return kevlarBulletKnockbackScale
 	}
 	return 1

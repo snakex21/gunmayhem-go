@@ -7,30 +7,33 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// zombie_shop_ui.go: the shop panels (Mayhem UI kit). On a shared local
-// screen every human gets an own panel (1 big, 2 side by side, 3-4 in a
-// grid) driven by that player's own keys: UP/DOWN pick an item, LEFT/RIGHT
-// switch the tab, SHOOT buys, GRENADE closes the shop (READY). The mouse
-// works on every panel. Online each guest sees only its own panel; its
-// purchases are requests the host validates (zombie_net.go).
-//
-// While the shop is open the player's game input is masked
-// (updateZombiePreInput). During the break a closed shop reopens with the
-// ABILITY key.
+// zombie_shop_ui.go: the shop panels (Mayhem UI kit). The shop is open for
+// the whole break and never traps a player: it is browsed by HOLDING the
+// player's own ABILITY key. While ABILITY is held the movement and action
+// keys drive the panel (UP/DOWN pick an item, LEFT/RIGHT switch the tab,
+// SHOOT buys, GRENADE toggles READY) and that player stands still; releasing
+// ABILITY gives the keys back to the player at once. Every player keeps
+// moving, using the box and the doors while the others shop. On a shared
+// local screen each browsing human gets an own panel (one panel takes the
+// half of the screen away from its player, 2 side by side, 3-4 in a grid);
+// the mouse works on every panel. Online each guest browses on its own
+// screen; its purchases are requests the host validates (zombie_net.go),
+// and the guest masks its own input while it browses (the host does not).
 
 type zombieShopUI struct {
-	st      uiState
-	tab     int
-	sel     int
-	scroll  int
-	prev    PlayerInputState
-	wasOpen bool
-	// holdKeys: the shop just closed; SHOOT / GRENADE / ABILITY stay masked
-	// until released so the closing key does not also throw or dash.
+	st     uiState
+	tab    int
+	sel    int
+	scroll int
+	prev   PlayerInputState
+	// browsing: ABILITY is held during the break; the keys drive the panel.
+	browsing bool
+	// holdKeys: browsing just ended; SHOOT / GRENADE / ABILITY stay masked
+	// until released so the last shop key does not also shoot or throw.
 	holdKeys bool
 }
 
-// holdingKeys reports (and ends) the post-close key hold.
+// holdingKeys reports (and ends) the post-browse key hold.
 func (ui *zombieShopUI) holdingKeys(cur PlayerInputState) bool {
 	if ui == nil || !ui.holdKeys {
 		return false
@@ -44,15 +47,14 @@ func (ui *zombieShopUI) holdingKeys(cur PlayerInputState) bool {
 
 // zombieShopKeys are this frame's shop key edges of one player.
 type zombieShopKeys struct {
-	up, down, left, right, buy, close, open bool
+	up, down, left, right, buy, ready bool
 }
 
 func zombieShopEdges(cur, prev PlayerInputState) zombieShopKeys {
 	return zombieShopKeys{
 		up: cur.Up && !prev.Up, down: cur.Down && !prev.Down,
 		left: cur.Left && !prev.Left, right: cur.Right && !prev.Right,
-		buy: cur.Shoot && !prev.Shoot, close: cur.Grenade && !prev.Grenade,
-		open: cur.Ability && !prev.Ability,
+		buy: cur.Shoot && !prev.Shoot, ready: cur.Grenade && !prev.Grenade,
 	}
 }
 
@@ -68,6 +70,33 @@ func zombieShopRects(n int) []Rect {
 		{X: 14, Y: 66, W: 430, H: 226}, {X: 456, Y: 66, W: 430, H: 226},
 		{X: 14, Y: 300, W: 430, H: 226}, {X: 456, Y: 300, W: 430, H: 226},
 	}
+}
+
+// zombieShopPanelRects places the panels of the browsing players: a single
+// panel takes the half of the screen away from its player, so the player
+// and the arena around them stay visible.
+func (g *Game) zombieShopPanelRects(players []*Player) map[int]Rect {
+	var open []*Player
+	for _, p := range players {
+		if g.zombieShopBrowsing(p) {
+			open = append(open, p)
+		}
+	}
+	out := make(map[int]Rect, len(open))
+	if len(open) == 1 {
+		halves := zombieShopRects(2)
+		r := halves[1]
+		if g.worldX(open[0].X) >= ScreenWidth/2 {
+			r = halves[0]
+		}
+		out[open[0].ID] = r
+		return out
+	}
+	rects := zombieShopRects(len(open))
+	for i, p := range open {
+		out[p.ID] = rects[min(i, len(rects)-1)]
+	}
+	return out
 }
 
 // zombieLocalShopPlayers: the humans whose shop is shown on this screen.
@@ -95,6 +124,16 @@ func (g *Game) zombieLocalShopPlayers() []*Player {
 	return out
 }
 
+// zombieLocalShopPlayer: p shops on this screen (its keys are read here).
+func (g *Game) zombieLocalShopPlayer(p *Player) bool {
+	for _, o := range g.zombieLocalShopPlayers() {
+		if o.ID == p.ID {
+			return true
+		}
+	}
+	return false
+}
+
 // zombieShopAction applies (local / host) or requests (guest) a shop action.
 func (g *Game) zombieShopAction(p *Player, action, item int) {
 	if g.zombie == nil || p == nil {
@@ -114,6 +153,16 @@ func (g *Game) zombieShopAction(p *Player, action, item int) {
 	}
 }
 
+// zombieToggleReady: READY (GRENADE while browsing, or the button) votes
+// for the next wave; pressed again it takes the vote back.
+func (g *Game) zombieToggleReady(p *Player, zp *ZombiePlayerState) {
+	if zp.Ready {
+		g.zombieShopAction(p, netZombieReqOpen, 0)
+	} else {
+		g.zombieShopAction(p, netZombieReqClose, 0)
+	}
+}
+
 // updateZombieShopUI runs the local panels (local match and the host's own
 // player) once per gameplay tick.
 func (g *Game) updateZombieShopUI() {
@@ -124,21 +173,20 @@ func (g *Game) updateZombieShopUI() {
 	if len(players) == 0 {
 		return
 	}
+	inputs := make([]PlayerInputState, len(players))
+	for i, p := range players {
+		inputs[i] = capturePlayerInput(p.Controls)
+		g.zombieShopBrowse(p, inputs[i])
+	}
 	pointer := g.readUIInput(&g.zombieUI).pointerOnly()
-	rects := zombieShopRects(g.zombieOpenShopCount(players))
-	slot := 0
-	for _, p := range players {
-		cur := capturePlayerInput(p.Controls)
-		open := g.zombieShopIsOpen(p)
-		r := rects[min(slot, len(rects)-1)]
-		if open {
-			slot++
-		}
-		g.runZombieShopPanel(p, cur, false, pointer, r)
+	rects := g.zombieShopPanelRects(players)
+	for i, p := range players {
+		g.runZombieShopPanel(p, inputs[i], pointer, rects[p.ID])
 	}
 }
 
-// updateZombieGuestShop runs a guest's own panel; true while it is open.
+// updateZombieGuestShop runs a guest's own panel; true while the guest
+// browses it (its game input is then masked).
 func (g *Game) updateZombieGuestShop() bool {
 	m := g.zombie
 	if m == nil || m.host {
@@ -149,14 +197,13 @@ func (g *Game) updateZombieGuestShop() bool {
 		return false
 	}
 	cur := capturePlayerInput(g.controlConfigs[0])
-	pointer := g.readUIInput(&g.zombieUI)
-	esc := pointer.Esc
-	pointer = pointer.pointerOnly()
-	g.runZombieShopPanel(p, cur, esc, pointer, zombieShopRects(1)[0])
-	return g.zombieShopIsOpen(p)
+	g.zombieShopBrowse(p, cur)
+	pointer := g.readUIInput(&g.zombieUI).pointerOnly()
+	g.runZombieShopPanel(p, cur, pointer, g.zombieShopPanelRects([]*Player{p})[p.ID])
+	return g.zombieShopBrowsing(p)
 }
 
-// zombieGuestInputMask clears the keys a guest's closed shop still holds.
+// zombieGuestInputMask clears the keys a guest's shop still holds.
 func (g *Game) zombieGuestInputMask(in PlayerInputState) PlayerInputState {
 	m := g.zombie
 	if m == nil || m.host {
@@ -170,43 +217,44 @@ func (g *Game) zombieGuestInputMask(in PlayerInputState) PlayerInputState {
 	return in
 }
 
-func (g *Game) zombieShopIsOpen(p *Player) bool {
+// zombieShopAvailable: the break is on and p stands, so p may buy.
+func (g *Game) zombieShopAvailable(p *Player) bool {
 	zp := g.zombie.playerState(p.ID)
-	return zp != nil && zp.ShopOpen && zp.State == zombiePlayerAlive && g.zombie.hud.Phase == zombiePhaseBreak
+	return zp != nil && zp.State == zombiePlayerAlive && g.zombie.hud.Phase == zombiePhaseBreak
 }
 
-func (g *Game) zombieOpenShopCount(players []*Player) int {
-	n := 0
-	for _, p := range players {
-		if g.zombieShopIsOpen(p) {
-			n++
-		}
+// zombieShopBrowsing: p holds ABILITY during the break on this machine.
+func (g *Game) zombieShopBrowsing(p *Player) bool {
+	if p == nil || p.ID < 1 || p.ID > 4 || g.zombie == nil {
+		return false
 	}
-	return n
+	return g.zombie.shop[p.ID-1].browsing && g.zombieShopAvailable(p)
 }
 
-func (g *Game) runZombieShopPanel(p *Player, cur PlayerInputState, esc bool, pointer uiInput, r Rect) {
+// zombieShopBrowse updates whether p browses the shop this tick.
+func (g *Game) zombieShopBrowse(p *Player, cur PlayerInputState) {
+	ui := &g.zombie.shop[p.ID-1]
+	browsing := g.zombieShopAvailable(p) && cur.Ability
+	if ui.browsing && !browsing {
+		ui.holdKeys = true
+	}
+	if browsing && !ui.browsing {
+		ui.prev = cur // keys held when browsing starts (walking, shooting) do nothing
+		ui.st.reset()
+	}
+	ui.browsing = browsing
+}
+
+func (g *Game) runZombieShopPanel(p *Player, cur PlayerInputState, pointer uiInput, r Rect) {
 	m := g.zombie
 	ui := &m.shop[p.ID-1]
 	zp := m.playerState(p.ID)
 	if zp == nil {
 		return
 	}
-	open := g.zombieShopIsOpen(p)
-	if !open && ui.wasOpen {
-		ui.holdKeys = true
-	}
-	if open && !ui.wasOpen {
-		ui.prev = cur // keys held when the shop opened do not buy
-		ui.st.reset()
-	}
 	keys := zombieShopEdges(cur, ui.prev)
 	ui.prev = cur
-	ui.wasOpen = open
-	if !open {
-		if keys.open && m.hud.Phase == zombiePhaseBreak && zp.State == zombiePlayerAlive {
-			g.zombieShopAction(p, netZombieReqOpen, 0)
-		}
+	if !g.zombieShopBrowsing(p) {
 		return
 	}
 	items := zombieShopTab(ui.tab)
@@ -223,29 +271,26 @@ func (g *Game) runZombieShopPanel(p *Player, cur PlayerInputState, esc bool, poi
 		ui.sel = min(len(items)-1, ui.sel+1)
 	case keys.buy && ui.sel >= 0 && ui.sel < len(items):
 		g.zombieShopAction(p, netZombieReqBuy, items[ui.sel].ID)
-	case keys.close || esc:
-		g.zombieShopAction(p, netZombieReqClose, 0)
-		return
+	case keys.ready:
+		g.zombieToggleReady(p, zp)
 	}
 	ctx := ui.st.begin(uiPassUpdate, nil, pointer)
 	g.buildZombieShopPanel(ctx, p, zp, ui, r)
 	ctx.end()
 }
 
-// drawZombieShops draws the open panels of this screen.
+// drawZombieShops draws the panels of the players browsing on this screen.
 func (g *Game) drawZombieShops(screen *ebiten.Image) {
 	if !g.zombieActive() {
 		return
 	}
 	players := g.zombieLocalShopPlayers()
-	rects := zombieShopRects(g.zombieOpenShopCount(players))
-	slot := 0
+	rects := g.zombieShopPanelRects(players)
 	for _, p := range players {
-		if !g.zombieShopIsOpen(p) {
+		r, ok := rects[p.ID]
+		if !ok {
 			continue
 		}
-		r := rects[min(slot, len(rects)-1)]
-		slot++
 		ui := &g.zombie.shop[p.ID-1]
 		ctx := ui.st.begin(uiPassDraw, screen, uiInput{X: g.uiLastCursorX, Y: g.uiLastCursorY})
 		g.buildZombieShopPanel(ctx, p, g.zombie.playerState(p.ID), ui, r)
@@ -275,7 +320,7 @@ func (g *Game) buildZombieShopPanel(ctx *uiCtx, p *Player, zp *ZombiePlayerState
 	col := developedPlayerColorSwatch(p.PlayerColor)
 	if ctx.drawing() {
 		uiFillRound(ctx.dst, Rect{X: r.X + 3, Y: r.Y + 4, W: r.W, H: r.H}, 8, color.NRGBA{A: 0x70})
-		uiFillRound(ctx.dst, r, 8, uiWithAlpha(uiInk900, 0.97))
+		uiFillRound(ctx.dst, r, 8, uiWithAlpha(uiInk900, 0.92))
 		uiFillRound(ctx.dst, Rect{X: r.X, Y: r.Y, W: r.W, H: 34}, 8, uiInk700)
 		uiFillRect(ctx.dst, Rect{X: r.X + 10, Y: r.Y + 8, W: 5, H: 18}, col)
 		uiTextFit(ctx.dst, trf("zshop.title", "name", p.Name), true, uiSizeButton, r.W-170, uiTextLight, r.X+22, r.Y+17, uiAlignLeft)
@@ -376,14 +421,11 @@ func (g *Game) buildZombieShopPanel(ctx *uiCtx, p *Player, zp *ZombiePlayerState
 		} else {
 			uiTextFit(ctx.dst, info, false, uiSizeHint, r.W-150, infoCol, r.X+12, footY+10, uiAlignLeft)
 			hint := tr("zshop.hint")
-			if !g.zombie.host {
-				hint = tr("zshop.hint.guest")
-			}
 			uiTextFit(ctx.dst, hint, false, uiSizeHint, r.W-150, uiTextMuted, r.X+12, footY+34, uiAlignLeft)
 		}
 	}
 	if ctx.Button(prefix+".ready", readyRect, trf("zshop.ready_timer", "s", secs), uiButtonOpts{Kind: uiButtonPrimary,
-		InfoTitle: tr("common.ready"), InfoBody: tr("zshop.ready.info")}) {
-		g.zombieShopAction(p, netZombieReqClose, 0)
+		Selected: zp.Ready, InfoTitle: tr("common.ready"), InfoBody: tr("zshop.ready.info")}) {
+		g.zombieToggleReady(p, zp)
 	}
 }

@@ -13,11 +13,11 @@ Code: `internal/game/zombie_*.go`
 | `zombie_mode.go` | Match flow (phases, waves), players (HP, down, revive), hit phase (damage, points), records |
 | `zombie_ai.go` | Spawning, platform navigation graph, steering, melee, leaper / exploder / boss specials |
 | `zombie_shop.go` | Shop catalog and purchase rule, bot shopping, mystery box |
-| `zombie_shop_ui.go` | Shop panels (Mayhem UI kit), per-player keys |
+| `zombie_shop_ui.go` | Shop panels (Mayhem UI kit), hold-ABILITY browsing with per-player keys |
 | `zombie_net.go` | Online: snapshot lists, guest shop requests, validation |
 | `zombie_zones.go` | Step 2: zone worlds, the per-zone tick, doors (purchase rule, gather, passing), zombie door routing, spawn zones, per-guest snapshot views |
 | `zombie_zones_visuals.go` | Doors (barricade, gate, price sign, opening animation), gather prompt, zone name |
-| `zombie_bots.go` | AI teammates walk to a downed teammate and revive them |
+| `zombie_bots.go` | AI teammates revive downed teammates and pay for doors a human cannot afford |
 | `zombie_hud.go`, `zombie_visuals.go` | HUD, procedural zombie art, box, down markers, popups |
 | `zombie_menu.go` | Setup and results screens, online lobby settings, records |
 
@@ -108,9 +108,15 @@ Examples for one player: wave 1 has 6 zombies, wave 5 has 9 plus the boss, wave
 ### Players
 
 * 100 HP. A zombie hit does damage and knockback through the players'
-  knockback window, so HEAVY, ANCHOR, KEVLAR and SHIELD work. The SHIELD
+  knockback window, so HEAVY, ANCHOR and SHIELD work. The SHIELD
   ability also blocks the damage of the hit it absorbs. The shield powerup
   takes 1/5 of the damage.
+* **Armour against zombies** (`zombieHurtPlayer`): KEVLAR (in the ability
+  slot or bought as armour) takes 30 % off the damage and 25 % off the push
+  of every zombie attack: claws, the leaper's pounce, the boss slam and
+  exploder blasts. The BALLISTIC SHIELD halves the damage of claws that hit
+  the shield side (`zombieClawPlayer`); blasts and slams go around it. Both
+  stack with each other and with HEAVY.
 * **DOWN** at 0 HP or after a ring-out. The down marker is placed on the
   platform under the player, or after a ring-out at the last place the player
   stood. A teammate (human or bot) standing within 58 x 64 px of the marker
@@ -147,26 +153,48 @@ each player earned, kills, headshots, downs and revives.
 
 ### Shop (between waves)
 
-The shop opens automatically at the start of the break, with one panel per
-local human. The panels are laid out as 1 big, 2 side by side, or a 2x2 grid.
-Keys:
+The shop is open for the whole break and never blocks anybody. A player
+browses it by **holding their own ABILITY key**; while it is held, the
+movement and action keys drive the panel and that player stands still.
+Releasing ABILITY gives the keys back at once (the last shop key, e.g. a held
+SHOOT, stays masked until released so it does not also fire). Everybody else,
+and the browsing player as soon as they let go, keeps walking, using the box
+and the doors. Each player's own keys are used, so WASD and arrow players (and
+up to four local players) shop at the same time. The HUD card shows
+"HOLD ABILITY: SHOP" until the player is READY. Keys (ABILITY held):
 
 | Key | Action |
 | --- | --- |
 | UP / DOWN | pick an item |
 | LEFT / RIGHT | switch the tab |
 | SHOOT | buy |
-| GRENADE | close the shop (READY) |
-| ABILITY (during the break) | reopen the shop |
-| mouse | click a tab, an item or READY |
-| ESC (online guests) | close the shop |
+| GRENADE | READY (again: not ready) |
+| mouse | click a tab, an item or READY (on an open panel) |
 
-While a shop is open, that player's game input is masked.
+Panels: one browsing player gets a panel on the half of the screen away from
+them; two get the two halves; three or four a 2x2 grid. READY only votes for
+an early start: a READY player can still buy until the wave starts. During
+the break the ABILITY key does not use the ability (there are no zombies).
+
+Design choice: a walk-up shop station would split a co-op team between the
+station and the box or doors, and quick-buy hotkeys need more keys than a
+player has (each local player has seven: four directions, SHOOT, GRENADE,
+ABILITY). Holding ABILITY reuses the keys the player already has, works for
+any number of local players and online, and never leaves a player stuck in a
+menu.
 
 **Guns.** Each gun comes with spare magazines: ceil(90 / magazine), between 2
-and 8. An empty magazine reloads from the spares. The source rule is that an
-empty gun falls back to the starter pistol; a spare magazine re-equips the gun.
-The rest of the arsenal is only in the mystery box.
+and 8. The source rule is that an empty gun falls back to the starter pistol;
+a spare magazine re-equips the gun and **reloads** it: the first shot of the
+new magazine comes `zombieReloadFrames` ticks after the gun's normal fire
+cooldown (20 + magazine / 3 ticks, 24-70: about 0.8-1.1 s for a sniper or
+SMG, up to 2.3 s for a minigun belt). A bar over the player and on the HUD
+card shows the reload. Before, the fresh magazine fired 2 ticks after the
+last round of the old one, whatever the gun's fire rate, so two shots seemed
+to leave at once and there was no reload. Reloading is kept (instead of
+infinite ammo) because spare magazines and AMMO REFILL are the shop's ammo
+economy; the pause is short so a horde still feels fair. The rest of the
+arsenal is only in the mystery box.
 
 | Gun | Price |
 | --- | --- |
@@ -206,7 +234,14 @@ yours.
 | GERMAN M24 | 400 |
 | MOLOTOV | 450 |
 
-**Gear.** These are the existing abilities; a new one replaces yours.
+**Gear.** These are the existing abilities and gear. KEVLAR and the
+BALLISTIC SHIELD are **armour** (`Player.ExtraGear`, `zombieGearIsArmor`):
+they are worn next to the ability slot, so they stack with each other and
+with any one ability or headgear (e.g. SHIELD + KEVLAR + BALLISTIC SHIELD +
+throwables). Any other gear goes into the ability slot and replaces the one
+there; armour from the loadout (KEVLAR picked as the ability) is kept as
+armour when an ability replaces it. Armour is worn through downs and
+ring-outs. `hasGear` reads both the slot and the armour.
 
 | Gear | Price |
 | --- | --- |
@@ -219,8 +254,8 @@ yours.
 | GRENADIER | 800 |
 | ANCHOR | 900 |
 | HEAVY | 1000 |
-| KEVLAR | 1000 |
-| BALLISTIC SHIELD (claws into it: half damage) | 1100 |
+| KEVLAR (armour: zombie hits -30 % damage, -25 % push) | 1000 |
+| BALLISTIC SHIELD (armour: claws into it: half damage) | 1100 |
 | SHIELD | 1250 |
 
 **Supplies.**
@@ -236,8 +271,7 @@ Price guide: wave 1 earns about 500 points per player, and waves 5-8 earn about
 around wave 6-8, and the minigun later. All purchase rules are in one function,
 `zombieCheckBuy`:
 
-* only during the break;
-* only while your shop is open;
+* only during the break (also when you are READY);
 * not while you are downed;
 * not without enough points;
 * not past a cap (FULL / OWNED).
@@ -272,9 +306,14 @@ only its movement keys are taken over, along the zombie nav graph
 (`navSteer`). It does not start when 3 or more zombies are within 150 px of
 itself or of the marker, and gives up an ongoing revive at 5. A bot that has
 not got closer to the marker for 8 s (the nav graph is built for zombie
-physics) gives up on that teammate for 15 s. Bots do not use
-doors: on a shared screen they move with the team, online they follow a
-human who leaves their zone.
+physics) gives up on that teammate for 15 s.
+
+**Bots pay for doors**: when a human in the bot's zone stands at a closed
+door, presses DOWN and gets NOT ENOUGH POINTS, a bot of that zone that can
+afford the door walks there (`navSteer`, at most 10 s, not into a crowd of 5)
+and buys it with its own points through `zombieCheckDoor`. Bots never open
+doors on their own and never decide to go through: on a shared screen they
+move with the team, online they follow a human who leaves their zone.
 
 ## Arenas
 
@@ -351,8 +390,13 @@ Anti-stuck works on two levels:
   the guest's player (in reach of the door in its own zone, alive, points,
   wave lock). The guest's prediction does not drop through the platform at a
   door or at the box (`netPredictEnv.noDrop`).
-* While a guest's shop is open, the guest sends empty input. The host masks
-  that input too.
+* While a guest browses its shop (ABILITY held in the break), the guest
+  sends empty input. The host does not mask a guest during the break, so a
+  guest who is not browsing moves normally (protocol 32: the shop used to be
+  modal). READY goes to the host as `netZombieReqClose`, "not ready" as
+  `netZombieReqOpen`.
+* `Player.ExtraGear` (armour) is an ordinary Player field, so guests draw the
+  vest and predict the armour's slower run (protocol 32).
 * Players can join a running match. They start with 500 points.
 * The host can start a zombie session alone. Use HOST ONLINE in the zombie
   setup.
@@ -364,6 +408,12 @@ Anti-stuck works on two levels:
 * Render interpolation covers zombies (`render_interp.go`). Zombies are
   matched by ID. Rising and dead zombies, and teleports (anti-stuck
   re-spawns), snap.
+* Hit flash: a hit zombie lights up and fades over `zombieHitFlashFrames`
+  ticks (`zombieHitFlashScale`). It used to light up on odd `HitFlash`
+  values only, which strobed at 15 Hz under sustained fire and at random on
+  a guest (which sees only some of the host's ticks), so zombies seemed to
+  blink. The brightness now depends only on the value, the same on the host
+  and on every guest.
 * Multi-zone maps: see "Online views" below.
 
 ## Performance
@@ -520,6 +570,7 @@ All tests are in `zombie_test.go`.
 | Online | request validation and wire round trip; host-side purchase validation (points, phase, replays, other slots); guest request queue bound; snapshot caps, trim order, encode / stream / decode / validate / apply, size per zombie |
 | Zones (`zombie_zones_test.go`) | zone data, prices by depth, nav in every zone; door purchase rules (local, guest validated by the host, wave lock, other zones); shared-screen gather and team move with dead players and bots; gather cancel; independent zones online (zombies, bullets, per-zone snapshot views through the wire); per-zone SFX; no stuck or fallen zombies inside every zone; door pathing across all zones in both directions without losses or duplicates; closed doors; spawn weighting; box across unlocked zones; interpolation snaps; draw hides other zones; bots revive (and not into a crowd); browser badge; multi-zone tick time |
 | Rendering | render interpolation of zombies |
+| Feedback (`zombie_feedback_test.go`) | reload between magazines without a double shot; reload bar; the break does not mask movement (local and guests); armour stacks with gear and goes over the wire; KEVLAR against claws, pounce, slam and exploder; hit flash fades without blinking; a bot pays for a door a human cannot afford |
 | Flow | full two-wave flow through `Game.Update`; survival victory and record save / load; no last-survivor win and no crates in zombie mode |
 | Menus | setup, results, shop panel kit IDs and keys, online lobby settings |
 | Performance | 48-zombie tick time |

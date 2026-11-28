@@ -103,6 +103,7 @@ func TestI18nZombieShopDoesNotOverflow(t *testing.T) {
 		g := newZombieTestGame(t, 0, [4]int{1, 0, 0, 0})
 		g.zombie.hud.Phase = zombiePhaseBreak
 		g.zombieSetShopOpen(g.players[0], true)
+		g.zombie.shop[0].browsing = true
 		g.zombie.shop[0].tab = tab
 		var hits []string
 		uiOverflowHook = func(s string, size, width float64) { hits = append(hits, s) }

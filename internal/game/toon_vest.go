@@ -201,7 +201,7 @@ func renderWornVest(torso, shirt *SourceRaster, k float64) *vestImage {
 // drawWornVest draws the kevlar over the body of p (after the shirt). It
 // uses torsoPlace, the exact transform of the torso raster.
 func (g *Game) drawWornVest(screen *ebiten.Image, p *Player, torso, shirt *SourceRaster) {
-	if screen == nil || p == nil || p.AbilityNumber != abilityKevlar || p.Alpha <= 0 {
+	if screen == nil || p == nil || !hasGear(p, abilityKevlar) || p.Alpha <= 0 {
 		return
 	}
 	place := torsoPlace(p)
